@@ -654,7 +654,7 @@ pre.raw{white-space:pre-wrap;font-size:12px;background:var(--surface-2);padding:
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.9.3";
+var APP_VERSION = "2.9.4";
 // Public OAuth client id (not a secret). Web client, authorized JavaScript origins:
 //   https://mrmitchell68.github.io   and   http://localhost:8766
 // Leave empty until that client exists — Save-to-Drive is hidden and the button uses the Android share sheet.
@@ -5436,10 +5436,11 @@ function viewPrint(){
   if(lay==="reference") h += '<div class="no-print" style="margin-top:10px"><div class="faint" style="font-weight:700;margin:0 2px 4px">Photo layout</div><div class="seg" style="grid-template-columns:repeat(4,1fr)" role="tablist" aria-label="Photo layout">'+PHOTO_LAYOUTS.map(function(o){ var on=photoLayout()===o[0]; return '<button class="active'+(on?' sel':'')+'" data-act="setPhotoLayout" data-v="'+o[0]+'" role="tab" aria-selected="'+on+'">'+o[1]+'</button>'; }).join("")+'</div></div>';
   if(lay==="traveler") h += '<p class="faint no-print" style="margin:6px 2px 0">Part info, material &amp; process, supplies, instructions, QC, packaging, sign-off, machine settings, and photos as 2″ squares (3 per row, up to 12 per page) · Letter · '+'<span id="tvPageCount">…</span>. Branding: ⚙️ Settings.</p>'; else
   h += '<p class="faint no-print" style="margin:6px 2px 0">'+(lay==="reference"? 'Photos ('+n+'), part info, material &amp; process, supplies, packaging, instructions, QC &amp; any other specs · Letter · <span id="rsPageCount">'+pages+' page'+(pages>1?'s':'')+'</span>. Branding: ⚙️ Settings.' : 'Specs, temperatures, pressures, setup steps and recent runs.')+'</p>';
-  h += '<div class="btnrow no-print" style="margin-top:12px"><button class="btn primary tall" data-act="print">🖨️ Print / Save PDF</button><button class="btn ghost tall" data-act="shareText">📤 Share text</button></div>';
+  h += '<div class="btnrow no-print" style="margin-top:12px"><button class="btn primary tall" data-act="sharePdf" id="sharePdfBtn">📤 Share PDF</button><button class="btn ghost tall" data-act="print">🖨️ Print / Save PDF</button></div>';
   if(n) h += '<button class="btn ghost block no-print" style="margin-top:8px" data-act="arrangeOpen">↕ Arrange photos ('+n+') — order, labels, pictures</button>';
-  h += '<div class="btnrow no-print" style="margin-top:8px"><button class="btn ghost" data-act="copyText">📋 Copy summary</button><button class="btn ghost" data-act="exportJob">💾 Export job file</button></div>';
-  h += '<p class="faint no-print" style="margin:8px 2px 0">To share a PDF: Print → choose “Save as PDF” → share the file from Downloads.</p>';
+  h += '<div class="btnrow no-print" style="margin-top:8px"><button class="btn ghost" data-act="shareText">📤 Share text</button><button class="btn ghost" data-act="copyText">📋 Copy summary</button></div>';
+  h += '<button class="btn ghost block no-print" style="margin-top:8px" data-act="exportJob">💾 Export job file</button>';
+  h += '<p class="faint no-print" style="margin:8px 2px 0">Share PDF opens your phone’s share menu (Acrobat, Gmail, Drive and more). Print / Save PDF still works the same as before.</p>';
   h += '<div class="sheetwrap'+(lay!=="process"?' ref':'')+'" id="printArea">'+printSheetHtml(j, lay)+'</div>';
   return h;
 }
@@ -6231,6 +6232,136 @@ ACT.logDelete = function(){ var j=curJob(), id=state.modal.entry.id; var i=j.run
 
 /* share / print / export */
 ACT.print = function(){ fitSheet(); var imgs=document.querySelectorAll("#printArea img"); Promise.all(Array.prototype.map.call(imgs, function(im){ return im.complete&&im.src? null : new Promise(function(r){ im.onload=im.onerror=r; setTimeout(r,1500); }); })).then(function(){ window.print(); }); };
+/* ---------- v2.9.4: Share PDF — a PDF of the whole sheet (same pages as Print), handed to the phone's share menu ---------- */
+var h2cReady=null;
+function loadHtml2Canvas(){
+  if(window.html2canvas) return Promise.resolve(window.html2canvas);
+  if(h2cReady) return h2cReady;
+  h2cReady = new Promise(function(res, rej){
+    var s=document.createElement("script"); s.src="vendor/html2canvas.min.js"; s.async=true;
+    s.onload=function(){ if(window.html2canvas) res(window.html2canvas); else rej(new Error("The page maker didn't load.")); };
+    s.onerror=function(){ rej(new Error("The page maker didn't load. Open the app once with signal so it can save it.")); };
+    document.head.appendChild(s);
+  }).catch(function(e){ h2cReady=null; throw e; });
+  return h2cReady;
+}
+var SPDF = {W:7.9, M:0.3, PH:10.4, scale:2, maxPx:15000};   // Letter, 0.3in margins (same as the print CSS), pages drawn at 2x
+var spdfBusy=false, spdfLast=null;
+function sharePdfName(j, lay){
+  var clean=function(s){ return String(s||"").replace(/[^A-Za-z0-9.]+/g,"-").replace(/^[-.]+|[-.]+$/g,""); };
+  var base=[clean(j.toolNumber), clean(j.partName)].filter(Boolean).join("-") || "Spec-sheet";
+  return base+"-"+(lay==="reference"? "reference-sheet" : lay==="process"? "process-sheet" : "traveler")+".pdf";
+}
+function spdfHash(s){ var h=5381; for(var i=0;i<s.length;i++) h=((h*33)^s.charCodeAt(i))>>>0; return h; }
+function spdfStage(){
+  var s=$("spdfStage");
+  if(!s){ s=document.createElement("div"); s.id="spdfStage"; s.setAttribute("aria-hidden","true"); s.style.cssText="position:fixed;left:-20000px;top:0;width:"+SPDF.W+"in;background:#fff;pointer-events:none;overflow:visible"; document.body.appendChild(s); }
+  s.innerHTML=""; return s;
+}
+function spdfWaitImgs(root){
+  return Promise.all(Array.prototype.map.call(root.querySelectorAll("img"), function(im){
+    if(!im.getAttribute("src") || (im.complete && im.naturalWidth)) return null;
+    return new Promise(function(r){ im.onload=im.onerror=r; setTimeout(r, 4000); });
+  }));
+}
+function spdfShot(el, scale){
+  return window.html2canvas(el, {scale:scale, backgroundColor:"#ffffff", useCORS:true, logging:false, windowWidth:1100, windowHeight:Math.max(1200, el.offsetHeight+40),
+    onclone:function(doc){ var s=doc.getElementById("spdfStage"); if(s){ s.style.position="absolute"; s.style.left="0"; s.style.top="0"; } }});
+}
+function spdfJpeg(c){
+  return canvasJpeg(c, 0.9).then(function(b){ return b.arrayBuffer(); }).then(function(buf){ return new Uint8Array(buf); });
+}
+// where to cut a tall sheet into Letter pages: never through a table row, list line, photo or section title
+function spdfCuts(ps, total, H){
+  var base=ps.getBoundingClientRect().top, rects=[];
+  function add(a, b){ var r=a.getBoundingClientRect(), r2=(b||a).getBoundingClientRect(); rects.push([r.top-base, r2.bottom-base]); }
+  Array.prototype.forEach.call(ps.querySelectorAll("tr,li,figure,.ps-hd,.ps-info,.ps-ft,.nt"), function(e){ add(e); });
+  Array.prototype.forEach.call(ps.querySelectorAll(".ps-sec"), function(s){ var h=s.querySelector("h4"), f=s.querySelector("tr,li,.nt"); if(h && f) add(h, f); });
+  var cuts=[0], y0=0;
+  while(y0+1<total){
+    var end=y0+H;
+    if(end>=total){ cuts.push(total); break; }
+    var lim=y0+H*0.5, moved=true, guard=0;
+    while(moved && guard++<300){ moved=false; for(var i=0;i<rects.length;i++){ var r=rects[i]; if(r[0]<end-0.5 && r[1]>end+0.5 && r[0]>lim){ end=r[0]; moved=true; } } }
+    cuts.push(end); y0=end;
+  }
+  return cuts;
+}
+// -> [{bytes, w, h}] one entry per PDF page, w/h in inches
+function spdfPages(lay, onPage){
+  var wrap=$("printArea"), out=[], stage=spdfStage(), sc=SPDF.scale, seq=Promise.resolve();
+  if(!wrap) return Promise.reject(new Error("Open the Print / share screen first."));
+  var inch=96;
+  function fit(w, h){ var k=Math.min(1, SPDF.PH/h); return {w:w*k, h:h*k}; }
+  if(lay==="process"){
+    var src=wrap.querySelector(".ps");
+    if(!src) return Promise.reject(new Error("There is no sheet to make a PDF from."));
+    var ps=src.cloneNode(true); ps.style.width="100%"; stage.appendChild(ps);
+    return spdfWaitImgs(stage).then(function(){
+      var total=ps.getBoundingClientRect().height, cuts=spdfCuts(ps, total, SPDF.PH*inch), s2=Math.min(sc, SPDF.maxPx/Math.max(1,total));
+      return spdfShot(ps, s2).then(function(full){
+        var n=cuts.length-1, k=Promise.resolve();
+        for(var i=0;i<n;i++) (function(i){ k=k.then(function(){
+          if(onPage) onPage(i+1, n);
+          var y0=Math.round(cuts[i]*s2), y1=Math.round(cuts[i+1]*s2), h=Math.max(1, y1-y0), c=mkCanvas(full.width, h), g=c.getContext("2d");
+          g.fillStyle="#fff"; g.fillRect(0,0,c.width,c.height); g.drawImage(full, 0, y0, full.width, h, 0, 0, full.width, h);
+          return spdfJpeg(c).then(function(bytes){ c.width=c.height=1; out.push({bytes:bytes, w:SPDF.W, h:h/s2/inch}); });
+        }); })(i);
+        return k.then(function(){ full.width=full.height=1; return out; });
+      });
+    });
+  }
+  var sel = lay==="reference" ? ".rs-page" : ".tv-page", pages=Array.prototype.slice.call(wrap.querySelectorAll(sel));
+  if(!pages.length) return Promise.reject(new Error("There is no sheet to make a PDF from."));
+  pages.forEach(function(pg, i){ seq=seq.then(function(){
+    if(onPage) onPage(i+1, pages.length);
+    stage.innerHTML="";
+    var el=pg.cloneNode(true); el.style.margin="0"; el.style.boxShadow="none"; el.style.transform="none"; stage.appendChild(el);
+    return spdfWaitImgs(stage).then(function(){ return spdfShot(el, sc); }).then(function(cv){
+      var w=cv.width/sc/inch, h=cv.height/sc/inch, f=fit(w, h);
+      return spdfJpeg(cv).then(function(bytes){ cv.width=cv.height=1; out.push({bytes:bytes, w:f.w, h:f.h}); });
+    });
+  }); });
+  return seq.then(function(){ return out; });
+}
+function spdfBuild(lay, onPage){
+  return Promise.all([loadHtml2Canvas(), loadJsPdf()]).then(function(libs){
+    return spdfPages(lay, onPage).then(function(pages){
+      var doc=new libs[1]({unit:"in", format:"letter", orientation:"portrait", compress:true});
+      pages.forEach(function(p, i){ if(i) doc.addPage("letter","portrait"); doc.addImage(p.bytes, "JPEG", SPDF.M, SPDF.M, p.w, p.h, undefined, "NONE"); });
+      doc.setProperties({title:"Mold / job spec sheet", creator:"Tooling Job Log"});
+      return new Blob([doc.output("arraybuffer")], {type:"application/pdf"});
+    });
+  }).then(function(b){ var s=$("spdfStage"); if(s) s.remove(); return b; }, function(e){ var s=$("spdfStage"); if(s) s.remove(); throw e; });
+}
+function spdfDeliver(blob, name, j){
+  var file=null; try{ file=new File([blob], name, {type:"application/pdf", lastModified:Date.now()}); }catch(e){}
+  var saved=function(msg){ download(blob, name); showToast(msg, {ms:6500}); return "download"; };
+  if(!file || !navigator.share || !navigator.canShare || !navigator.canShare({files:[file]})) return Promise.resolve(saved("Sharing isn’t available here — the PDF is in Downloads"));
+  var ttl=jobTitle(j)+(j.partName? " — "+j.partName : "");
+  return navigator.share({files:[file], title:ttl, text:ttl}).then(function(){ showToast("PDF shared ✓"); return "shared"; }, function(err){
+    if(err && err.name==="AbortError") return "cancel";
+    return saved("Couldn’t open the share menu — the PDF is in Downloads"+(err && err.name==="NotAllowedError"? ". Tap Share PDF again to share it." : ""));
+  });
+}
+ACT.sharePdf = function(){
+  if(spdfBusy) return;
+  var j=curJob(); if(!j || state.route.view!=="print") return;
+  var lay=printLayout(), name=sharePdfName(j, lay);
+  spdfBusy=true; setBusy("Making PDF…");
+  var done=function(){ spdfBusy=false; setBusy(null); };
+  fitSheet();
+  var imgs=document.querySelectorAll("#printArea img");
+  Promise.all(Array.prototype.map.call(imgs, function(im){ return im.complete&&im.src? null : new Promise(function(r){ im.onload=im.onerror=r; setTimeout(r,1500); }); }))
+    .then(function(){ return document.fonts && document.fonts.ready ? document.fonts.ready : null; })
+    .then(function(){
+      var sig=lay+"|"+spdfHash($("printArea").innerHTML);
+      if(spdfLast && spdfLast.sig===sig) return spdfLast.blob;       // nothing changed since the last PDF: reuse it so a second tap shares at once
+      return spdfBuild(lay, function(i, n){ setBusy("Making PDF… page "+i+" of "+n); }).then(function(b){ spdfLast={sig:sig, blob:b}; return b; });
+    })
+    .then(function(blob){ done(); return spdfDeliver(blob, name, j); })
+    .catch(function(e){ done(); showToast("Couldn’t make the PDF: "+((e && e.message)||"unknown error"), {err:true, ms:7000}); });
+};
 ACT.shareText = function(){ var j=curJob(); var txt=summaryText(j); closeModal();
   if(navigator.share){ navigator.share({title:jobTitle(j)+" — "+(j.partName||""), text:txt}).catch(function(err){ if(err && err.name!=="AbortError") copyText(txt); }); }
   else copyText(txt); };
