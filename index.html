@@ -406,6 +406,15 @@ pre.raw{white-space:pre-wrap;font-size:12px;background:var(--surface-2);padding:
 .prefrow{display:flex;align-items:center;gap:12px;min-height:56px;font-weight:600;font-size:15.5px;border-top:1px solid var(--border);margin-top:12px;padding-top:6px}
 .prefrow input{width:28px;height:28px;accent-color:var(--primary);flex-shrink:0}
 .prefrow small{display:block;color:var(--text-faint);font-size:12.5px;font-weight:500}
+/* v2.9.6 PDF name box */
+.pdfname{margin-top:12px}
+.pdfname .box{display:flex;align-items:center;gap:6px;border:1.5px solid var(--border);border-radius:12px;background:var(--surface-2);padding:4px 4px 4px 12px;min-height:52px}
+.pdfname .box:focus-within{border-color:var(--primary)}
+.pdfname textarea{flex:1;min-width:0;border:0;background:none;resize:none;outline:0;overflow:hidden;font-size:16.5px;font-weight:600;line-height:1.25;padding:8px 0;color:var(--text);font-family:inherit}
+.pdfname .ext{color:var(--text-faint);font-weight:600;font-size:16.5px;white-space:nowrap}
+.pdfname .x{width:44px;height:44px;border-radius:999px;border:0;background:none;color:var(--text-faint);font-size:18px;flex-shrink:0;padding:0}
+.pdfname .x:active{background:var(--surface)}
+.pdfname .hintline{font-size:12.5px;color:var(--text-faint);margin:6px 2px 0}
 /* print sheet */
 .sheetwrap{background:#fff;color:#16222e;border-radius:6px;box-shadow:0 2px 12px rgba(0,0,0,.18);margin-top:12px;overflow:hidden}
 .ps{font-family:'Barlow',Arial,sans-serif;font-size:10.5px;line-height:1.3;color:#16222e;padding:0;width:100%}
@@ -654,7 +663,7 @@ pre.raw{white-space:pre-wrap;font-size:12px;background:var(--surface-2);padding:
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.9.5";
+var APP_VERSION = "2.9.6";
 // Public OAuth client id (not a secret). Web client, authorized JavaScript origins:
 //   https://mrmitchell68.github.io   and   http://localhost:8766
 // Leave empty until that client exists — Save-to-Drive is hidden and the button uses the Android share sheet.
@@ -854,6 +863,7 @@ function normalizeJob(j){
   });
   j.photos = (Array.isArray(j.photos)? j.photos : []).filter(function(p){ return p && p.id; });
   j.photos.forEach(function(p){ if(p.origId!=null && (typeof p.origId!=="string" || !p.origId || p.origId===p.id)){ delete p.origId; delete p.origBytes; delete p.origW; delete p.origH; } });
+  if(j.pdfNames && typeof j.pdfNames==="object"){ var pn={}; ["traveler","reference","process"].forEach(function(k){ if(typeof j.pdfNames[k]==="string" && j.pdfNames[k].trim()) pn[k]=j.pdfNames[k].slice(0,200); }); if(Object.keys(pn).length) j.pdfNames=pn; else delete j.pdfNames; } else delete j.pdfNames;   // v2.9.6: custom PDF name per layout
   j.runLog = Array.isArray(j.runLog)? j.runLog : [];
   j.pendingChanges = Array.isArray(j.pendingChanges)? j.pendingChanges : [];
   if(!STATUSES.some(function(s){ return s.k===j.status; })) j.status = j.status==="complete" ? "done" : "active";
@@ -1082,7 +1092,7 @@ function jobFromTemplate(t){
 }
 function duplicateJob(job){
   var c = clone(job);
-  c.id = uid(); c.createdAt=c.updatedAt=nowIso(); c.pinned=false; c.example=false; c.runLog=[]; c.pendingChanges=[];
+  c.id = uid(); c.createdAt=c.updatedAt=nowIso(); c.pinned=false; c.example=false; c.runLog=[]; c.pendingChanges=[]; delete c.pdfNames;
   c.partName = c.partName; c.status="setup"; if(c.machineSettings) delete c.machineSettings.verified;
   c.sections.forEach(function(s){ s.id=uid(); if(s.fields) s.fields.forEach(function(f){ f.id=uid(); }); if(s.items) s.items.forEach(function(it){ it.id=uid(); it.done=false; }); if(s.rows) s.rows.forEach(function(r){ r.id=uid(); }); });
   var newPhotos = [];
@@ -5436,6 +5446,7 @@ function viewPrint(){
   if(lay==="reference") h += '<div class="no-print" style="margin-top:10px"><div class="faint" style="font-weight:700;margin:0 2px 4px">Photo layout</div><div class="seg" style="grid-template-columns:repeat(4,1fr)" role="tablist" aria-label="Photo layout">'+PHOTO_LAYOUTS.map(function(o){ var on=photoLayout()===o[0]; return '<button class="active'+(on?' sel':'')+'" data-act="setPhotoLayout" data-v="'+o[0]+'" role="tab" aria-selected="'+on+'">'+o[1]+'</button>'; }).join("")+'</div></div>';
   if(lay==="traveler") h += '<p class="faint no-print" style="margin:6px 2px 0">Part info, material &amp; process, supplies, instructions, QC, packaging, sign-off, machine settings, and photos as 2″ squares (3 per row, up to 12 per page) · Letter · '+'<span id="tvPageCount">…</span>. Branding: ⚙️ Settings.</p>'; else
   h += '<p class="faint no-print" style="margin:6px 2px 0">'+(lay==="reference"? 'Photos ('+n+'), part info, material &amp; process, supplies, packaging, instructions, QC &amp; any other specs · Letter · <span id="rsPageCount">'+pages+' page'+(pages>1?'s':'')+'</span>. Branding: ⚙️ Settings.' : 'Specs, temperatures, pressures, setup steps and recent runs.')+'</p>';
+  h += pdfNameBoxHtml(j, lay);
   h += '<div class="btnrow no-print" style="margin-top:12px"><button class="btn primary tall" data-act="sharePdf" id="sharePdfBtn">📤 Share PDF</button><button class="btn ghost tall" data-act="print">🖨️ Print / Save PDF</button></div>';
   if(n) h += '<button class="btn ghost block no-print" style="margin-top:8px" data-act="arrangeOpen">↕ Arrange photos ('+n+') — order, labels, pictures</button>';
   h += '<div class="btnrow no-print" style="margin-top:8px"><button class="btn ghost" data-act="shareText">📤 Share text</button><button class="btn ghost" data-act="copyText">📋 Copy summary</button></div>';
@@ -6252,12 +6263,30 @@ var spdfBusy=false, spdfLast=null;
 function pdfSafe(s, max){
   return String(s||"").replace(/[\u201c\u201d\u2033"]+/g,"").replace(/[\u2018\u2019']+/g,"'").replace(/[\\\/:*?<>|\u0000-\u001f]+/g," ").replace(/\s+/g," ").replace(/^[\s.\-]+|[\s.\-]+$/g,"").slice(0, max||60).replace(/[\s.\-]+$/,"");
 }
-function sharePdfBase(j, lay){
+function sharePdfAuto(j, lay){
   var tool=pdfSafe(j.toolNumber, 40), d=pfield(j,"description"), desc=pdfSafe(j.partName) || pdfSafe(d && d.f && d.f.value) || tool || pdfSafe(jobTitle(j)) || "Spec sheet";
   var layName=lay==="reference"? "Reference Sheet" : lay==="process"? "Process Sheet" : "Traveler";
   return [desc, (tool && tool.toLowerCase()!==desc.toLowerCase())? tool : "", layName].filter(Boolean).join(" - ");
 }
+// v2.9.6: a typed name (kept per job and per layout in job.pdfNames) wins over the automatic one; blank = automatic
+function pdfNameSafe(raw){ return pdfSafe(String(raw||"").replace(/(\s*\.pdf)+\s*$/i,""), 100); }
+function sharePdfCustom(j, lay){ var v=j.pdfNames && j.pdfNames[lay]; return typeof v==="string"? pdfNameSafe(v) : ""; }
+function sharePdfBase(j, lay){ return sharePdfCustom(j, lay) || sharePdfAuto(j, lay); }
 function sharePdfName(j, lay){ return sharePdfBase(j, lay)+".pdf"; }
+function pdfNameHint(j, lay){ return sharePdfCustom(j, lay)? "Your own name. ✕ puts the automatic name back." : "Filled in from the part. Tap to change it."; }
+function pdfNameBoxHtml(j, lay){
+  var auto=sharePdfAuto(j, lay), cur=sharePdfCustom(j, lay) || auto;
+  return '<div class="pdfname no-print"><label class="fl" for="pdfNameInp">PDF name</label><div class="box"><textarea id="pdfNameInp" rows="1" data-pdfname="1" data-auto autocapitalize="off" spellcheck="false" aria-label="PDF name" placeholder="'+esc(auto)+'">'+esc(cur)+'</textarea><span class="ext">.pdf</span><button class="x" type="button" data-act="pdfNameReset" aria-label="Use the automatic name">✕</button></div><div class="hintline" id="pdfNameHint">'+esc(pdfNameHint(j, lay))+'</div></div>';
+}
+function pdfNameStore(j, lay, raw){
+  var safe=pdfNameSafe(raw);
+  if(!safe || safe===sharePdfAuto(j, lay)){ if(j.pdfNames){ delete j.pdfNames[lay]; if(!Object.keys(j.pdfNames).length) delete j.pdfNames; } }
+  else { j.pdfNames=j.pdfNames||{}; j.pdfNames[lay]=String(raw).slice(0,200); }
+}
+function pdfNameRefresh(j, lay, fill){
+  var el=$("pdfNameInp"); if(el && fill){ el.value=sharePdfBase(j, lay); autosize(el); }
+  var h=$("pdfNameHint"); if(h) h.textContent=pdfNameHint(j, lay);
+}
 function spdfHash(s){ var h=5381; for(var i=0;i<s.length;i++) h=((h*33)^s.charCodeAt(i))>>>0; return h; }
 function spdfStage(){
   var s=$("spdfStage");
@@ -6350,6 +6379,7 @@ function spdfDeliver(blob, name, j){
     return saved("Couldn’t open the share menu — the PDF is in Downloads"+(err && err.name==="NotAllowedError"? ". Tap Share PDF again to share it." : ""));
   });
 }
+ACT.pdfNameReset = function(){ var j=curJob(); if(!j) return; var lay=printLayout(); pdfNameStore(j, lay, ""); saveJobs(); pdfNameRefresh(j, lay, true); };
 ACT.sharePdf = function(){
   if(spdfBusy) return;
   var j=curJob(); if(!j || state.route.view!=="print") return;
@@ -9212,10 +9242,12 @@ document.addEventListener("keydown", function(e){
     e.preventDefault(); var all=Array.prototype.slice.call(document.querySelectorAll("[data-fval]")); var nx=all[all.indexOf(t)+1]; if(nx){ nx.focus(); nx.select && nx.select(); } else t.blur();
   }
 });
+document.addEventListener("keydown", function(e){ var t=e.target; if(e.key==="Enter" && t && t.hasAttribute && t.hasAttribute("data-pdfname")){ e.preventDefault(); t.blur(); } });
 document.addEventListener("focusin", function(e){ var t=e.target; msFocusIn(t); if(t.hasAttribute && (t.hasAttribute("data-fval")||t.getAttribute("data-hdr")==="press") && t.dataset.orig==null) t.dataset.orig=t.value; });
 document.addEventListener("input", function(e){
   var t=e.target, j=curJob();
   if(t.hasAttribute && t.hasAttribute("data-ce")){ if(t.type!=="checkbox") ceInput(t, false); return; }
+  if(t.hasAttribute && t.hasAttribute("data-pdfname")){ if(!j) return; autosize(t); pdfNameStore(j, printLayout(), t.value); saveJobsSoon(); pdfNameRefresh(j, printLayout(), false); return; }
   if(t.id==="searchInput"){ state.search=t.value; $("jobList").innerHTML=jobListHtml(filteredJobs()); hydratePhotos($("jobList")); return; }
   if(t.hasAttribute && (t.hasAttribute("data-msrv") || t.hasAttribute("data-msrcorev"))){ msReviewInput(t); return; }
   if(t.hasAttribute && t.hasAttribute("data-msown")){ msOnInput(t); return; }
@@ -9242,6 +9274,7 @@ document.addEventListener("input", function(e){
 });
 document.addEventListener("change", function(e){
   var t=e.target, j=curJob();
+  if(t.hasAttribute && t.hasAttribute("data-pdfname")){ if(!j) return; saveJobs(); pdfNameRefresh(j, printLayout(), true); return; }
   if(t.id==="sortSel"){ state.sort=t.value; $("jobList").innerHTML=jobListHtml(filteredJobs()); hydratePhotos($("jobList")); return; }
   if(t.hasAttribute && (t.hasAttribute("data-msrchk") || t.hasAttribute("data-msrcb") || t.hasAttribute("data-msrcore"))){ msReviewChange(t); return; }
   if(t.hasAttribute && t.hasAttribute("data-msown")){ msOnChange(t); return; }
