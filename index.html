@@ -654,7 +654,7 @@ pre.raw{white-space:pre-wrap;font-size:12px;background:var(--surface-2);padding:
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.9.4";
+var APP_VERSION = "2.9.5";
 // Public OAuth client id (not a secret). Web client, authorized JavaScript origins:
 //   https://mrmitchell68.github.io   and   http://localhost:8766
 // Leave empty until that client exists — Save-to-Drive is hidden and the button uses the Android share sheet.
@@ -6247,11 +6247,17 @@ function loadHtml2Canvas(){
 }
 var SPDF = {W:7.9, M:0.3, PH:10.4, scale:2, maxPx:15000};   // Letter, 0.3in margins (same as the print CSS), pages drawn at 2x
 var spdfBusy=false, spdfLast=null;
-function sharePdfName(j, lay){
-  var clean=function(s){ return String(s||"").replace(/[^A-Za-z0-9.]+/g,"-").replace(/^[-.]+|[-.]+$/g,""); };
-  var base=[clean(j.toolNumber), clean(j.partName)].filter(Boolean).join("-") || "Spec-sheet";
-  return base+"-"+(lay==="reference"? "reference-sheet" : lay==="process"? "process-sheet" : "traveler")+".pdf";
+// v2.9.5 default name: "<Part name> - <Tool #> - <Layout>.pdf", e.g. "1 Impact Panel - 142-2006-01 - Traveler.pdf".
+// Part name first, then the Description field, then the tool / mold #, so two jobs never share a name unless they are the same part.
+function pdfSafe(s, max){
+  return String(s||"").replace(/[\u201c\u201d\u2033"]+/g,"").replace(/[\u2018\u2019']+/g,"'").replace(/[\\\/:*?<>|\u0000-\u001f]+/g," ").replace(/\s+/g," ").replace(/^[\s.\-]+|[\s.\-]+$/g,"").slice(0, max||60).replace(/[\s.\-]+$/,"");
 }
+function sharePdfBase(j, lay){
+  var tool=pdfSafe(j.toolNumber, 40), d=pfield(j,"description"), desc=pdfSafe(j.partName) || pdfSafe(d && d.f && d.f.value) || tool || pdfSafe(jobTitle(j)) || "Spec sheet";
+  var layName=lay==="reference"? "Reference Sheet" : lay==="process"? "Process Sheet" : "Traveler";
+  return [desc, (tool && tool.toLowerCase()!==desc.toLowerCase())? tool : "", layName].filter(Boolean).join(" - ");
+}
+function sharePdfName(j, lay){ return sharePdfBase(j, lay)+".pdf"; }
 function spdfHash(s){ var h=5381; for(var i=0;i<s.length;i++) h=((h*33)^s.charCodeAt(i))>>>0; return h; }
 function spdfStage(){
   var s=$("spdfStage");
@@ -6324,12 +6330,12 @@ function spdfPages(lay, onPage){
   }); });
   return seq.then(function(){ return out; });
 }
-function spdfBuild(lay, onPage){
+function spdfBuild(lay, onPage, title){
   return Promise.all([loadHtml2Canvas(), loadJsPdf()]).then(function(libs){
     return spdfPages(lay, onPage).then(function(pages){
       var doc=new libs[1]({unit:"in", format:"letter", orientation:"portrait", compress:true});
       pages.forEach(function(p, i){ if(i) doc.addPage("letter","portrait"); doc.addImage(p.bytes, "JPEG", SPDF.M, SPDF.M, p.w, p.h, undefined, "NONE"); });
-      doc.setProperties({title:"Mold / job spec sheet", creator:"Tooling Job Log"});
+      doc.setProperties({title:title||"Mold / job spec sheet", creator:"Tooling Job Log"}); // the PDF's own title is what Acrobat lists, so it carries the same name
       return new Blob([doc.output("arraybuffer")], {type:"application/pdf"});
     });
   }).then(function(b){ var s=$("spdfStage"); if(s) s.remove(); return b; }, function(e){ var s=$("spdfStage"); if(s) s.remove(); throw e; });
@@ -6338,7 +6344,7 @@ function spdfDeliver(blob, name, j){
   var file=null; try{ file=new File([blob], name, {type:"application/pdf", lastModified:Date.now()}); }catch(e){}
   var saved=function(msg){ download(blob, name); showToast(msg, {ms:6500}); return "download"; };
   if(!file || !navigator.share || !navigator.canShare || !navigator.canShare({files:[file]})) return Promise.resolve(saved("Sharing isn’t available here — the PDF is in Downloads"));
-  var ttl=jobTitle(j)+(j.partName? " — "+j.partName : "");
+  var ttl=name.replace(/\.pdf$/i,"");   // title, text and file name are all the same name
   return navigator.share({files:[file], title:ttl, text:ttl}).then(function(){ showToast("PDF shared ✓"); return "shared"; }, function(err){
     if(err && err.name==="AbortError") return "cancel";
     return saved("Couldn’t open the share menu — the PDF is in Downloads"+(err && err.name==="NotAllowedError"? ". Tap Share PDF again to share it." : ""));
@@ -6355,9 +6361,9 @@ ACT.sharePdf = function(){
   Promise.all(Array.prototype.map.call(imgs, function(im){ return im.complete&&im.src? null : new Promise(function(r){ im.onload=im.onerror=r; setTimeout(r,1500); }); }))
     .then(function(){ return document.fonts && document.fonts.ready ? document.fonts.ready : null; })
     .then(function(){
-      var sig=lay+"|"+spdfHash($("printArea").innerHTML);
+      var sig=j.id+"|"+lay+"|"+name+"|"+spdfHash($("printArea").innerHTML);   // keyed by job, layout, name and what is on the sheet
       if(spdfLast && spdfLast.sig===sig) return spdfLast.blob;       // nothing changed since the last PDF: reuse it so a second tap shares at once
-      return spdfBuild(lay, function(i, n){ setBusy("Making PDF… page "+i+" of "+n); }).then(function(b){ spdfLast={sig:sig, blob:b}; return b; });
+      return spdfBuild(lay, function(i, n){ setBusy("Making PDF… page "+i+" of "+n); }, name.replace(/\.pdf$/i,"")).then(function(b){ spdfLast={sig:sig, blob:b}; return b; });
     })
     .then(function(blob){ done(); return spdfDeliver(blob, name, j); })
     .catch(function(e){ done(); showToast("Couldn’t make the PDF: "+((e && e.message)||"unknown error"), {err:true, ms:7000}); });
