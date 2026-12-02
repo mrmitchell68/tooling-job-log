@@ -637,6 +637,104 @@ pre.raw{white-space:pre-wrap;font-size:12px;background:var(--surface-2);padding:
 .ms-notes{margin-top:.08in;font-size:10px}
 .ms-notes .nl{min-height:.5in;border-bottom:1px solid #111;white-space:pre-wrap;padding:2px 0}
 .rs-page.msp{min-height:10.25in}
+/* v2.9.7 settings log */
+.sl-link{display:inline-flex;align-items:center;min-height:40px;margin:0 0 6px;font-weight:700}
+.sl-chk,.sl-rad{display:flex;gap:10px;align-items:flex-start;min-height:44px;padding:6px 0;font-size:15px;cursor:pointer}
+.sl-chk input,.sl-rad input{width:24px;height:24px;flex-shrink:0;margin:1px 0 0;accent-color:var(--primary)}
+.sl-chk small,.sl-rad small{display:block;color:var(--text-dim);font-size:13px;font-weight:400;line-height:1.3}
+.sl-runpick{border-top:1px solid var(--border);margin-top:6px;padding-top:4px}
+.sl-help{display:flex;gap:8px;background:var(--primary-dim);border-radius:10px;padding:8px 10px;font-size:13.5px;line-height:1.35;color:var(--text);margin-top:8px}
+.sl-tl{margin-top:4px}
+.sl-run{display:flex;gap:10px}
+.sl-rail{width:18px;display:flex;flex-direction:column;align-items:center;flex-shrink:0}
+.sl-dot{width:14px;height:14px;border-radius:50%;background:var(--text-faint);margin-top:24px;flex-shrink:0;box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--border)}
+.sl-dot.latest{background:var(--primary)}.sl-dot.appr{background:var(--accent)}
+.sl-line{flex:1;width:2px;background:var(--border);margin-top:4px}
+.sl-card{flex:1;min-width:0;display:block;width:100%;text-align:left;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:10px 12px;margin-top:12px;color:var(--text);font:inherit;box-shadow:var(--shadow)}
+.sl-card.appr{border-color:var(--accent);border-width:2px}
+.sl-card .hd{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+.sl-card .rn{font-family:'Barlow Condensed',sans-serif;font-size:21px;font-weight:700}
+.sl-card .wh{font-size:13.5px;color:var(--text-dim)}
+.sl-card .bd{margin-left:auto}
+.sl-chips{display:flex;gap:5px;flex-wrap:wrap;margin:6px 0 4px}
+.sl-chip{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:1px 9px;font-size:12.5px;font-weight:700;border:1px solid var(--border);color:var(--text-dim);background:var(--surface-2);white-space:nowrap}
+.sl-chip.warn{color:var(--warn);background:var(--warn-dim);border-color:var(--warn)}
+.sl-chip.bad{color:var(--danger);background:var(--danger-dim);border-color:var(--danger)}
+.sl-chip.good{color:var(--good);background:var(--good-dim);border-color:var(--good)}
+.sl-chip.acc{color:var(--accent);background:var(--accent-dim);border-color:var(--accent)}
+.sl-chip.pri{color:var(--primary);background:var(--primary-dim);border-color:var(--primary)}
+.sl-ln{display:flex;gap:6px;align-items:center;font-size:13.5px;padding:4px 0;border-top:1px solid var(--border)}
+.sl-ln .t{flex:1;min-width:0;overflow-wrap:anywhere}.sl-ln .o{color:var(--text-dim)}
+.sl-mk{display:inline-flex;min-width:22px;height:22px;border-radius:6px;align-items:center;justify-content:center;font-size:12.5px;font-weight:800;padding:0 4px;flex-shrink:0;vertical-align:middle}
+.sl-mk.same{background:var(--good-dim);color:var(--good)}.sl-mk.chg{background:var(--warn-dim);color:var(--warn)}.sl-mk.up,.sl-mk.down{background:var(--danger-dim);color:var(--danger)}.sl-mk.new{background:var(--surface-2);color:var(--text-dim)}
+.sl-kv{display:flex;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--border);font-size:14.5px}
+.sl-kv:first-child{border-top:0}
+.sl-kv .l{flex:1;min-width:0;font-weight:600}.sl-kv .v{font-weight:800;text-align:right;overflow-wrap:anywhere}
+.sl-grp{margin:10px 0 2px;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--primary)}
+.sl-thumbs{display:flex;flex-wrap:wrap;gap:8px}
+.sl-thumbs button{width:84px;padding:0;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--surface-2);color:var(--text-dim)}
+.sl-thumbs img{display:block;width:100%;height:62px;object-fit:cover;background:#000}
+.sl-thumbs span{display:block;font-size:11.5px;padding:2px 3px}
+.sl-steps{margin:0;padding-left:22px}.sl-steps li{padding:4px 0;font-size:14.5px}.sl-steps li span{color:var(--text-dim);margin-left:6px}
+.sl-rb{display:flex;gap:10px;align-items:flex-start;padding:6px 0;border-top:1px solid var(--border)}.sl-rb:first-child{border-top:0}.sl-rb .b{flex:1;min-width:0}
+.sl-rbthumb{width:84px;height:62px;padding:0;border:1px solid var(--border);border-radius:8px;overflow:hidden;flex-shrink:0;background:#000}.sl-rbthumb img{width:100%;height:100%;object-fit:cover;display:block}
+img.sl-big{display:block;width:100%;max-height:60vh;object-fit:contain;background:#000;border-radius:8px;margin:6px 0}
+details.card>summary{list-style:none;cursor:pointer}details.card>summary::-webkit-details-marker{display:none}
+/* printed settings report (reference page, process sheet) */
+.rs-page.slp{min-height:10.25in}
+.sl-sheet{font-family:'Barlow',Arial,sans-serif;color:#14233a;font-size:8.8px;line-height:1.25;padding:0 .12in;display:flex;flex-direction:column;gap:.07in}
+.sl-sheet .sl-id{display:flex;flex-wrap:wrap;gap:3px .16in;font-size:10px;border-bottom:1px solid #111;padding:2px 0 3px}
+.sl-sheet .sl-id u{text-decoration:none;border-bottom:1px solid #111;padding:0 3px;font-weight:700}
+.sl-sheet .sl-h2{font-family:'Barlow Condensed','Barlow',Arial,sans-serif;font-weight:700;font-size:12.5px;letter-spacing:.1em;text-transform:uppercase;color:#0b3a75}
+.sl-sheet .sl-h{font-family:'Barlow Condensed','Barlow',Arial,sans-serif;font-weight:700;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:#0b3a75;margin-bottom:2px}
+.sl-sheet .sl-cols{display:flex;gap:.1in;align-items:flex-start}.sl-sheet .sl-cols>div{flex:1;min-width:0}
+.sl-sheet table.sl-t{border-collapse:collapse;width:100%;table-layout:fixed;margin:0}
+.sl-sheet table.sl-t th,.sl-sheet table.sl-t td{border:1px solid #1d2b3b;padding:2.5px 4px;font-size:8.8px;vertical-align:middle;text-align:left;overflow-wrap:anywhere;background:#fff;color:#14233a}
+.sl-sheet table.sl-t th{background:#0b3a75;color:#fff;font-weight:700;font-size:8.2px;letter-spacing:.04em;text-transform:uppercase}
+.sl-sheet table.sl-t .c{text-align:center}
+.sl-sheet table.sl-t td.v{font-weight:800;text-align:center;font-size:9.4px}
+.sl-sheet table.sl-t td.lab{font-style:italic}
+.sl-sheet table.sl-t td.dim{color:#56657a;text-align:center}
+.sl-sheet table.sl-t td.rob,.sl-sheet table.sl-t td.w{font-size:8.4px}
+.sl-sheet table.sl-t tr.sec td{background:#dce7f4;font-weight:800;color:#0b3a75;text-transform:uppercase;letter-spacing:.06em;font-size:8.4px}
+.sl-sheet table.sl-t tr.out td{background:#fde4e1}.sl-sheet table.sl-t tr.chg td{background:#fff4d6}
+.sl-sheet .sl-mk{min-width:14px;height:auto;border-radius:3px;font-size:9px;padding:0 3px;background:transparent}
+.sl-sheet .sl-mk.same{color:#1a6b3a;background:transparent}.sl-sheet .sl-mk.chg{background:#f0c46c;color:#4a3300}.sl-sheet .sl-mk.up,.sl-sheet .sl-mk.down{background:#b3392c;color:#fff}.sl-sheet .sl-mk.new{color:#56657a;background:transparent;font-weight:600}
+.sl-sheet .sl-two{display:flex;gap:.1in}.sl-sheet .sl-two>*{flex:1;min-width:0}
+.sl-sheet .sl-box{border:1.2px solid #0b3a75;border-radius:4px;padding:5px 7px;font-size:9px;line-height:1.35}
+.sl-sheet .sl-box.warn{border-color:#b3392c;background:#fff6f5}.sl-sheet .sl-box.warn .sl-h{color:#b3392c}
+.sl-sheet .sl-box.help{background:#f1f6fc}
+.sl-sheet .sl-dl{display:flex;gap:6px;justify-content:space-between;padding:1px 0}
+.sl-sheet .sl-n{font-size:8px;color:#56657a;font-style:italic;margin-top:2px}
+.ps-sl .sl-sheet{padding:0}
+.tv-sl td.sub{background:#d9d9d9;font-weight:700;font-size:10pt;text-transform:uppercase;letter-spacing:.06em;padding:3px 7px}
+.tv-sl td.c,.tv-sl th.c{text-align:center}
+.tv-sl tr.sl-out td{background:#e6e6e6;font-weight:700}
+/* robot QuickEditor steps */
+.rb-rv{padding:10px 6px;border-top:1px solid var(--border);border-radius:8px}
+.rb-rv.off .rb-ax{opacity:.75}
+.rb-rv.conflict{background:var(--warn-dim);box-shadow:inset 4px 0 0 var(--warn)}
+.rb-hd{display:flex;gap:8px;align-items:center}
+.rb-hd input[type=checkbox]{width:26px;height:26px;flex:none}
+.rb-n{flex:none;min-width:34px;height:30px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;background:var(--primary-dim,var(--surface-2));color:var(--text);font-weight:800}
+.rb-ti{flex:1;min-width:0;font-weight:700;text-transform:uppercase}
+.rb-ax{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:6px;margin-top:8px}
+.rb-cell{display:flex;flex-direction:column;gap:2px;font-size:12.5px;font-weight:700;color:var(--text-dim)}
+.rb-cell .inp{min-height:44px;font-size:17px;font-variant-numeric:tabular-nums}
+.rb-cell.lo .inp{border-color:var(--warn);background:var(--warn-dim)}
+.rb-rv .was{font-size:12.5px;color:var(--text-dim);margin-top:4px}
+.rb-step{padding:8px 0;border-top:1px solid var(--border)}.rb-step:first-child{border-top:0}
+.rb-sh{display:flex;gap:8px;align-items:center}.rb-sh .rb-tt{flex:1;min-width:0}
+.rb-vals{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px;font-variant-numeric:tabular-nums}
+.rb-v i{font-style:normal;color:var(--text-dim);font-weight:700;margin-right:2px}.rb-v.ch{font-weight:700}.rb-v small{color:var(--text-dim)}
+.rb-mgrid{display:flex;gap:8px}.rb-mgrid .field:first-child{width:90px;flex:none}
+.rs-page.rbp{min-height:10.25in}
+.sl-sheet .sl-t.rb-t td,.sl-sheet .sl-t.rb-t th{font-size:13px;padding:7px 6px;line-height:1.25}
+.sl-sheet .sl-t.rb-t td.v{font-weight:700;font-size:13px}
+.sl-sheet .rb-was{font-size:10px;font-weight:400;color:#56657a}
+.tv-sl.rb-tv small{font-size:8pt}
+.tv-sl.rb-tv td.rb-ch{background:#e6e6e6}
+
 .rs-page.msp .ms-sheet{padding:0 .02in}
 .ps-ms{columns:1;padding:0 10px}
 .ps-ms .ms-sheet{padding:4px 0}
@@ -657,13 +755,14 @@ pre.raw{white-space:pre-wrap;font-size:12px;background:var(--surface-2);padding:
   <input type="file" id="inImport" accept="application/json,.json">
   <input type="file" id="inPhotoRecovery" accept="application/json,.json">
   <input type="file" id="inLogo" accept="image/*">
+  <input type="file" id="inSlRobot" accept="image/*">
   <input type="file" id="inReplace" accept="image/*">
   <input type="file" id="inCleanBg" accept="image/*">
 </div>
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.9.6";
+var APP_VERSION = "2.9.7";
 // Public OAuth client id (not a secret). Web client, authorized JavaScript origins:
 //   https://mrmitchell68.github.io   and   http://localhost:8766
 // Leave empty until that client exists — Save-to-Drive is hidden and the button uses the Android share sheet.
@@ -865,6 +964,7 @@ function normalizeJob(j){
   j.photos.forEach(function(p){ if(p.origId!=null && (typeof p.origId!=="string" || !p.origId || p.origId===p.id)){ delete p.origId; delete p.origBytes; delete p.origW; delete p.origH; } });
   if(j.pdfNames && typeof j.pdfNames==="object"){ var pn={}; ["traveler","reference","process"].forEach(function(k){ if(typeof j.pdfNames[k]==="string" && j.pdfNames[k].trim()) pn[k]=j.pdfNames[k].slice(0,200); }); if(Object.keys(pn).length) j.pdfNames=pn; else delete j.pdfNames; } else delete j.pdfNames;   // v2.9.6: custom PDF name per layout
   j.runLog = Array.isArray(j.runLog)? j.runLog : [];
+  slNormalize(j);   // v2.9.7 settings log (absent on older jobs)
   j.pendingChanges = Array.isArray(j.pendingChanges)? j.pendingChanges : [];
   if(!STATUSES.some(function(s){ return s.k===j.status; })) j.status = j.status==="complete" ? "done" : "active";
   ["toolNumber","partName","customer","press"].forEach(function(k){ if(j[k]==null) j[k]=""; });
@@ -1092,7 +1192,7 @@ function jobFromTemplate(t){
 }
 function duplicateJob(job){
   var c = clone(job);
-  c.id = uid(); c.createdAt=c.updatedAt=nowIso(); c.pinned=false; c.example=false; c.runLog=[]; c.pendingChanges=[]; delete c.pdfNames;
+  c.id = uid(); c.createdAt=c.updatedAt=nowIso(); c.pinned=false; c.example=false; c.runLog=[]; c.pendingChanges=[]; delete c.pdfNames; delete c.settingsLog; delete c.settingsApprovedId;
   c.partName = c.partName; c.status="setup"; if(c.machineSettings) delete c.machineSettings.verified;
   c.sections.forEach(function(s){ s.id=uid(); if(s.fields) s.fields.forEach(function(f){ f.id=uid(); }); if(s.items) s.items.forEach(function(it){ it.id=uid(); it.done=false; }); if(s.rows) s.rows.forEach(function(r){ r.id=uid(); }); });
   var newPhotos = [];
@@ -1184,7 +1284,7 @@ function orientForOcr(src, onStep){
   var r=orientScore(src);
   if(r>=1.0) return Promise.resolve({canvas:null, rot:0, ratio:r});
   // sideways or unsure: try the turns on a small copy and keep the one that reads best
-  var cands = r<0.75 ? [90,270] : [0,90,270]; // 0.75–1: unsure
+  var cands = r<0.75 && !((src.naturalWidth||src.width) > 1.25*(src.naturalHeight||src.height)) ? [90,270] : [0,90,270]; // 0.75–1: unsure · v2.9.7: a landscape photo (machine / robot screen) also tries as is
   var w=src.naturalWidth||src.width, h=src.naturalHeight||src.height, s=Math.min(1, 1400/Math.max(w,h));
   var small=document.createElement("canvas"); small.width=Math.round(w*s); small.height=Math.round(h*s); small.getContext("2d").drawImage(src,0,0,small.width,small.height);
   var scores={};
@@ -1559,6 +1659,7 @@ function msCardHtml(j){
   var ms=j.machineSettings=msNormalize(j.machineSettings), n=msFilled(ms);
   var h='<section class="card" id="msCard"><div class="sec-hd"><h2>Machine settings</h2><span class="meta">'+n+' set</span><button class="smallbtn" data-act="msScan" aria-label="Scan machine settings sheet or machine screen">📷 Scan</button></div><div class="card-bd">';
   h+='<p class="faint" style="margin:0 0 8px">From the machine setup sheet: Clamp, Ejection, Injection, Charging, Temperature, Production. Stages 1 / 2 / 3; tap <b>=all</b> when one value is used for all three. <b>📷 Scan</b> also reads a photo of the machine’s screen (TMC 250E ejector / clamp screen, or the Yizumi Machine 3 Mold, Injection, Plasticize, Heating, Ejector and Nozzle screens — pick several photos at once).</p>';
+  h+='<button class="linkbtn sl-link" data-act="go" data-hash="#/job/'+esc(j.id)+'/slog" id="slCardLink">⚙️ Settings log'+(slRuns(j).length? ' · '+slRuns(j).length+' run'+(slRuns(j).length>1?'s':'') : '')+' ›</button>';
   h+=msEditorHtml(ms, "job");
   return h+'</div></section>';
 }
@@ -1700,10 +1801,11 @@ function msReviewModel(results, job){
   }); });
   var coreItem = core && core.ink>=60 ? {value:core.value||"", conf:core.conf||0.3, crop:core.crop||"", selected:false, prev:cur.corePull||""} : null;
   var M={rows:list, header:hdr, corePull:coreItem, rot:rot, found:found, total:total};
-  if(screens.length){ M.screen=screens.map(function(x){ return x.title; }).join(" + "); M.kind="screen";
+  if(screens.length){ M.screen=(function(){ var c={}, o=[]; screens.forEach(function(x){ if(!c[x.title]){ c[x.title]=0; o.push(x.title); } c[x.title]++; }); return o.map(function(t){ return t+(c[t]>1? " ×"+c[t] : ""); }).join(" + "); })(); M.kind="screen"; M.screenIds=screens.map(function(x){ return {id:x.id||"", title:x.title||""}; });
     if(results.some(function(r){ return r.kind!=="screen"; })) M.kind="mixed"; }
   if(notes.length){ var cn=msNormalize(job && job.machineSettings).notes||""; M.screenNotes={value:notes.map(function(n){ return n.text; }).join("\n"), conf:Math.min.apply(null, notes.map(function(n){ return n.conf; })), selected:true, prev:cn};
     if(cn.indexOf(M.screenNotes.value)>=0) M.screenNotes.selected=false; }
+  if(results.some(function(r){ return r && r.robot; })) M.robot=rbReviewModel(results, job);   // v2.9.7 robot QuickEditor steps
   return M;
 }
 function msReviewHtml(M){
@@ -3712,6 +3814,7 @@ function aiSystem(){
   L.push("- Where the screen shows actual and set side by side, the catalog says which key is which (\"actual / set\" = first key actual, second key set).");
   L.push("YIZUMI stage tables: key = <table><row>.<column>. Tables: "+Object.keys(AI_YZ_TABLES).map(function(k){ return k+" = "+AI_YZ_TABLES[k]; }).join(", ")+". Rows: 1,2,3,4,5 = numbered stage rows from the top, E = the End row. Columns: .0 = Pressure / Force / Backpress (psi), .1 = Velocity % (Charge rpm on Plasticize), .2 = To (in) or Time (s). <table>Stages (for example hoStages) = the Stages number shown for that table. Only list rows that are on the screen.");
   L.push("Yizumi bottom cycle-monitor strip (on any Yizumi screen): bm.cool = Cooling time s (2nd row, 2nd box), bm.last = Last cycle time s (1st row, 2nd box), bm.cush = Cushion in (2nd row, 6th box).");
+  L.push("ENGEL ROBOT Teachbox QuickEditor screens (header shows the robot program such as WARE__7514 and the footer 'QuickEditor for quick and easy program changes'): screen \"robot-qe\", machine \"Engel robot\", fields []. Each program step is a numbered card: a two-digit step number with a capitals title (for example \"03 TAKEOUT POSITION\"), a description, labelled value boxes and a picture letter. robot_steps: one entry per step whose number and boxes are fully visible — step = the number as shown (\"03\"), title = the capitals title, values = one per value box: axis X, Y, Z, A or C for a position box, T for a time in seconds; value exactly as displayed without unit. Skip a step that is cut off. Never add a step that is not on the photo. For every other screen robot_steps is [].");
   L.push("CATALOG (screen id: title, then keys)");
   aiYzDefs().forEach(function(d){
     var lines=[], seen={}, fills={};
@@ -3738,9 +3841,9 @@ function aiSystem(){
 function aiSchema(){
   var F={type:"object", properties:{key:{type:"string"}, label:{type:"string"}, value:{type:"string"}, unit:{type:"string"}, kind:{type:"string", enum:["set","actual","mode","other"]}, inactive:{type:"boolean"}, confidence:{type:"number"}},
     required:["key","label","value","unit","kind","inactive","confidence"], additionalProperties:false};
-  return {type:"object", properties:{machine_screen:{type:"boolean"}, machine:{type:"string", enum:["Yizumi","TMC","other"]}, screen:{type:"string", enum:aiScreenIds().concat(["other"])},
-    screen_title:{type:"string"}, mold_data:{type:"string"}, fields:{type:"array", items:F}},
-    required:["machine_screen","machine","screen","screen_title","mold_data","fields"], additionalProperties:false};
+  return {type:"object", properties:{machine_screen:{type:"boolean"}, machine:{type:"string", enum:["Yizumi","TMC","Engel robot","other"]}, screen:{type:"string", enum:aiScreenIds().concat(["robot-qe","other"])},
+    screen_title:{type:"string"}, mold_data:{type:"string"}, fields:{type:"array", items:F}, robot_steps:{type:"array", items:{type:"object", properties:{step:{type:"string"}, title:{type:"string"}, values:{type:"array", items:{type:"object", properties:{axis:{type:"string", enum:RB_AX}, value:{type:"string"}, confidence:{type:"number"}}, required:["axis","value","confidence"], additionalProperties:false}}}, required:["step","title","values"], additionalProperties:false}}},
+    required:["machine_screen","machine","screen","screen_title","mold_data","fields","robot_steps"], additionalProperties:false};
 }
 function aiJpeg(im){
   var w0=im.naturalWidth||im.width, h0=im.naturalHeight||im.height, s=Math.min(1, AI_MAXSIDE/Math.max(w0,h0)), c=document.createElement("canvas");
@@ -3788,6 +3891,7 @@ function aiVal(f){ return String(f.value==null? "" : f.value).trim(); }
 // raw AI answer → result in the same shape as the phone readers (null = not a machine screen this app knows)
 function aiToResult(o, srcC){
   if(!o || !o.machine_screen || !o.screen || o.screen==="other") return null;
+  if(o.screen==="robot-qe") return rbFromAi(o);   // v2.9.7 Engel robot QuickEditor steps
   var sid=o.screen, out={kind:"screen", rows:[], header:{}, notesList:[], ai:true, aiUsage:o._usage||null}, extra=[], used={};
   var F=(o.fields||[]).filter(function(f){ return f && aiVal(f); });
   function addExtra(f){ extra.push({label:String(f.label||f.key||"Value").trim(), text:aiVal(f)+(f.unit? " "+String(f.unit).trim() : "")+(f.kind==="actual"? " (actual)" : "")+(aiConf(f.confidence)<0.6? " (check)" : ""), conf:aiConf(f.confidence)}); }
@@ -3907,8 +4011,12 @@ function msScanImage(src, label, prog){
     }
     return r;
   }).then(function(r){
-    if(screenRes) return {lines:screenRes.lines||[], conf:0.6, label:label, kind:"screen", ms:screenRes, rot:0};
+    if(screenRes){ if(screenRes.robot) screenRes.photo=label; return {lines:screenRes.lines||[], conf:0.6, label:label, kind:"screen", ms:screenRes, rot:0}; }
     var c=r._c; delete r._c;
+    if(rbLooksText(textOf(r))){ var rbp=rbParseLines(r.lines); if(rbp.steps.length || /ditor for|easy program/i.test(textOf(r))){ c._raw=null; delete r.words;   // v2.9.7 robot QuickEditor
+      if(prog) prog("Robot QuickEditor screen — checking the numbers…");
+      var rsrc=r.rot? rotCanvas(base, r.rot) : base;
+      return rbReadGeo(rsrc).then(function(gs){ if(gs.length){ var have={}; gs.forEach(function(x){ have[x.n]=1; }); rbp={steps:rbDedupe(gs), prog:rbp.prog}; return rbp; } return rbReread(rsrc, rbp); }).then(function(p){ if(!p.steps.length){ r.unknownScreen=true; return r; } var rres=rbResult(p, "ocr"); rres.photo=label; return {lines:r.lines, conf:0.6, label:label, kind:"screen", ms:rres, rot:r.rot||0}; }); } }
     if(!msIsForm(textOf(r))){
       var tt=textOf(r); if(r.rot===0 && YZ_BRAND.filter(function(re){ return tt.split(/\s+/).some(function(x){ return re.test(x); }); }).length>=5){
         c._raw=null; delete r.words; if(prog) prog("Machine screen photo (Yizumi) — reading it…");
@@ -4812,7 +4920,7 @@ function cycleTheme(){ var t=lsGet(K.theme,""); var n = t==="dark"?"light":t==="
 function parseRoute(){
   var h = (location.hash||"").replace(/^#\/?/,"");
   var p = h.split("/").filter(Boolean);
-  if(p[0]==="job" && p[1]) return {view: p[2]||"detail", id: decodeURIComponent(p[1])};
+  if(p[0]==="job" && p[1]) return {view: p[2]||"detail", id: decodeURIComponent(p[1]), sub: p[3]? decodeURIComponent(p[3]) : ""};
   if(p[0]==="templates" && p[1] && p[2]==="ms") return {view:"tplms", tid:decodeURIComponent(p[1])};
   if(p[0]==="templates") return {view:"templates"};
   if(p[0]==="settings") return {view:"settings"};
@@ -4838,7 +4946,7 @@ function render(){
   var v = state.route.view, html="";
   if(arrDrag) arrAbort();
   document.body.classList.toggle("setup", v==="setup");
-  if(v==="detail") html=viewDetail(); else if(v==="setup") html=viewSetup(); else if(v==="log") html=viewLog();
+  if(v==="detail") html=viewDetail(); else if(v==="setup") html=viewSetup(); else if(v==="log") html=viewLog(); else if(v==="slog") html=viewSlog();
   else if(v==="print") html=viewPrint(); else if(v==="arrange") html=viewArrange(); else if(v==="templates") html=viewTemplates(); else if(v==="tplms") html=viewTplMs(); else if(v==="settings") html=viewSettings();
   else html=viewList();
   $("app").innerHTML = html;
@@ -5165,6 +5273,7 @@ function travelerSheetHtml(j){
     if(String(ms.corePull||"").trim()) h+=tvBlk('CORE PULL', tvTbl("","",String(ms.corePull).split(/\n/).map(function(n){ return '<tr><td class="pre">'+esc(n)+'</td></tr>'; })));
     h+=tvBlk((bn++)+'. MACHINE NOTES', tvTbl("","",String(ms.notes||"").trim()? String(ms.notes).split(/\n+/).map(function(n){ return '<tr><td>'+esc(n)+'</td></tr>'; }) : ['<tr><td style="height:.5in"></td></tr>']));
     h+=tvBlk('SETTINGS VERIFIED', tvTbl("sg",'<tr><th>Name</th><th>Signature</th><th>Date</th></tr>',['<tr><td></td><td></td><td></td></tr>']), {nosplit:1}); }
+  if(slHas(j)){ var slb=slTvBlocks(j, bn); h+=slb.html; bn=slb.bn; }   // v2.9.7 settings report
   var pb=bn++;
   if(photos.length){ for(var r=0;r<photos.length;r+=3){ var list=photos.slice(r,r+3);
     h+='<div class="tv-blk" data-gal="1"'+(r===0?' data-np="1" data-sub="PHOTO RECORD"':'')+'>'+(r===0?'<div class="tv-bar tv-pbar">'+pb+'. PHOTO RECORD ('+photos.length+')</div>':'')+'<div class="tv-gal">'+list.map(function(p,k){ return '<figure class="tv-gc"><div class="tv-gi"><img data-pid="'+esc(p.id)+'" alt="'+esc(p.label||"")+'"></div><figcaption><b>'+(r+k+1)+'</b> '+esc(p.label||("Photo "+(r+k+1)))+'</figcaption></figure>'; }).join("")+'</div></div>'; } }
@@ -5285,7 +5394,7 @@ function rsKv(label, f){ if(f && f.unit) label=String(label).replace(/\s*(\([^)]
 function refSheetHtml(j){
   var B=getBrand(), photos=j.photos||[], first=photos.slice(0,rsP1Count()), rest=photos.slice(rsP1Count());
   var contPages=[]; for(var i=0,pc=rsPerCont();i<rest.length;i+=pc) contPages.push(rest.slice(i,i+pc));
-  var msOn=msHas(j.machineSettings), pages=1+contPages.length+(msOn?1:0);
+  var msOn=msHas(j.machineSettings), slOn=slHas(j), rbOn=slOn && rbHas(j), pages=1+contPages.length+(msOn?1:0)+slPagesN(j);
   var title = j.partName || j.toolNumber || "Untitled part", tl=title.length;
   var tsize = tl<=16? 30 : tl<=22? 26 : tl<=30? 21 : 17;
   var ex = j.example? '<span class="rs-ex">EXAMPLE</span>' : '';
@@ -5351,7 +5460,9 @@ function refSheetHtml(j){
     var blk = rsPhotoBlock(list, start, RS.contH, false);
     out += '<div class="rs-page cont">'+chd("PHOTOS (CONT.)")+'<div class="rs-cont">Photos '+(start+1)+'–'+(start+list.length)+' of '+photos.length+'</div><div class="rs-photos" style="height:'+blk.h.toFixed(3)+'in">'+blk.html+'</div>'+rsFooter(B, j, pi2+2, pages)+'</div>';
   });
-  if(msOn) out += '<div class="rs-page msp">'+chd("MACHINE SETTINGS")+msSheetBlock(j)+rsFooter(B, j, pages, pages)+'</div>';
+  if(msOn) out += '<div class="rs-page msp">'+chd("MACHINE SETTINGS")+msSheetBlock(j)+rsFooter(B, j, pages-slPagesN(j), pages)+'</div>';
+  if(slOn) out += '<div class="rs-page slp">'+chd("SETTINGS REPORT")+slSheetBlock(j)+rsFooter(B, j, pages-(rbOn?1:0), pages)+'</div>';
+  if(rbOn) out += '<div class="rs-page slp rbp">'+chd("ROBOT SETTINGS")+rbSheetBlock(j)+rsFooter(B, j, pages, pages)+'</div>';
   if(proc || more) out += '<template class="rs-more-tpl"><div class="rs-page more">'+chd("CONT.")+'<div class="rs-cont">Material, process &amp; other specs (continued from page 1)</div><div class="rs-morebody"></div>'+rsFooter(B, j, 2, pages+1)+'</div></template>';
   return out + '</div>';
 }
@@ -5433,14 +5544,14 @@ function processSheetHtml(j){
     '<div class="ps-id"><div class="k">JOB ID</div><div class="v">'+esc(shortId(j))+'</div></div></div>'+
     '<div class="ps-info"><div><div class="k">Customer</div><div class="v">'+esc(j.customer||"—")+'</div></div><div><div class="k">Press</div><div class="v">'+esc(j.press||"—")+'</div></div><div><div class="k">Status</div><div class="v">'+esc(statusLabel(j.status))+'</div></div><div><div class="k">Updated</div><div class="v">'+esc(fmtDate(j.updatedAt))+'</div></div></div>'+
     (photos.length? '<div class="ps-photos" style="padding-top:8px">'+photos.map(function(p){ return '<figure><img data-pid="'+esc(p.id)+'" alt=""><figcaption>'+esc(p.label||"Photo")+'</figcaption></figure>'; }).join("")+'</div>' : '')+
-    '<div class="ps-body">'+secs+'</div>'+(msHas(j.machineSettings)? '<div class="ps-sec ps-ms"><h4>Machine settings</h4>'+msSheetBlock(j)+'</div>' : '')+
+    '<div class="ps-body">'+secs+'</div>'+(msHas(j.machineSettings)? '<div class="ps-sec ps-ms"><h4>Machine settings</h4>'+msSheetBlock(j)+'</div>' : '')+(slHas(j)? '<div class="ps-sec ps-sl"><h4>Settings report</h4>'+slSheetBlock(j)+rbSheetBlock(j, true)+'</div>' : '')+
     (log.length? '<div class="ps-log"><div class="ps-sec"><h4>Recent runs</h4></div><table><tr><th>Date</th><th>Operator</th><th>Change</th><th>Cycle</th><th>Issues</th></tr>'+log.map(function(e){ return '<tr><td>'+esc(e.date)+'</td><td>'+esc(e.operator)+'</td><td>'+esc(e.change)+'</td><td>'+esc(e.cycle? e.cycle+' s':'')+'</td><td>'+esc(e.issues)+'</td></tr>'; }).join("")+'</table></div>' : '')+
     (morePhotos.length? '<div class="ps-more"><div class="ps-sec"><h4>More photos ('+morePhotos.length+')</h4></div><div class="ps-photos ps-photos-more">'+morePhotos.map(function(p){ return '<figure><img data-pid="'+esc(p.id)+'" alt=""><figcaption>'+esc(p.label||"Photo")+'</figcaption></figure>'; }).join("")+'</div></div>' : '')+
     '<div class="ps-ft"><span>Tooling Job Log · '+esc(shortId(j))+'</span><span>Printed '+esc(fmtDate(nowIso()))+' — verify against the current process before running</span></div></div>';
 }
 function viewPrint(){
   var j = curJob(); if(!j) return viewList();
-  var lay = printLayout(), n=(j.photos||[]).length, pages = lay==="reference" ? 1+Math.ceil(Math.max(0,n-rsP1Count())/rsPerCont())+(msHas(j.machineSettings)?1:0) : 0;
+  var lay = printLayout(), n=(j.photos||[]).length, pages = lay==="reference" ? 1+Math.ceil(Math.max(0,n-rsP1Count())/rsPerCont())+(msHas(j.machineSettings)?1:0)+slPagesN(j) : 0;
   var h = topbar(backBtn("#/job/"+j.id, j.toolNumber||"Job"), "Print / share", lay==="traveler"?"Manufacturing traveler":lay==="reference"?"Mold / job reference sheet":"Process sheet", "");
   h += '<div class="seg no-print" style="grid-template-columns:1fr 1fr 1fr;margin-top:12px" role="tablist" aria-label="Sheet layout"><button class="active'+(lay==="traveler"?' sel':'')+'" data-act="setLayout" data-v="traveler" role="tab" aria-selected="'+(lay==="traveler")+'">🧾 Traveler</button><button class="active'+(lay==="reference"?' sel':'')+'" data-act="setLayout" data-v="reference" role="tab" aria-selected="'+(lay==="reference")+'">📋 Reference sheet</button><button class="active'+(lay==="process"?' sel':'')+'" data-act="setLayout" data-v="process" role="tab" aria-selected="'+(lay==="process")+'">⚙️ Process sheet</button></div>';
   if(lay==="reference") h += '<div class="no-print" style="margin-top:10px"><div class="faint" style="font-weight:700;margin:0 2px 4px">Photo layout</div><div class="seg" style="grid-template-columns:repeat(4,1fr)" role="tablist" aria-label="Photo layout">'+PHOTO_LAYOUTS.map(function(o){ var on=photoLayout()===o[0]; return '<button class="active'+(on?' sel':'')+'" data-act="setPhotoLayout" data-v="'+o[0]+'" role="tab" aria-selected="'+on+'">'+o[1]+'</button>'; }).join("")+'</div></div>';
@@ -5639,6 +5750,7 @@ function renderModal(){
     h = '<h3>'+esc(jobTitle(j))+'</h3><p class="sub">'+esc(j.partName||"")+'</p><div class="menu">'+
       '<button data-act="go" data-hash="#/job/'+esc(j.id)+'/setup"><span class="ic">🔧</span>Setup mode (checklist)</button>'+
       '<button data-act="go" data-hash="#/job/'+esc(j.id)+'/log"><span class="ic">📝</span>Run log</button>'+
+      '<button data-act="go" data-hash="#/job/'+esc(j.id)+'/slog" id="slMenuBtn"><span class="ic">⚙️</span><span>Settings log<small>'+(slRuns(j).length? slRuns(j).length+' run'+(slRuns(j).length>1?'s':'')+' · ' : '')+'Dated history of the machine settings you scan</small></span></button>'+
       '<button data-act="shareText"><span class="ic">📤</span>Share as text</button>'+
       '<button data-act="go" data-hash="#/job/'+esc(j.id)+'/print"><span class="ic">🖨️</span>Print sheet / Save PDF</button>'+
       (rescanText(j)? '<button data-act="rescanNotes"><span class="ic">🔁</span>Re-check notes / saved scan<small>Finds part weight, material, color… in Notes text so you can assign them</small></button>' : '')+
@@ -5671,7 +5783,8 @@ function renderModal(){
     h = '<h3>Review scanned values</h3><p class="sub">'+esc(m.summary||"")+'</p>';
     if((m.unknownScreens||[]).length) h += '<div class="rv-warn" id="rvUnknownScreen" style="font-size:15px">⚠ <b>Machine screen not recognized yet</b> ('+m.unknownScreens.map(esc).join(", ")+'). The app can read these screens so far: TMC 250E Clamp &amp; Ejector, Carriage / Screw charge, Injection &amp; cushion, Corepull, and the Yizumi screens. Nothing from '+(m.unknownScreens.length>1? 'these photos' : 'this photo')+' was filled in. Send the photo to Spec. Bot so it can learn this screen.</div>';
     if(rvNothing(m)) h += '<div class="rv-warn" id="rvNothing" style="font-size:15px">⚠ <b>No values were found</b> on '+(((m.docs||[]).length>1)? 'these photos' : 'this photo')+', so nothing will be saved. Try a straight-on photo with the whole screen or sheet in the frame, no glare, or use Paste text.</div>';
-    if(m.ms) h += msReviewHtml(m.ms);
+    if(m.ms && ((m.ms.rows||[]).length || !m.ms.robot)) h += msReviewHtml(m.ms);
+    h += rbReviewHtml(m);
     if(!items.length && m.ms){
       h += '';
     } else if(!items.length && !rvNothing(m)){
@@ -5689,6 +5802,7 @@ function renderModal(){
         loose.forEach(function(i){ h += rvRowHtml(items[i], i); });
       }
     }
+    h += slReviewHtml(m);
     h += '<label style="display:flex;gap:10px;align-items:center;margin-top:10px;min-height:44px"><input type="checkbox" id="rvNotes" style="width:24px;height:24px"'+(items.length?'':' checked')+'> Also save the scanned text in Notes</label>';
     if(m.raw) h += '<details><summary class="linkbtn" style="display:flex;align-items:center">Show scanned text</summary><pre class="raw">'+esc(m.raw)+'</pre></details>';
     h += datalists();
@@ -5745,6 +5859,10 @@ function renderModal(){
     h = '<h3>'+esc(m.title)+'</h3><p class="sub">'+esc(m.text)+'</p><div class="actions"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn '+(m.danger?'danger':'primary')+'" data-act="confirmOk">'+esc(m.ok||"OK")+'</button></div>';
   } else if(m.type==="drivePdf"){
     h = drivePdfHtml(m);
+  } else if(m.type==="rbStep"){
+    h = rbStepModalHtml(m);
+  } else if(m.type==="slRobot"){
+    h = slRobotModalHtml(m);
   } else if(m.type==="info"){
     h = '<h3>'+esc(m.title)+'</h3><div class="sub">'+m.html+'</div><div class="actions"><button class="btn primary" data-act="closeModal">OK</button></div>';
   }
@@ -5758,6 +5876,8 @@ function openModal(m){ state.modal=m; renderModal(); }
 function closeModal(){
   if(state.driveBusy){ showToast("Wait for the Drive save to finish"); return; }
   var prev=state.modal; state.modal=null; renderModal();
+  if(prev && prev.type==="review" && prev.slThumbP){ prev.slThumbP.then(function(ids){ ids.forEach(delPhoto); }); prev.slThumbP=null; }
+  if(prev && prev.type==="slRobot" && !prev.saved && prev.thumb) delPhoto(prev.thumb);
   if(prev && prev.type==="review" && prev.scanFiles && prev.scanFiles.length){
     var keptScan={};
     state.jobs.forEach(function(j){ (j.scanFiles||[]).forEach(function(s){ if(s&&s.id) keptScan[s.id]=1; }); });
@@ -5797,6 +5917,706 @@ function renderToast(){
 
 /* ---------- actions ---------- */
 var ACT = {};
+/* ---------- v2.9.7 Settings log: every scan of a machine / robot screen is a dated run of the SET POINTS read ----------
+   job.settingsLog = [{id, n, at, day, machine, note, screens:[{id,title,at}], thumbs:[photo-store ids], values:{msRowId:{vals,extra,same}},
+                       robot:[{id, at, thumb, note, alarms:[{text,state}]}]}]  (oldest first)  ·  job.settingsApprovedId = ★ approved run */
+var SL_MAXTHUMBS = 12;
+var SL_TIME_IDS = {mold_open_time:1, mold_close_time:1, hold_time:1, charge_delay:1, cooling:1, cycle:1, cycle_int:1};
+var SL_GROUPS = [
+  ["Temperature", function(P){ return P.sec.id==="temperature"; }],
+  ["Injection", function(P){ return P.sec.id==="injection" && !/^hold_/.test(P.id); }],
+  ["Hold", function(P){ return /^hold_/.test(P.id); }],
+  ["Pressure & Speed", function(P){ return P.sec.id==="charging"; }],
+  ["Mold open / close", function(P){ return P.sec.id==="clamp"; }],
+  ["Ejector", function(P){ return P.sec.id==="ejection"; }],
+  ["Production", function(P){ return P.sec.id==="production"; }]
+];
+function slState(s){ s=String(s||"").toLowerCase(); return s==="active"||s==="inactive"? s : ""; }
+function slNormalize(j){
+  var L=(Array.isArray(j.settingsLog)? j.settingsLog : []).filter(function(r){ return r && typeof r.id==="string" && r.id; }).map(function(r){
+    var o={id:r.id, n:Math.max(0, parseInt(r.n,10)||0), at:String(r.at||nowIso()), day:String(r.day||""), machine:String(r.machine||""), note:String(r.note||""), screens:[], thumbs:[], values:{}, robot:[]};
+    (Array.isArray(r.screens)? r.screens : []).forEach(function(s){ if(s && (s.title||s.id)) o.screens.push({id:String(s.id||""), title:String(s.title||s.id||""), at:String(s.at||o.at)}); });
+    (Array.isArray(r.thumbs)? r.thumbs : []).forEach(function(t){ if(typeof t==="string" && t) o.thumbs.push(t); });
+    Object.keys((r.values && typeof r.values==="object")? r.values : {}).forEach(function(id){ var v=r.values[id]; if(!MS_P[id] || !v || typeof v!=="object") return;
+      o.values[id]={vals:(Array.isArray(v.vals)? v.vals : []).map(function(x){ return x==null? "" : String(x); }), extra:v.extra!=null? String(v.extra) : "", same:!!v.same}; });
+    (Array.isArray(r.robot)? r.robot : []).forEach(function(b){ if(!b || typeof b!=="object") return;
+      o.robot.push({id:String(b.id||uid()), at:String(b.at||o.at), thumb:typeof b.thumb==="string"? b.thumb : "", note:String(b.note||""),
+        alarms:(Array.isArray(b.alarms)? b.alarms : []).filter(function(a){ return a && String(a.text||"").trim(); }).map(function(a){ return {text:String(a.text).trim(), state:slState(a.state)}; })}); });
+    o.rsteps=rbNormSteps(r.rsteps);   // robot QuickEditor program steps
+    if(!/^\d{4}-\d\d-\d\d$/.test(o.day)){ var d=new Date(o.at); o.day=isNaN(d)? todayStr() : todayStr(d); }
+    return o;
+  });
+  L.sort(function(a,b){ return a.at.localeCompare(b.at); });
+  var mx=0, seen={}; L.forEach(function(r){ if(r.n && !seen[r.n]){ seen[r.n]=1; if(r.n>mx) mx=r.n; } else r.n=0; }); L.forEach(function(r){ if(!r.n) r.n=++mx; });
+  if(L.length) j.settingsLog=L; else delete j.settingsLog;
+  if(typeof j.settingsApprovedId!=="string" || !L.some(function(r){ return r.id===j.settingsApprovedId; })) delete j.settingsApprovedId;
+}
+function slRuns(j){ return (j && Array.isArray(j.settingsLog))? j.settingsLog : []; }
+function slHas(j){ return slRuns(j).length>0; }
+function slFind(j, id){ return slRuns(j).filter(function(r){ return r.id===id; })[0]||null; }
+function slApproved(j){ return j && j.settingsApprovedId? slFind(j, j.settingsApprovedId) : null; }
+function slThumbIds(j){ var ids=[]; slRuns(j).forEach(function(r){ ids=ids.concat(r.thumbs||[]); (r.robot||[]).forEach(function(b){ if(b.thumb) ids.push(b.thumb); }); }); return ids; }
+function slNextN(j){ var mx=0; slRuns(j).forEach(function(r){ if(r.n>mx) mx=r.n; }); return mx+1; }
+function slTime(iso){ var d=new Date(iso); return isNaN(d)? "" : d.toLocaleTimeString(undefined,{hour:"numeric", minute:"2-digit"}); }
+function slWhen(r){ return fmtDate(r.at)+" · "+slTime(r.at); }
+function slOpenRun(j){ var L=slRuns(j), r=L[L.length-1]; return r && r.day===todayStr()? r : null; }
+function slMachineOf(r){
+  var ids=(r.screens||[]).map(function(s){ return s.id; }), y=ids.some(function(s){ return /^yz-/.test(s); }), t=ids.some(function(s){ return /^tmc-/.test(s); });
+  var rq=ids.indexOf("robot-qe")>=0 || !!(r.rsteps && Object.keys(r.rsteps).length);
+  var base = (y && t)? "Yizumi + TMC 250E" : y? "Yizumi" : t? "TMC 250E" : ids.indexOf("sheet")>=0? "Setup sheet" : "";
+  if(rq) return base? base+" + Robot" : "Robot";
+  return base || ((r.robot||[]).length? "Robot" : "");
+}
+function slRowText(id, v){ return v? msRowText(v, MS_P[id]) : ""; }
+function slEff(j, i){ var L=slRuns(j), out={}; for(var k=0;k<=i && k<L.length;k++){ var r=L[k]; Object.keys(r.values).forEach(function(id){ out[id]={v:r.values[id], n:r.n}; }); } return out; }
+function slNums(id, v){ var P=MS_P[id]; if(!P || P.check || !v) return null;
+  var a=(v.same && v.vals[0])? [v.vals[0],v.vals[0],v.vals[0]] : (v.vals||[]).slice(); if(v.extra) a.push(v.extra);
+  return a.map(function(x){ var m=String(x||"").replace(/,/g,"").match(/-?\d+(\.\d+)?/); return m? parseFloat(m[0]) : null; }); }
+// same · chg (changed, still inside the allowed band) · up / down (outside the band: temperatures ±10°, times ±10 %, everything else ±5 %)
+function slCompare(id, a, b){
+  if(!a || !b) return "";
+  if(slRowText(id,a)===slRowText(id,b)) return "same";
+  var na=slNums(id,a), nb=slNums(id,b); if(!na || !nb) return "chg";
+  var P=MS_P[id];
+  for(var k=0;k<Math.max(na.length, nb.length);k++){ var x=na[k], y=nb[k]; if(x==null || y==null) continue;
+    var d=y-x, lim = P.sec.id==="temperature"? 10 : Math.abs(x)*(SL_TIME_IDS[id]? 0.10 : 0.05);
+    if(Math.abs(d)>lim+1e-9) return d>0? "up" : "down"; }
+  return "chg";
+}
+function slChanges(j, i){
+  var L=slRuns(j), r=L[i], out=[]; if(!r || i<1) return out;
+  var prev=slEff(j, i-1);
+  MS_DEFS.forEach(function(sec){ sec.params.forEach(function(p){ var id=p[0], v=r.values[id], pv=prev[id]; if(!v || !pv) return;
+    var st=slCompare(id, pv.v, v); if(st && st!=="same") out.push({id:id, label:MS_P[id].label, from:slRowText(id, pv.v), to:slRowText(id, v), st:st}); }); });
+  return out.concat(rbChanges(j, i));
+}
+function slOut(c){ return c.st==="up" || c.st==="down"; }
+function slMarkTxt(st){ return st==="same"? "✓" : st==="chg"? "~" : st==="up"? "▲" : st==="down"? "▼" : st==="new"? "new" : ""; }
+function slMark(st){ var t=slMarkTxt(st); return t? '<span class="sl-mk '+st+'">'+t+'</span>' : ''; }
+function slChgLine(c){ return c.label+" "+c.from+" → "+c.to+(slOut(c)? " "+slMarkTxt(c.st) : ""); }
+/* values read on the review screen → set points for the log (checked rows only; a measured ACTUAL is never logged) */
+function slRowsFromReview(M){
+  var out={};
+  ((M && M.rows) || []).forEach(function(r){
+    if(!r || !r.selected || !MS_P[r.id]) return;
+    if(!(r.state==="read" || r.state==="text" || r.state==="check" || r.edited)) return;
+    if(/^actual/i.test(r.ocr||"")) return;
+    var P=MS_P[r.id], v={vals:(r.vals||[]).map(function(x){ return String(x==null? "" : x).trim(); }), extra:String(r.extra||"").trim(), same:!!r.same};
+    if(P.check){ if(!msIsCheckOn(v.vals[0])) return; v={vals:["yes"], extra:"", same:false}; }
+    else { v.vals=P.staged? v.vals.concat(["","",""]).slice(0,3) : [v.vals[0]||""]; if(!P.staged){ v.extra=""; v.same=false; } }
+    if(!slRowText(r.id, v)) return;
+    out[r.id]=v;
+  });
+  return out;
+}
+function slNewRun(j){ var r={id:"sl"+uid(), n:slNextN(j), at:nowIso(), day:todayStr(), machine:"", note:"", screens:[], thumbs:[], values:{}, robot:[], rsteps:{}}; j.settingsLog=slRuns(j).concat([r]); return r; }
+function slLogReview(job, M, forceNew){
+  var vals=slRowsFromReview(M), rs=rbStepsFromReview(M); if(!Object.keys(vals).length && !Object.keys(rs).length) return null;
+  var r=(!forceNew && slOpenRun(job)) || slNewRun(job), at=nowIso();
+  Object.keys(vals).forEach(function(id){ r.values[id]=vals[id]; });
+  r.rsteps=r.rsteps||{}; Object.keys(rs).forEach(function(n){ var e=r.rsteps[n]||(r.rsteps[n]={t:"", v:{}, src:"scan"}); if(rs[n].t) e.t=rs[n].t; Object.keys(rs[n].v).forEach(function(a){ e.v[a]=rs[n].v[a]; }); });   // an empty box never clears a logged value
+  var scr=(M.screenIds && M.screenIds.length)? M.screenIds : [{id:"sheet", title:"Machine settings sheet"}];
+  scr.forEach(function(x){ var ex=r.screens.filter(function(s){ return s.id===x.id && s.title===x.title; })[0]; if(ex) ex.at=at; else r.screens.push({id:x.id||"", title:x.title||"", at:at}); });
+  r.machine=slMachineOf(r);
+  return r;
+}
+function slThumb(blob){
+  return loadImage(blob).then(function(im){ var max=480, w=im.naturalWidth, h=im.naturalHeight, s=Math.min(1, max/Math.max(w,h,1));
+    var c=mkCanvas(w*s, h*s), g=c.getContext("2d"); g.fillStyle="#fff"; g.fillRect(0,0,c.width,c.height); g.drawImage(im, 0, 0, c.width, c.height);
+    return canvasBlob(c, "image/jpeg", 0.72).then(function(b){ c.width=c.height=1; return b; }); });
+}
+function slStoreThumb(blob){ return slThumb(blob).then(function(b){ var id="slt"+uid(); return putPhoto(id, b).then(function(){ return id; }); }); }
+function slMakeThumbs(metas){
+  var list=(metas||[]).filter(function(m){ return m && m.id && !/pdf/i.test(m.type||"") && !/\.pdf$/i.test(m.name||""); }).slice(0, 9), ids=[];
+  return list.reduce(function(p, m){ return p.then(function(){ return getScanBlob(m).then(slStoreThumb).then(function(id){ ids.push(id); }).catch(function(){}); }); }, Promise.resolve()).then(function(){ return ids; });
+}
+function slAttachThumbs(jobId, runId, idsP){
+  idsP.then(function(ids){
+    var j=getJob(jobId), r=j? slFind(j, runId) : null;
+    if(!r){ ids.forEach(delPhoto); return; }
+    ids.forEach(function(t){ if(r.thumbs.length<SL_MAXTHUMBS) r.thumbs.push(t); else delPhoto(t); });
+    if(ids.length){ saveJobs(); if(state.route.view==="slog" && state.route.id===jobId) render(); }
+  });
+}
+/* ---- review screen card ---- */
+function slReviewHtml(m){
+  if(!m.ms || !((m.ms.rows||[]).length || (m.ms.robot && m.ms.robot.steps.length))) return "";
+  var job=scanJob(); if(!job) return "";
+  var isNew=!!(state.scanTarget && state.scanTarget.newJob), open=isNew? null : slOpenRun(job), on=m.slSave!==false;
+  var h='<div class="card sl-rv" id="slRv"><div class="sec-hd"><h2>⚙️ Settings log</h2></div><div class="card-bd">'+
+    '<label class="sl-chk"><input type="checkbox" id="slSave"'+(on?' checked':'')+'><span><b>Save this scan in the settings log</b><small>The date, time, a small photo and every checked set point are kept as history. Actual (measured) values are not logged.</small></span></label>';
+  if(on){
+    if(open) h+='<div class="sl-runpick"><label class="sl-rad"><input type="radio" name="slRun" value="join"'+(m.slNew?'':' checked')+'><span><b>Add to today’s Run '+open.n+'</b><small>started '+esc(slTime(open.at))+'</small></span></label>'+
+      '<label class="sl-rad"><input type="radio" name="slRun" value="new"'+(m.slNew?' checked':'')+'><span><b>Start a new run</b><small>Run '+slNextN(job)+'</small></span></label></div>';
+    else h+='<p class="faint" style="margin:6px 0 0">Saved as <b>Run '+slNextN(job)+'</b>.</p>';
+    h+='<div class="sl-help"><span>💡</span><span>Scan all the tabs of <b>one start-up</b> into the same run. A change on another day becomes its own run.</span></div>';
+  }
+  return h+'</div></div>';
+}
+/* ---- Settings log screen ---- */
+var SL_SCREENS = [["Overview","cycle, cooling time, cushion"],["Mold","close / open stages, clamp force"],["Ejector","forward / back stages, mode"],["Injection","pressure, speed, switch-over"],["Hold","hold pressure, speed, time"],["Plasticize","back pressure, screw speed, charge"],["Heating","zone set points"],["Production","cavities, cycle"]];
+function slEmptyHtml(){
+  return '<div class="card"><div class="sec-hd"><h2>What to scan</h2></div><div class="card-bd"><p class="faint" style="margin:0 0 6px">Scan the machine screen. Each Yizumi tab gives different settings:</p>'+
+    '<ol class="sl-steps">'+SL_SCREENS.map(function(s){ return '<li><b>'+s[0]+'</b><span>'+s[1]+'</span></li>'; }).join("")+'</ol>'+
+    '<p class="faint" style="margin:8px 0 0">TMC 250E: the Ejector / Clamp, Screw charge, Injection and Temperature setting screens. A photo of the paper machine setup sheet works too.</p></div></div>'+
+    '<div class="card sl-robot"><div class="sec-hd"><h2>🤖 Robot</h2><span class="meta">optional</span></div><div class="card-bd">'+
+    '<div class="sl-kv"><span class="l">QuickEditor program steps</span><span class="sl-chip warn">scan or type · check every value</span></div>'+
+    '<div class="sl-kv"><span class="l">Teachbox alarm list</span><span class="sl-chip good">read as “Alarms at scan”</span></div>'+
+    '<div class="sl-kv"><span class="l">Other robot screens</span><span class="sl-chip warn">photo + note</span></div>'+
+    '<p class="faint" style="margin:6px 0 0">QuickEditor: tap <b>📷 Scan screens</b> and take a photo of each part of the list as you scroll. Steps are matched by their number, so overlapping photos are fine. Photos of the Teachbox monitor are often not readable — when a scan finds nothing, tap <b>✍️ Type robot step</b>.</p></div></div>';
+}
+function slRunCardHtml(j, i){
+  var L=slRuns(j), r=L[i], ch=slChanges(j, i), nout=ch.filter(slOut).length, isA=j.settingsApprovedId===r.id, latest=i===L.length-1;
+  var nscr=r.screens.length, nval=Object.keys(r.values).length;
+  var chips = i===0? '<span class="sl-chip">First run</span>' : (ch.length? '<span class="sl-chip warn">'+ch.length+' changed</span>' : '<span class="sl-chip">No changes</span>');
+  if(nout) chips+='<span class="sl-chip bad">'+nout+' outside band</span>';
+  var nrs=Object.keys(r.rsteps||{}).length; if(r.robot.length || nrs) chips+='<span class="sl-chip">🤖 robot</span>';
+  var lines = i===0? '<div class="faint" style="font-size:13.5px">Nothing earlier to compare with.</div>' : ch.slice(0,3).map(function(c){ return '<div class="sl-ln"><span class="t">'+esc(c.label)+' <span class="o">'+esc(c.from)+' → '+esc(c.to)+'</span></span>'+slMark(c.st)+'</div>'; }).join("")+(ch.length>3? '<div class="sl-ln"><span class="t o">+ '+(ch.length-3)+' more change'+(ch.length-3>1?'s':'')+'</span></div>' : '');
+  var meta=[r.machine, nscr? nscr+' screen'+(nscr>1?'s':'') : '', nval? nval+' setting'+(nval>1?'s':'') : '', nrs? nrs+' robot step'+(nrs>1?'s':'') : ''].filter(Boolean).join(" · ");
+  return '<div class="sl-run"><div class="sl-rail"><div class="sl-dot'+(isA?' appr':latest?' latest':'')+'"></div>'+(i>0?'<div class="sl-line"></div>':'')+'</div>'+
+    '<button class="sl-card'+(isA?' appr':'')+'" data-act="go" data-hash="#/job/'+esc(j.id)+'/slog/'+esc(r.id)+'"><div class="hd"><span class="rn">Run '+r.n+'</span><span class="wh">'+esc(slWhen(r))+'</span><span class="bd">'+(isA?'<span class="sl-chip acc">★ Approved</span>':latest?'<span class="sl-chip pri">Latest</span>':'')+'</span></div>'+
+    (meta? '<div class="faint" style="font-size:13.5px">'+esc(meta)+'</div>' : '')+'<div class="sl-chips">'+chips+'</div>'+lines+'</button></div>';
+}
+function viewSlog(){
+  var j=curJob(); if(!j) return viewList();
+  if(state.route.sub){ var rr=slFind(j, state.route.sub); if(rr) return viewSlRun(j, rr); }
+  var L=slRuns(j), A=slApproved(j), last=L[L.length-1];
+  var h=topbar(backBtn("#/job/"+j.id, j.toolNumber||"Job"), "Settings log", [j.partName, last? last.machine : j.press].filter(Boolean).join(" · "), "");
+  h+='<div class="card" id="slHead"><div class="card-bd">'+(L.length? '<b style="font-size:17px">'+L.length+' run'+(L.length>1?'s':'')+' saved</b><div class="faint">Last scan '+esc(slWhen(last))+' · '+(A? '★ approved setup: Run '+A.n : 'no ★ approved run yet')+'</div>' : '<b style="font-size:17px">No runs saved yet</b>')+
+    '<div class="btnrow" style="margin-top:10px"><button class="btn primary" data-act="msScan">📷 Scan screens</button><button class="btn ghost" data-act="slRobot">🤖 Robot photo</button><button class="btn ghost" data-act="rbAdd">✍️ Type robot step</button></div>'+
+    '<div class="sl-help"><span>💡</span><span>Every scan of a machine screen is saved here with the date and time. <b>Scan the same screen again</b> any time a setting is changed.'+(L.length && !A? ' Open a run and tap <b>★ Mark as approved</b> when the setup is proven.' : '')+'</span></div></div></div>';
+  if(!L.length) return h+slEmptyHtml();
+  h+='<div class="sl-tl" id="slTimeline">'; for(var i=L.length-1;i>=0;i--) h+=slRunCardHtml(j, i); h+='</div>';
+  return h+'<p class="hint">Changes are against the run before. ▲ ▼ = outside the allowed band (temperatures ±10°, times ±10 %, other settings ±5 %) · ~ = changed, still inside.'+(rbHas(j)? ' Robot program values have no band: every change is ▲ ▼.' : '')+'</p>';
+}
+function slValuesHtml(r){
+  var h="";
+  SL_GROUPS.forEach(function(g){ var rows=[];
+    MS_DEFS.forEach(function(sec){ sec.params.forEach(function(p){ var P=MS_P[p[0]], v=r.values[p[0]]; if(v && g[1](P)) rows.push('<div class="sl-kv"><span class="l">'+esc(P.label)+'</span><span class="v">'+esc(slRowText(p[0], v))+'</span></div>'); }); });
+    if(rows.length) h+='<div class="sl-grp">'+esc(g[0])+'</div>'+rows.join(""); });
+  return h;
+}
+function slRobotHtml(b){
+  var act=b.alarms.filter(function(a){ return a.state==="active"; }).length;
+  return '<div class="sl-rb">'+(b.thumb? '<button class="sl-rbthumb" data-act="slThumb" data-id="'+esc(b.thumb)+'" aria-label="View robot photo"><img data-pid="'+esc(b.thumb)+'" alt=""></button>' : '')+'<div class="b"><div class="faint" style="font-size:12.5px">'+esc(slTime(b.at))+'</div>'+
+    (b.alarms.length? '<b>Alarms at scan</b> <span class="faint">('+(act? act+' active' : 'none active')+')</span>'+b.alarms.map(function(a){ return '<div class="sl-ln"><span class="t">'+esc(a.text)+'</span>'+(a.state? '<span class="sl-chip'+(a.state==="active"?' bad':'')+'">'+a.state+'</span>' : '')+'</div>'; }).join("") : '<span class="faint">Photo only — no alarm list read.</span>')+
+    (b.note? '<div style="margin-top:4px;white-space:pre-wrap">'+esc(b.note)+'</div>' : '')+'</div></div>';
+}
+function viewSlRun(j, r){
+  var L=slRuns(j), i=L.indexOf(r), ch=slChanges(j, i), prev=L[i-1], isA=j.settingsApprovedId===r.id, nval=Object.keys(r.values).length;
+  var h=topbar(backBtn("#/job/"+j.id+"/slog", "Settings log"), "Run "+r.n, slWhen(r), "");
+  h+='<div class="sl-chips" style="margin-top:12px">'+(prev? '<span class="sl-chip pri">vs Run '+prev.n+(j.settingsApprovedId===prev.id?' ★':'')+'</span>' : '<span class="sl-chip">First run</span>')+(r.machine? '<span class="sl-chip">'+esc(r.machine)+'</span>' : '')+(isA? '<span class="sl-chip acc">★ Approved setup</span>' : '')+'</div>';
+  h+='<div class="card" id="slChanges"><div class="sec-hd"><h2>'+(i===0? 'First run' : ch.length? ch.length+' change'+(ch.length>1?'s':'') : 'No changes')+'</h2><span class="meta">'+[nval+' setting'+(nval===1?'':'s'), Object.keys(r.rsteps||{}).length? Object.keys(r.rsteps).length+' robot step'+(Object.keys(r.rsteps).length===1?'':'s') : ''].filter(Boolean).join(' · ')+'</span></div><div class="card-bd">';
+  if(i===0) h+='<p class="faint" style="margin:0">Nothing earlier to compare with. The next run shows what changed from this one.</p>';
+  else if(!ch.length) h+='<p class="faint" style="margin:0">Every value saved in this run is the same as before.</p>';
+  else h+=ch.map(function(c){ return '<div class="sl-kv"><span class="l">'+esc(c.label)+'</span><span class="v">'+esc(c.from)+' → '+esc(c.to)+'</span>'+slMark(c.st)+'</div>'; }).join("")+
+    '<p class="faint" style="margin:6px 0 0">'+slMark("up")+' outside the allowed band &nbsp; '+slMark("chg")+' changed, still inside</p>';
+  h+='<div class="field" style="margin-top:10px"><label class="fl" for="slNote">Why? (optional)</label><textarea class="inp" id="slNote" data-slnote="'+esc(r.id)+'" rows="2" data-auto="1" placeholder="e.g. longer cooling — part was warping">'+esc(r.note)+'</textarea></div></div></div>';
+  if(r.thumbs.length || r.screens.length){
+    h+='<div class="card" id="slPhotos"><div class="sec-hd"><h2>Source photos</h2><span class="meta">'+r.screens.length+' screen'+(r.screens.length===1?'':'s')+'</span></div><div class="card-bd">';
+    if(r.thumbs.length) h+='<div class="sl-thumbs">'+r.thumbs.map(function(t, k){ return '<button data-act="slThumb" data-id="'+esc(t)+'" aria-label="View photo '+(k+1)+'"><img data-pid="'+esc(t)+'" alt=""><span>Photo '+(k+1)+'</span></button>'; }).join("")+'</div>';
+    if(r.screens.length) h+='<div class="faint" style="margin-top:8px;font-size:13.5px">'+r.screens.map(function(s){ return esc(s.title)+' ('+esc(slTime(s.at))+')'; }).join(" · ")+'</div>';
+    h+='</div></div>';
+  }
+  if(Object.keys(r.rsteps||{}).length) h+=rbStepsCardHtml(j, r);
+  if(r.robot.length) h+='<div class="card" id="slRobotCard"><div class="sec-hd"><h2>🤖 Robot</h2></div><div class="card-bd">'+r.robot.map(slRobotHtml).join("")+'</div></div>';
+  if(nval) h+='<details class="card" id="slAll"><summary class="card-bd" style="display:flex;justify-content:space-between;font-weight:700">All '+nval+' setting'+(nval===1?'':'s')+'<span class="faint">›</span></summary><div class="card-bd" style="padding-top:0">'+slValuesHtml(r)+'</div></details>';
+  h+='<div class="btnrow" style="margin-top:14px"><button class="btn '+(isA?'ghost':'primary')+' tall" data-act="slApprove" data-id="'+esc(r.id)+'">'+(isA? '☆ Remove ★ approved' : '★ Mark as approved')+'</button><button class="btn ghost tall" data-act="slDelete" data-id="'+esc(r.id)+'">🗑 Delete run</button></div>';
+  return h+'<p class="hint">★ Approved = the proven setup. The Settings report on the spec sheet compares the latest settings with it.</p>';
+}
+ACT.slApprove = function(t){ var j=curJob(), r=j && slFind(j, t.getAttribute("data-id")); if(!r) return;
+  if(j.settingsApprovedId===r.id){ delete j.settingsApprovedId; showToast("Run "+r.n+" is no longer the ★ approved setup"); }
+  else { j.settingsApprovedId=r.id; showToast("Run "+r.n+" is now the ★ approved setup"); }
+  touch(j); saveJobs(); render(); };
+ACT.slDelete = function(t){ var j=curJob(), r=j && slFind(j, t.getAttribute("data-id")); if(!r) return;
+  openModal({type:"confirm", title:"Delete Run "+r.n+"?", text:"Removes this run, its small photos and its values from the settings log. The job’s machine settings are not changed.", ok:"Delete run", danger:true, onOk:function(){
+    var ids=r.thumbs.concat(r.robot.map(function(b){ return b.thumb; }).filter(Boolean));
+    j.settingsLog=slRuns(j).filter(function(x){ return x.id!==r.id; }); if(j.settingsApprovedId===r.id) delete j.settingsApprovedId; slNormalize(j);
+    touch(j); saveJobs(); ids.forEach(function(id){ if(!photoReferenced(id)) delPhoto(id); }); go("#/job/"+j.id+"/slog"); showToast("Run "+r.n+" deleted"); }}); };
+ACT.slThumb = function(t){ openModal({type:"info", title:"Screen photo", html:'<img class="sl-big" data-pid="'+esc(t.getAttribute("data-id"))+'" alt="">'}); };
+/* ---- robot (Engel Teachbox): only the alarm list is read; everything else is photo + note ---- */
+ACT.slRobot = function(){ if(!curJob()) return; $("inSlRobot").click(); };
+function slParseAlarms(text){
+  var out=[];
+  String(text||"").split(/\r?\n/).forEach(function(line){
+    var m=line.match(/\b(in\s?active|active)\b/i); if(!m) return;
+    var st=/in\s?active/i.test(m[0])? "inactive" : "active";
+    var t=line.replace(m[0], " ").replace(/\s{2,}/g, " ").replace(/^[^A-Za-z0-9(]+/, "").replace(/[^A-Za-z0-9).]+$/, "").trim();
+    if(t.replace(/[^A-Za-z]/g,"").length>=3) out.push({text:t, state:st});
+  });
+  return out;
+}
+function slAlarmText(list){ return (list||[]).map(function(a){ return a.text+(a.state? " — "+a.state : ""); }).join("\n"); }
+function slAlarmsFromText(txt){
+  var out=[]; String(txt||"").split(/\r?\n/).forEach(function(l){ var s=l.trim(); if(!s) return; var m=s.match(/[\s—–\-:]*\b(in\s?active|active)\s*$/i), st="";
+    if(m){ st=/in\s?active/i.test(m[1])? "inactive" : "active"; s=s.slice(0, m.index).trim(); } if(s) out.push({text:s.slice(0,200), state:st}); });
+  return out.slice(0, 40);
+}
+function slRobotRead(file){
+  var j=curJob(); if(!j) return;
+  setBusy("Reading the robot screen…");
+  var thumbP=slStoreThumb(file).catch(function(){ return ""; });
+  var ocrP=loadImage(file).then(function(im){ var s=Math.min(1, 2000/Math.max(im.naturalWidth, im.naturalHeight, 1)), c=mkCanvas(im.naturalWidth*s, im.naturalHeight*s), g=c.getContext("2d");
+    g.fillStyle="#fff"; g.fillRect(0,0,c.width,c.height); g.drawImage(im, 0, 0, c.width, c.height);
+    return tessWorker().then(function(wk){ return wk.setParameters({tessedit_pageseg_mode:"6", tessedit_char_whitelist:""}).then(function(){ return wk.recognize(c); }); }); })
+    .then(function(res){ return String((res && res.data && res.data.text) || ""); }).catch(function(){ return ""; });
+  Promise.all([thumbP, ocrP]).then(function(a){ setBusy(null);
+    if(!getJob(j.id)){ if(a[0]) delPhoto(a[0]); return; }
+    openModal({type:"slRobot", jobId:j.id, thumb:a[0], alarms:slParseAlarms(a[1]), qe:rbLooksText(a[1]), slNew:false}); });
+}
+function slRobotModalHtml(m){
+  var j=getJob(m.jobId); if(!j) return '<h3>Robot screen</h3><div class="actions"><button class="btn primary" data-act="closeModal">OK</button></div>';
+  var open=slOpenRun(j);
+  return '<h3>🤖 Robot screen</h3><p class="sub">Saved in the settings log as a small photo. Only the Teachbox <b>alarm list</b> is read; any other robot screen is kept as photo + note.</p>'+
+    (m.qe? '<p class="rv-warn" id="slQeHint">This looks like a <b>QuickEditor</b> program screen. To read its steps (X Y Z A C, times), close this and use <b>📷 Scan screens</b> instead.</p>' : '')+
+    (m.thumb? '<img class="sl-big" data-pid="'+esc(m.thumb)+'" alt="Robot screen photo">' : '<p class="faint">The photo could not be stored, the alarms and note are still saved.</p>')+
+    '<div class="field"><label class="fl" for="slAlarms">Alarms at scan</label><textarea class="inp" id="slAlarms" rows="5" placeholder="One alarm per line, ending with active or inactive">'+esc(slAlarmText(m.alarms))+'</textarea>'+
+    '<div class="faint" style="margin-top:4px">'+(m.alarms.length? m.alarms.length+' alarm line'+(m.alarms.length>1?'s':'')+' read from the photo. Fix any misread words.' : 'No alarm list was found on this photo. If it is the alarm screen, type the lines. If not, leave this empty.')+'</div></div>'+
+    '<div class="field"><label class="fl" for="slRobNote">Note (optional)</label><textarea class="inp" id="slRobNote" rows="2" placeholder="What this screen shows, e.g. program name, or a setting that was changed"></textarea></div>'+
+    (open? '<div class="sl-runpick"><label class="sl-rad"><input type="radio" name="slRobRun" value="join"'+(m.slNew?'':' checked')+'><span><b>Add to today’s Run '+open.n+'</b><small>started '+esc(slTime(open.at))+'</small></span></label><label class="sl-rad"><input type="radio" name="slRobRun" value="new"'+(m.slNew?' checked':'')+'><span><b>Start a new run</b><small>Run '+slNextN(j)+'</small></span></label></div>'
+      : '<p class="faint">Saved as <b>Run '+slNextN(j)+'</b>.</p>')+
+    '<div class="actions"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn primary" data-act="slRobotSave">Save to settings log</button></div>';
+}
+ACT.slRobotSave = function(){
+  var m=state.modal; if(!m || m.type!=="slRobot") return; var j=getJob(m.jobId); if(!j){ closeModal(); return; }
+  var alarms=slAlarmsFromText(($("slAlarms")||{}).value), note=String(($("slRobNote")||{}).value||"").trim().slice(0,1000);
+  var r=(!m.slNew && slOpenRun(j)) || slNewRun(j);
+  r.robot.push({id:uid(), at:nowIso(), thumb:m.thumb||"", note:note, alarms:alarms}); r.machine=r.machine || slMachineOf(r);
+  m.saved=true; touch(j); saveJobs(); closeModal(); render(); showToast("Robot photo saved in Run "+r.n);
+};
+/* ---- Settings report (spec sheet): latest settings vs ★ approved run (or the run before), changes, last 3 runs ---- */
+function slReport(j){
+  var L=slRuns(j); if(!L.length) return null;
+  var li=L.length-1, last=L[li], A=slApproved(j), ai=A? L.indexOf(A) : -1, ri=ai>=0? ai : li-1;
+  var now=slEff(j, li), ref=ri>=0? slEff(j, ri) : null, groups=[], diffs=[];
+  SL_GROUPS.forEach(function(g){ var rows=[];
+    MS_DEFS.forEach(function(sec){ sec.params.forEach(function(p){ var id=p[0], P=MS_P[id], n=now[id]; if(!n || !g[1](P)) return;
+      var rv=ref && ref[id], st=ref? (rv? slCompare(id, rv.v, n.v) : "new") : "";
+      var row={id:id, label:P.label, now:slRowText(id, n.v), ref:rv? slRowText(id, rv.v) : "", st:st}; rows.push(row);
+      if(st==="chg"||st==="up"||st==="down") diffs.push(row); }); });
+    if(rows.length) groups.push({title:g[0], rows:rows}); });
+  var rbNow=rbEff(j, li), rbRef=ri>=0? rbEff(j, ri) : null, rbRows=[], rdiffs=[];
+  rbSortKeys(rbNow).forEach(function(n){ var s=rbNow[n], p=rbRef && rbRef[n], row={n:n, t:s.t||(p && p.t)||"", cells:{}, isNew:!!rbRef && !p};
+    RB_AX.forEach(function(a){ var x=s.v[a]; if(!x) return; var pv=p && p.v[a], st=rbRef? (pv? rbCompare(pv.v, x.v) : "new") : "";
+      row.cells[a]={now:x.v, ref:pv? pv.v : "", st:st};
+      if(st==="up"||st==="down"||st==="chg") rdiffs.push({label:rbStepLabel(n, row.t)+" · "+RB_AXL[a], ref:rbFmt(a, pv.v), now:rbFmt(a, x.v), st:st}); });
+    rbRows.push(row); });
+  var rob=null; for(var k=li;k>=0 && !rob;k--){ var rb=L[k].robot; if(rb.length) rob={b:rb[rb.length-1], n:L[k].n}; }
+  var hist=L.slice(-3).reverse().map(function(r){ var i=L.indexOf(r), c=slChanges(j, i);
+    return {n:r.n, when:slWhen(r), machine:r.machine||"", screens:r.screens.length, appr:j.settingsApprovedId===r.id, note:r.note,
+      what: i===0? "First run" : c.length? c.slice(0,5).map(slChgLine).join(" · ")+(c.length>5? " · +"+(c.length-5)+" more" : "") : "No changes"}; });
+  return {last:last, refLabel: ri>=0? "Run "+L[ri].n+(ai===ri? " ★" : "") : "", refIsAppr:ai>=0, refIsLast:ri===li, apprN:A? A.n : 0, groups:groups, diffs:diffs, robot:rob, hist:hist, rb:rbRows, rdiffs:rdiffs};
+}
+function slRobotLine(rob){
+  if(!rob) return "";
+  var a=rob.b.alarms, act=a.filter(function(x){ return x.state==="active"; });
+  var s = a.length? (act.length? act.length+" active: "+act.map(function(x){ return x.text; }).join("; ") : "none active ("+a.length+" cleared)") : "no alarm list read";
+  return "Alarms at scan (Run "+rob.n+"): "+s+(rob.b.note? " · Note: "+rob.b.note : "")+" · other robot screens: photo + note";
+}
+function slSplitCols(groups){ var tot=0; groups.forEach(function(g){ tot+=g.rows.length+1; }); var L=[], R=[], acc=0; groups.forEach(function(g){ if(acc<tot/2){ L.push(g); acc+=g.rows.length+1; } else R.push(g); }); return [L, R]; }
+function slSheetTable(groups, hasRef, refLabel, robotHtml){
+  var h='<table class="sl-t"><colgroup><col style="width:'+(hasRef?'38':'55')+'%"><col>'+(hasRef? '<col style="width:24%"><col style="width:9%">' : '')+'</colgroup><thead><tr><th>Setting</th><th class="c">Now</th>'+(hasRef? '<th class="c">'+esc(refLabel)+'</th><th class="c">✓</th>' : '')+'</tr></thead><tbody>';
+  groups.forEach(function(g){ h+='<tr class="sec"><td colspan="'+(hasRef?4:2)+'">'+esc(g.title)+'</td></tr>';
+    g.rows.forEach(function(r){ h+='<tr class="'+(r.st==="up"||r.st==="down"? 'out' : r.st==="chg"? 'chg' : '')+'"><td class="lab">'+esc(r.label)+'</td><td class="v">'+esc(r.now)+'</td>'+(hasRef? '<td class="dim">'+esc(r.ref||"—")+'</td><td class="c">'+slMark(r.st)+'</td>' : '')+'</tr>'; }); });
+  if(robotHtml) h+='<tr class="sec"><td colspan="'+(hasRef?4:2)+'">Robot (Engel Teachbox)</td></tr><tr><td colspan="'+(hasRef?4:2)+'" class="rob">'+robotHtml+'</td></tr>';
+  return h+'</tbody></table>';
+}
+function slSheetBlock(j){
+  var R=slReport(j); if(!R) return "";
+  var hasRef=!!R.refLabel, last=R.last, cols=slSplitCols(R.groups), rob=R.rb.length? "Program steps and alarms: see the Robot page" : slRobotLine(R.robot);
+  var head='<div class="sl-id"><span><b>Part / Tool:</b> <u>'+esc([j.partName, j.toolNumber].filter(Boolean).join(" · ")||"—")+'</u></span><span><b>Machine:</b> <u>'+esc(last.machine||j.press||"—")+'</u></span><span><b>Latest run:</b> <u>Run '+last.n+' · '+esc(slWhen(last))+'</u></span><span><b>Approved:</b> <u>'+(R.apprN? 'Run '+R.apprN+' ★' : 'not set')+'</u></span></div>';
+  var title = !hasRef? 'Settings now (first run)' : R.refIsLast? 'Settings now — this run is the ★ approved setup' : 'Settings now vs. '+(R.refIsAppr? 'the ★ approved run' : 'the run before');
+  var body = !R.groups.length? (rob? '<div class="sl-box">'+esc(rob)+'</div>' : '') : (!cols[1].length && !rob)? slSheetTable(cols[0], hasRef, R.refLabel, "") :
+    '<div class="sl-cols"><div>'+slSheetTable(cols[0], hasRef, R.refLabel, "")+'</div><div>'+slSheetTable(cols[1], hasRef, R.refLabel, rob? esc(rob) : "")+'</div></div>';
+  var diffT = !hasRef? 'This is the first run — nothing to compare yet.' : R.refIsLast? 'The latest run is the ★ approved setup.' : R.diffs.length? '' : 'No differences — every setting matches '+esc(R.refLabel)+'.';
+  var rdl = (hasRef && !R.refIsLast && R.rdiffs.length)? '<div class="sl-dl"><span><b>Robot program:</b> '+R.rdiffs.length+' value'+(R.rdiffs.length>1?'s':'')+' changed — see the Robot page</span>'+slMark("up")+'</div>' : '';
+  var diff='<div class="sl-box warn"><div class="sl-h">'+(R.refIsAppr && !R.refIsLast? 'Different from '+esc(R.refLabel) : hasRef && !R.refIsLast? 'Changed since '+esc(R.refLabel) : 'Changes')+(R.diffs.length? ' ('+R.diffs.length+')' : '')+'</div>'+
+    (diffT? '<div>'+diffT+'</div>' : R.diffs.map(function(d){ return '<div class="sl-dl"><span><b>'+esc(d.label)+'</b> '+esc(d.ref)+' → '+esc(d.now)+'</span>'+slMark(d.st)+'</div>'; }).join(""))+rdl+'</div>';
+  var legend='<div class="sl-box help"><div class="sl-h">How to read this page</div><div>'+slMark("same")+' same as '+(R.refIsAppr? 'the ★ approved run' : 'the run before')+'</div><div>'+slMark("chg")+' changed, still inside the allowed band</div><div>'+slMark("up")+' '+slMark("down")+' outside the band (temperatures ±10°, times ±10 %, other settings ±5 %) — check before running</div>'+
+    '<div class="sl-n">Values are the set points typed on the machine, read from photos of its screens. Source photos are kept in the app (job → ⋮ → Settings log).</div></div>';
+  var hist='<div class="sl-h2">Settings history (latest '+R.hist.length+' run'+(R.hist.length>1?'s':'')+')</div><table class="sl-t sl-hist"><colgroup><col style="width:9%"><col style="width:20%"><col style="width:13%"><col><col style="width:5%"></colgroup><thead><tr><th>Run</th><th>Date</th><th>Machine</th><th>What changed</th><th class="c">★</th></tr></thead><tbody>'+
+    R.hist.map(function(x){ return '<tr><td><b>Run '+x.n+'</b></td><td>'+esc(x.when)+'</td><td>'+esc(x.machine)+'</td><td class="w">'+esc(x.what)+(x.note? '<div class="sl-n">Why: '+esc(x.note)+'</div>' : '')+'</td><td class="c">'+(x.appr?'★':'')+'</td></tr>'; }).join("")+'</tbody></table>';
+  return '<div class="sl-sheet">'+head+'<div class="sl-h2">'+title+'</div>'+body+'<div class="sl-two">'+diff+legend+'</div>'+hist+'</div>';
+}
+// traveler layout: same report as flowing blocks (tables split across pages like the other traveler sections)
+function slTvBlocks(j, bn){
+  var R=slReport(j); if(!R) return {html:"", bn:bn};
+  var last=R.last, hasRef=!!R.refLabel, h="", rob=slRobotLine(R.robot);
+  h+=tvBlk('', tvTbl("tv-id","",['<tr><td class="lb w">Latest run</td><td>Run '+last.n+' · '+esc(slWhen(last))+'</td><td class="lb w">Machine</td><td>'+esc(last.machine||j.press||"")+'</td></tr><tr><td class="lb w">Compared with</td><td>'+esc(hasRef? R.refLabel : "— (first run)")+'</td><td class="lb w">Approved</td><td>'+(R.apprN? 'Run '+R.apprN+' ★' : 'not set')+'</td></tr>'],'<colgroup><col style="width:1.12in"><col><col style="width:1.12in"><col></colgroup>'), {np:1,full:1,sub:"SETTINGS REPORT",nosplit:1});
+  var rows=[]; R.groups.forEach(function(g){ rows.push('<tr class="keep"><td class="sub" colspan="'+(hasRef?4:2)+'">'+esc(g.title)+'</td></tr>');
+    g.rows.forEach(function(r){ rows.push('<tr'+(r.st==="up"||r.st==="down"? ' class="sl-out"' : r.st==="chg"? ' class="sl-chg"' : '')+'><td>'+esc(r.label)+'</td><td class="c"><b>'+esc(r.now)+'</b></td>'+(hasRef? '<td class="c">'+esc(r.ref||"—")+'</td><td class="c">'+esc(slMarkTxt(r.st))+'</td>' : '')+'</tr>'); }); });
+  if(rob) rows.push('<tr class="keep"><td class="sub" colspan="'+(hasRef?4:2)+'">Robot (Engel Teachbox)</td></tr><tr><td colspan="'+(hasRef?4:2)+'">'+esc(rob)+'</td></tr>');
+  if(rob && R.rb.length) rows=rows.slice(0, rows.length-2);   // alarms go with the robot steps block
+  if(rows.length) h+=tvBlk((bn++)+'. SETTINGS NOW'+(hasRef? ' VS '+esc(R.refLabel.toUpperCase()) : ''), tvTbl("tv-sl", '<tr><th>Setting</th><th class="c">Now</th>'+(hasRef? '<th class="c">'+esc(R.refLabel)+'</th><th class="c" style="width:.45in">✓</th>' : '')+'</tr>', rows, hasRef? '<colgroup><col><col style="width:1.9in"><col style="width:1.9in"><col style="width:.45in"></colgroup>' : '<colgroup><col><col style="width:3in"></colgroup>'));
+  var rbt=rbTvBlock(j, R, bn); h+=rbt.html; bn=rbt.bn;
+  var AD=R.diffs.concat(R.rdiffs);
+  var dl = !hasRef? ['<tr><td>This is the first run — nothing to compare yet.</td></tr>'] : R.refIsLast? ['<tr><td>The latest run is the ★ approved setup.</td></tr>'] : AD.length? AD.map(function(d){ return '<tr><td><b>'+esc(d.label)+'</b> '+esc(d.ref)+' → '+esc(d.now)+'</td><td class="c" style="width:.45in">'+esc(slMarkTxt(d.st))+'</td></tr>'; }) : ['<tr><td>No differences — every setting matches '+esc(R.refLabel)+'.</td></tr>'];
+  h+=tvBlk((bn++)+'. '+(R.refIsAppr && !R.refIsLast? 'DIFFERENT FROM '+esc(R.refLabel.toUpperCase()) : hasRef && !R.refIsLast? 'CHANGED SINCE '+esc(R.refLabel.toUpperCase()) : 'CHANGES'), tvTbl("","",dl), dl.length<6? {nosplit:1} : {});
+  h+=tvBlk((bn++)+'. SETTINGS HISTORY', tvTbl("",'<tr><th style="width:.6in">Run</th><th style="width:1.5in">Date</th><th style="width:1in">Machine</th><th>What changed</th><th class="c" style="width:.35in">★</th></tr>', R.hist.map(function(x){ return '<tr><td><b>'+x.n+'</b></td><td>'+esc(x.when)+'</td><td>'+esc(x.machine)+'</td><td>'+esc(x.what)+(x.note? '<br><i>Why: '+esc(x.note)+'</i>' : '')+'</td><td class="c">'+(x.appr?'★':'')+'</td></tr>'; })), {nosplit:1});
+  h+=tvBlk('HOW TO READ', tvTbl("","",['<tr><td>✓ same as '+(R.refIsAppr? 'the ★ approved run' : 'the run before')+' · ~ changed, still inside the allowed band · ▲ ▼ outside the band (temperatures ±10°, times ±10 %, other settings ±5 %) — check before running.'+(R.rb.length? ' Robot program values have no band: every change is ▲ ▼.' : '')+' Values are the set points typed on the machine, read from photos of its screens.</td></tr>']), {nosplit:1});
+  return {html:h, bn:bn};
+}
+
+
+/* ---- v2.9.7 robot program steps (Engel Teachbox QuickEditor): step number + title, X / Y / Z / A / C positions and a time.
+   Only the steps captured on a photo (or typed in) are kept; a step that was never scanned simply does not appear. ---- */
+var RB_AX=["X","Y","Z","A","C","T"], RB_AXL={X:"X", Y:"Y", Z:"Z", A:"A", C:"C", T:"Time"};
+function rbKey(n){ var d=String(n==null? "" : n).replace(/O/g,"0").replace(/\D/g,""); if(!d || d.length>3) return ""; d=String(parseInt(d,10)); return d.length<2? "0"+d : d; }
+function rbCleanVal(v){ return String(v==null? "" : v).trim().replace(/,/g,".").replace(/\s+/g,"").replace(/^\+/,"").slice(0,16); }
+function rbNormSteps(o){ var out={}; if(!o || typeof o!=="object" || Array.isArray(o)) return out;
+  Object.keys(o).forEach(function(k){ var s=o[k], n=rbKey(k); if(!n || !s || typeof s!=="object") return; var v={};
+    RB_AX.forEach(function(a){ var x=s.v && typeof s.v==="object"? rbCleanVal(s.v[a]) : ""; if(x) v[a]=x; });
+    if(!Object.keys(v).length) return;
+    out[n]={t:String(s.t||"").replace(/\s+/g," ").trim().slice(0,80), v:v, src:s.src==="manual"? "manual" : "scan"}; });
+  return out; }
+function rbSortKeys(o){ return Object.keys(o||{}).sort(function(a,b){ return parseInt(a,10)-parseInt(b,10); }); }
+function rbHas(j){ return slRuns(j).some(function(r){ return r.rsteps && Object.keys(r.rsteps).length; }); }
+function slPagesN(j){ return slHas(j)? (rbHas(j)? 2 : 1) : 0; }
+function rbEff(j, i){ var L=slRuns(j), out={}; for(var k=0;k<=i && k<L.length;k++){ var rs=L[k].rsteps||{};
+  Object.keys(rs).forEach(function(n){ var s=rs[n], o=out[n]||(out[n]={t:"", v:{}}); if(s.t) o.t=s.t; Object.keys(s.v).forEach(function(a){ o.v[a]={v:s.v[a], n:L[k].n}; }); }); } return out; }
+function rbNum(v){ return /^-?\d+(\.\d+)?$/.test(String(v||""))? parseFloat(v) : null; }
+// robot values have no allowed band: any change is flagged (▲ higher / ▼ lower)
+function rbCompare(a, b){ if(a==null || b==null || a==="" || b==="") return ""; if(a===b) return "same"; var x=rbNum(a), y=rbNum(b);
+  if(x!=null && y!=null){ if(Math.abs(x-y)<1e-9) return "same"; return y>x? "up" : "down"; } return "chg"; }
+function rbFmt(a, v){ return v? v+(a==="T"? " s" : "") : ""; }
+function rbStepLabel(n, t){ return "Robot "+n+(t? " "+t : ""); }
+function rbChanges(j, i){ var L=slRuns(j), r=L[i], out=[]; if(!r || i<1 || !r.rsteps) return out; var prev=rbEff(j, i-1);
+  rbSortKeys(r.rsteps).forEach(function(n){ var s=r.rsteps[n], p=prev[n]; if(!p) return;
+    RB_AX.forEach(function(a){ var v=s.v[a], pv=p.v[a]; if(!v || !pv) return; var st=rbCompare(pv.v, v);
+      if(st && st!=="same") out.push({id:"rb"+n+a, robot:true, label:rbStepLabel(n, s.t||p.t)+" · "+RB_AXL[a], from:rbFmt(a, pv.v), to:rbFmt(a, v), st:st}); }); });
+  return out; }
+/* phone reader: OCR lines of a QuickEditor photo → steps */
+var RB_HDR=/^[^A-Za-z0-9-]{0,3}((?=[O0-9]{0,2}\d)[O0-9]{2,3})\s*[.:|\-]?\s+([A-Z][A-Z0-9 &\/().,\-]{3,}?)\s*$/;
+function rbTitleOk(t){ var s=String(t||"").replace(/[^A-Za-z]/g,""); return s.length>=4 && s===s.toUpperCase(); }
+function rbLooksText(t){ t=String(t||""); if(/quick\s*-?\s*editor/i.test(t) || /ditor for quick|easy program change/i.test(t) || /\bWARE_{1,3}\d{3,}/i.test(t)) return true;
+  var h=0, ax=0; t.split(/\n/).forEach(function(l){ var m=l.match(RB_HDR); if(m && rbTitleOk(m[2]) && /POSITION|TIME|DELAY|PART|MOLD|CLEAR|PLAC|TAKE|EXIT|WAIT|GATE|TRAVEL|CONVEYOR|RELEASE|INDEX/.test(m[2])) h++;
+    var a=l.match(/(?:^|\s)[XYZAC]\s*[:=]?\s*-?\d+[.,]\d/g); if(a) ax+=a.length; });
+  return (h>=1 && ax>=2) || h>=2; }
+function rbPut(s, a, v, c){ v=rbCleanVal(v); if(!v) return; if(!/^-?\d+\.\d+$/.test(v)) c=Math.min(c, 0.5); if(!s.v[a] || c>s.v[a].c) s.v[a]={v:v, c:+(+c).toFixed(2)}; }
+// the same step twice on one photo (card split by scrolling): one step, the surer read of each box
+function rbDedupe(steps){ var by={}; steps.forEach(function(s){ if(!s.n || !Object.keys(s.v).length) return; var e=by[s.n]; if(!e){ by[s.n]=s; return; }
+  if(!e.t || (s.t && (s.tc||0)>(e.tc||0))){ e.t=s.t; e.tc=s.tc; } Object.keys(s.v).forEach(function(a){ if(!e.v[a] || s.v[a].c>e.v[a].c) e.v[a]=s.v[a]; }); });
+  return rbSortKeys(by).map(function(k){ return by[k]; }); }
+function rbParseLines(lines){
+  var steps=[], cur=null, prog="";
+  var L=(lines||[]).map(function(l){ return {text:String(l.text||"").replace(/[|]/g," ").replace(/\s+/g," ").trim(), conf:l.conf==null? 0.6 : +l.conf}; }).filter(function(l){ return l.text; });
+  L.forEach(function(l, i){
+    var pm=l.text.match(/\bWARE_{1,3}\d{3,}/i); if(pm && !prog) prog=pm[0];
+    var h=l.text.match(RB_HDR);
+    if(h && rbTitleOk(h[2])){ cur={n:rbKey(h[1]), t:h[2].replace(/\s+/g," ").replace(/[\s.,\-]+$/,"").replace(/\s+[A-Z]$/,"").trim(), tc:l.conf, v:{}}; steps.push(cur); return; }
+    if(!cur || l._used) return;
+    var c=Math.min(0.9, l.conf), got=false, re=/(?:^|\s)([XYZACxyzac])[xyzac]?\s*[:=]?\s*(-?\d{1,5}(?:[.,]\d{1,3})?)(?=\s|$|[a-z°])/g, m;
+    while((m=re.exec(l.text))){ rbPut(cur, m[1].toUpperCase(), m[2], c); got=true; }
+    if(got) return;
+    var toks=l.text.split(" ");   // labels on one line, the boxes on the next
+    if(toks.every(function(x){ return /^[XYZAC]$/.test(x); }) && L[i+1]){ var nums=L[i+1].text.match(/-?\d{1,5}[.,]\d{1,3}/g)||[];
+      if(nums.length===toks.length){ toks.forEach(function(a, k){ rbPut(cur, a, nums[k], Math.min(c, L[i+1].conf)); }); L[i+1]._used=true; } return; }
+    var tm=l.text.match(/(?:^|\s)(\d{1,3}[.,]\d{1,3})\s*s\b/);
+    if(tm){ if(!cur.v.T) rbPut(cur, "T", tm[1], c); return; }
+    if(/TIME|DELAY/.test(cur.t) && !cur.v.T){ var tn=l.text.match(/^(?:time\s*[:=]?\s*)?(\d{1,3}[.,]\d{1,3})$/i); if(tn) rbPut(cur, "T", tn[1], Math.min(c, 0.7)); }
+  });
+  return {steps:rbDedupe(steps), prog:prog};
+}
+function rbResult(p, src){ var n=0; p.steps.forEach(function(s){ n+=Object.keys(s.v).length; });
+  return {kind:"screen", screen:{id:"robot-qe", title:"Robot · QuickEditor"+(src==="ai"? " (AI reader)" : "")}, rows:[], header:{}, notesList:[], robot:{steps:p.steps, prog:p.prog||""}, found:n, total:Math.max(n,1),
+    lines:[{text:p.steps.map(function(s){ return s.n+" "+s.t+" "+Object.keys(s.v).map(function(a){ return RB_AXL[a]+" "+s.v[a].v; }).join(" "); }).join("\n"), conf:0.6}]}; }
+/* AI reader answer → steps (same review rules: confidence below 0.6 = unchecked) */
+function rbFromAi(o){
+  var steps=[]; (Array.isArray(o.robot_steps)? o.robot_steps : []).forEach(function(s){ if(!s) return; var n=rbKey(s.step); if(!n) return;
+    var st={n:n, t:String(s.title||"").replace(/\s+/g," ").trim().slice(0,80), tc:0.9, v:{}};
+    (Array.isArray(s.values)? s.values : []).forEach(function(x){ if(!x) return; var a=String(x.axis||"").toUpperCase(); if(RB_AX.indexOf(a)<0) return; var v=rbCleanVal(x.value); if(!v) return;
+      var c=aiConf(x.confidence); if(!/^-?\d+(\.\d+)?$/.test(v)) c=Math.min(c, 0.5); if(!st.v[a] || c>st.v[a].c) st.v[a]={v:v, c:c}; });
+    steps.push(st); });
+  steps=rbDedupe(steps); if(!steps.length) return null;
+  return rbResult({steps:steps, prog:""}, "ai");
+}
+/* review: photos merged by step number; disagreements and changes from the last run are left for Allen to pick */
+function rbReviewModel(results, job){
+  var photo=0, cand={}, titles={}, order=[], L=slRuns(job), isNew=!!(state.scanTarget && state.scanTarget.newJob), prev=(!isNew && L.length)? rbEff(job, L.length-1) : {};
+  results.forEach(function(res){ if(!res || !res.robot) return; photo++; var doc=res.photo? String(res.photo) : "Photo "+photo;
+    res.robot.steps.forEach(function(s){ if(!cand[s.n]){ cand[s.n]={}; order.push(s.n); }
+      if(s.t && (!titles[s.n] || (s.tc||0)>titles[s.n].c)) titles[s.n]={t:s.t, c:s.tc||0};
+      Object.keys(s.v).forEach(function(a){ var list=cand[s.n][a]||(cand[s.n][a]=[]), x=s.v[a], e=list.filter(function(y){ return y.v===x.v; })[0];
+        if(e){ e.c=Math.max(e.c, x.c); if(e.docs.indexOf(doc)<0) e.docs.push(doc); } else list.push({v:x.v, c:x.c, docs:[doc]}); }); }); });
+  order.sort(function(a,b){ return parseInt(a,10)-parseInt(b,10); });
+  var steps=order.map(function(n){ var p=prev[n], row={n:n, t:(titles[n] && titles[n].t)||(p && p.t)||"", vals:{}, conf:{}, opts:{}, prev:{}, picked:{}, conflict:false, differs:false};
+    RB_AX.forEach(function(a){ var list=(cand[n][a]||[]).slice().sort(function(x,y){ return y.c-x.c; }), pv=p && p.v[a];
+      if(pv) row.prev[a]={v:pv.v, n:pv.n};
+      if(list.length>1 && list[0].c>=0.6) list=list.filter(function(x, k){ return k===0 || x.c>=0.6 || rbDigits(x.v)!==rbDigits(list[0].v); });   // "00" (unsure) vs "0.0" (sure) is one value read twice, not a disagreement
+      if(!list.length) return;
+      row.vals[a]=list[0].v; row.conf[a]=list[0].c;
+      var opts=list.map(function(x){ return {v:x.v, doc:x.docs.join(", ")}; });
+      if(list.length>1) row.conflict=true;
+      if(pv && rbCompare(pv.v, list[0].v)!=="same"){ row.differs=true; var po=opts.filter(function(o){ return o.v===pv.v; })[0];
+        if(po) po.doc+=" · last run"; else opts.push({v:pv.v, doc:"Last logged (Run "+pv.n+")"}); }
+      if(opts.length>1) row.opts[a]=opts; });
+    var cs=Object.keys(row.conf).map(function(a){ return row.conf[a]; }); row.c=cs.length? Math.min.apply(null, cs) : 0; if(titles[n] && titles[n].c<0.6 && !(p && p.t)) row.c=Math.min(row.c, 0.55);
+    row.selected = row.c>=0.6 && !row.conflict && !row.differs;
+    return row; });
+  return {steps:steps, photos:photo};
+}
+function rbReviewHtml(m){
+  var R=m.ms && m.ms.robot; if(!R || !R.steps.length) return "";
+  var lo=R.steps.filter(function(s){ return !s.selected; }).length;
+  var h='<div class="rv-grp" id="rbRvHd">🤖 Robot program — QuickEditor steps</div><p class="faint" style="margin:6px 0" id="rbRvInfo">'+R.steps.length+' step'+(R.steps.length>1?'s':'')+' read from '+R.photos+' photo'+(R.photos>1?'s':'')+'. Photos that overlap are matched by step number. Fix any misread number, then check the step.'+(lo? ' <b>'+lo+' unchecked</b> — unsure, different from the last run, or the photos disagree.' : '')+'</p>';
+  R.steps.forEach(function(s, i){
+    var axes=RB_AX.filter(function(a){ return s.vals[a]!=null || s.prev[a]; });
+    h+='<div class="rb-rv'+(s.selected?'':' off')+(Object.keys(s.opts).length?' conflict':'')+'" data-rbrow="'+i+'" data-n="'+esc(s.n)+'"><div class="rb-hd"><input type="checkbox" data-rbchk="'+i+'"'+(s.selected?' checked':'')+' aria-label="Save robot step '+esc(s.n)+'"><span class="rb-n">'+esc(s.n)+'</span><input class="inp rb-ti" data-rbt="'+i+'" value="'+esc(s.t)+'" placeholder="Step title" aria-label="Step '+esc(s.n)+' title">'+(s.c<0.6? '<span class="sl-chip warn">check</span>' : '')+'</div>';
+    h+='<div class="rb-ax">'+axes.map(function(a){ return '<label class="rb-cell'+(s.conf[a]!=null && s.conf[a]<0.6? ' lo' : '')+'"><span>'+RB_AXL[a]+(a==="T"? ' (s)' : '')+'</span><input class="inp" data-rbv="'+i+'" data-ax="'+a+'" value="'+esc(s.vals[a]||"")+'" placeholder="–" inputmode="decimal" aria-label="Step '+esc(s.n)+' '+RB_AXL[a]+'"></label>'; }).join("")+'</div>';
+    Object.keys(s.opts).forEach(function(a){ h+='<div class="rv-conf"><b>⚠ '+RB_AXL[a]+': tap the right value</b><div class="rv-opts">'+s.opts[a].map(function(o, oi){ var on=String(s.vals[a]||"")===o.v; return '<button class="rv-opt'+(on?' sel':'')+'" data-act="rbPick" data-i="'+i+'" data-ax="'+a+'" data-o="'+oi+'" aria-pressed="'+on+'"><b>'+esc(rbFmt(a, o.v))+'</b><small>'+esc(o.doc)+'</small></button>'; }).join("")+'</div></div>'; });
+    var pt=RB_AX.filter(function(a){ return s.prev[a]; }).map(function(a){ return RB_AXL[a]+' '+rbFmt(a, s.prev[a].v); }).join(" · ");
+    h+='<div class="was">'+(pt? 'last run: '+esc(pt) : 'new step — not in the log yet')+'</div></div>';
+  });
+  return h;
+}
+function rbReviewInput(t){ var m=state.modal, R=m && m.ms && m.ms.robot; if(!R) return; var i=+(t.getAttribute("data-rbv")||t.getAttribute("data-rbt")), s=R.steps[i]; if(!s) return;
+  if(t.hasAttribute("data-rbt")) s.t=String(t.value||"").replace(/\s+/g," ").slice(0,80);
+  else { s.vals[t.getAttribute("data-ax")]=String(t.value||""); s.edited=true; }
+  s.selected=true; var row=document.querySelector('.rb-rv[data-rbrow="'+i+'"]'); if(row){ row.classList.remove("off"); var cb=row.querySelector("[data-rbchk]"); if(cb) cb.checked=true; } }
+function rbReviewCheck(t){ var m=state.modal, R=m && m.ms && m.ms.robot; if(!R) return; var i=+t.getAttribute("data-rbchk"), s=R.steps[i]; if(!s) return;
+  s.selected=t.checked; var row=document.querySelector('.rb-rv[data-rbrow="'+i+'"]'); if(row) row.classList.toggle("off", !t.checked); }
+ACT.rbPick = function(t){ var m=state.modal, R=m && m.ms && m.ms.robot; if(!R) return; var s=R.steps[+t.getAttribute("data-i")], a=t.getAttribute("data-ax"), o=s && s.opts[a] && s.opts[a][+t.getAttribute("data-o")]; if(!o) return;
+  s.vals[a]=o.v; s.picked[a]=true; if(Object.keys(s.opts).every(function(k){ return s.picked[k]; })) s.selected=true; rvRerender(); };
+function rbStepsFromReview(M){ var out={}; ((M && M.robot && M.robot.steps)||[]).forEach(function(s){ if(!s.selected) return; var v={};
+  RB_AX.forEach(function(a){ var x=rbCleanVal(s.vals[a]); if(x) v[a]=x; }); if(!Object.keys(v).length) return;
+  out[s.n]={t:String(s.t||"").replace(/\s+/g," ").trim().slice(0,80), v:v}; }); return out; }
+/* run detail card + typing a step by hand */
+function rbStepsCardHtml(j, r){ var L=slRuns(j), i=L.indexOf(r), prev=i>0? rbEff(j, i-1) : {}, ks=rbSortKeys(r.rsteps);
+  var h='<div class="card" id="rbCard"><div class="sec-hd"><h2>🤖 Robot program steps</h2><span class="meta">'+ks.length+' step'+(ks.length===1?'':'s')+'</span></div><div class="card-bd">';
+  ks.forEach(function(n){ var s=r.rsteps[n], p=prev[n];
+    h+='<div class="rb-step" data-n="'+esc(n)+'"><div class="rb-sh"><span class="rb-n">'+esc(n)+'</span><b class="rb-tt">'+esc(s.t||"")+'</b>'+(s.src==="manual"? '<span class="sl-chip">typed</span>' : '')+(i>0 && !p? '<span class="sl-chip">new</span>' : '')+'<button class="btn ghost sm" data-act="rbAdd" data-run="'+esc(r.id)+'" data-n="'+esc(n)+'" aria-label="Edit step '+esc(n)+'">Edit</button></div><div class="rb-vals">'+
+      RB_AX.filter(function(a){ return s.v[a]; }).map(function(a){ var pv=p && p.v[a], st=pv? rbCompare(pv.v, s.v[a]) : "";
+        return '<span class="rb-v'+(st && st!=="same"? ' ch' : '')+'"><i>'+RB_AXL[a]+'</i> '+esc(rbFmt(a, s.v[a]))+(st && st!=="same"? ' <small>was '+esc(rbFmt(a, pv.v))+'</small>'+slMark(st) : '')+'</span>'; }).join("")+'</div></div>'; });
+  return h+'<button class="btn ghost" data-act="rbAdd" data-run="'+esc(r.id)+'" style="margin-top:8px">+ Add a step to this run</button></div></div>'; }
+ACT.rbAdd = function(t){ var j=curJob(); if(!j) return; var rid=(t && t.getAttribute && t.getAttribute("data-run"))||"", r=rid? slFind(j, rid) : null, n=(t && t.getAttribute && t.getAttribute("data-n"))||"", s=r && n && r.rsteps? r.rsteps[n] : null;
+  openModal({type:"rbStep", jobId:j.id, runId:r? r.id : "", n:s? n : "", t:s? s.t : "", v:s? clone(s.v) : {}, slNew:false}); };
+function rbStepModalHtml(m){
+  var j=getJob(m.jobId); if(!j) return '<h3>Robot step</h3><div class="actions"><button class="btn primary" data-act="closeModal">OK</button></div>';
+  var r=m.runId? slFind(j, m.runId) : null, open=r? null : slOpenRun(j), editing=!!(r && m.n);
+  var h='<h3>🤖 '+(editing? 'Edit robot step '+esc(m.n)+' — Run '+r.n : r? 'Add a robot step to Run '+r.n : 'Type a robot step')+'</h3><p class="sub">'+(r? 'Type the values as the robot QuickEditor shows them. An empty box leaves that value out of this run.' : 'Type the values as the robot QuickEditor shows them. Empty boxes are left out — they never clear a value saved before.')+'</p>';
+  h+='<div class="rb-mgrid"><div class="field"><label class="fl" for="rbN">Step no.</label><input class="inp" id="rbN" inputmode="numeric" maxlength="3" value="'+esc(m.n)+'"'+(editing? ' readonly' : '')+' placeholder="e.g. 03"></div><div class="field" style="flex:1"><label class="fl" for="rbT">Title</label><input class="inp" id="rbT" value="'+esc(m.t)+'" placeholder="e.g. TAKEOUT POSITION"></div></div>';
+  h+='<div class="rb-ax">'+RB_AX.map(function(a){ return '<label class="rb-cell"><span>'+RB_AXL[a]+(a==="T"? ' (s)' : '')+'</span><input class="inp" id="rbV'+a+'" inputmode="decimal" value="'+esc(m.v[a]||"")+'" placeholder="–"></label>'; }).join("")+'</div>';
+  if(!r) h+= open? '<div class="sl-runpick"><label class="sl-rad"><input type="radio" name="rbRun" value="join"'+(m.slNew?'':' checked')+'><span><b>Add to today’s Run '+open.n+'</b><small>started '+esc(slTime(open.at))+'</small></span></label><label class="sl-rad"><input type="radio" name="rbRun" value="new"'+(m.slNew?' checked':'')+'><span><b>Start a new run</b><small>Run '+slNextN(j)+'</small></span></label></div>'
+    : '<p class="faint">Saved as <b>Run '+slNextN(j)+'</b>.</p>';
+  return h+'<div class="actions">'+(editing? '<button class="btn ghost" data-act="rbRemove">Remove step</button>' : '')+'<button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn primary" data-act="rbSave">Save</button></div>';
+}
+ACT.rbSave = function(){
+  var m=state.modal; if(!m || m.type!=="rbStep") return; var j=getJob(m.jobId); if(!j){ closeModal(); return; }
+  var n=rbKey(($("rbN")||{}).value), t=String(($("rbT")||{}).value||"").replace(/\s+/g," ").trim().slice(0,80), v={};
+  RB_AX.forEach(function(a){ var x=rbCleanVal(($("rbV"+a)||{}).value); if(x) v[a]=x; });
+  if(!n){ showToast("Type the step number, e.g. 03", {err:true}); return; }
+  var bad=Object.keys(v).filter(function(a){ return rbNum(v[a])==null; });
+  if(bad.length){ showToast("Not a number: "+bad.map(function(a){ return RB_AXL[a]; }).join(", "), {err:true}); return; }
+  if(!Object.keys(v).length){ showToast("Type at least one value", {err:true}); return; }
+  var r;
+  if(m.runId){ r=slFind(j, m.runId); if(!r){ closeModal(); return; } r.rsteps=r.rsteps||{}; r.rsteps[n]={t:t||(r.rsteps[n]||{}).t||"", v:v, src:"manual"}; }
+  else { r=(!m.slNew && slOpenRun(j)) || slNewRun(j); r.rsteps=r.rsteps||{}; var e=r.rsteps[n]||(r.rsteps[n]={t:"", v:{}, src:"manual"}); if(t) e.t=t; Object.keys(v).forEach(function(a){ e.v[a]=v[a]; }); e.src="manual"; }
+  r.machine=slMachineOf(r); touch(j); saveJobs(); closeModal(); render(); showToast("Robot step "+n+" saved in Run "+r.n);
+};
+ACT.rbRemove = function(){ var m=state.modal; if(!m || m.type!=="rbStep") return; var j=getJob(m.jobId), r=j && slFind(j, m.runId); if(!r){ closeModal(); return; }
+  if(r.rsteps) delete r.rsteps[m.n]; r.machine=slMachineOf(r); touch(j); saveJobs(); closeModal(); render(); showToast("Robot step "+m.n+" removed from Run "+r.n); };
+/* Settings report: robot steps page (reference) and block (traveler / process) */
+function rbHeadHtml(j, R){ var last=R.last; return '<div class="sl-id"><span><b>Part / Tool:</b> <u>'+esc([j.partName, j.toolNumber].filter(Boolean).join(" · ")||"—")+'</u></span><span><b>Machine:</b> <u>'+esc(last.machine||j.press||"—")+'</u></span><span><b>Latest run:</b> <u>Run '+last.n+' · '+esc(slWhen(last))+'</u></span><span><b>Approved:</b> <u>'+(R.apprN? 'Run '+R.apprN+' ★' : 'not set')+'</u></span></div>'; }
+function rbAxesOf(R){ return RB_AX.filter(function(a){ return R.rb.some(function(s){ return s.cells[a]; }); }); }
+function rbSheetBlock(j, inProcess){
+  var R=slReport(j); if(!R || !R.rb.length) return "";
+  var hasRef=!!R.refLabel, axes=rbAxesOf(R), rob=slRobotLine(R.robot);
+  var title = !hasRef? 'Robot program steps now (first run)' : R.refIsLast? 'Robot program steps now — this run is the ★ approved setup' : 'Robot program steps now vs. '+(R.refIsAppr? 'the ★ approved run' : 'the run before')+' ('+esc(R.refLabel)+')';
+  var t='<table class="sl-t rb-t"><colgroup><col style="width:7%"><col>'+axes.map(function(){ return '<col style="width:'+(axes.length>5? 9.5 : 11)+'%">'; }).join("")+'</colgroup><thead><tr><th>Step</th><th>Title</th>'+axes.map(function(a){ return '<th class="c">'+RB_AXL[a]+(a==="T"? ' (s)' : '')+'</th>'; }).join("")+'</tr></thead><tbody>';
+  R.rb.forEach(function(s){ var any=axes.some(function(a){ var c=s.cells[a]; return c && c.st && c.st!=="same" && c.st!=="new"; });
+    t+='<tr class="'+(any? 'out' : '')+'"><td class="v">'+esc(s.n)+'</td><td class="lab">'+esc(s.t||"")+(s.isNew? ' '+slMark("new") : '')+'</td>'+axes.map(function(a){ var c=s.cells[a]; if(!c) return '<td class="c dim">—</td>';
+      var ch=c.st && c.st!=="same" && c.st!=="new"; return '<td class="c v">'+esc(c.now)+(ch? '<div class="rb-was">was '+esc(c.ref)+' '+slMark(c.st)+'</div>' : '')+'</td>'; }).join("")+'</tr>'; });
+  t+='</tbody></table>';
+  var diffT = !hasRef? 'This is the first run — nothing to compare yet.' : R.refIsLast? 'The latest run is the ★ approved setup.' : R.rdiffs.length? '' : 'No differences — every robot value matches '+esc(R.refLabel)+'.';
+  var diff='<div class="sl-box warn"><div class="sl-h">Robot program changes'+(R.rdiffs.length? ' ('+R.rdiffs.length+')' : '')+'</div>'+(diffT? '<div>'+diffT+'</div>' : R.rdiffs.map(function(d){ return '<div class="sl-dl"><span><b>'+esc(d.label)+'</b> '+esc(d.ref)+' → '+esc(d.now)+'</span>'+slMark(d.st)+'</div>'; }).join(""))+'</div>';
+  var help='<div class="sl-box help"><div class="sl-h">How to read</div><div>Values as shown on the Engel Teachbox QuickEditor. Time in seconds.</div><div>'+slMark("up")+' '+slMark("down")+' changed from '+(hasRef? esc(R.refLabel) : 'the reference run')+' — robot values have no allowed band, so every change is flagged. '+slMark("new")+' = step not in that run.</div>'+
+    '<div class="sl-n">Lists the program steps captured on photos or typed in. Source photos are kept in the app (job → ⋮ → Settings log).</div></div>';
+  var alarms= rob? '<div class="sl-box"><div class="sl-h">Alarms at scan</div><div>'+esc(rob)+'</div></div>' : '';
+  return '<div class="sl-sheet rb-sheet">'+(inProcess? '' : rbHeadHtml(j, R))+'<div class="sl-h2">'+title+'</div>'+t+'<div class="sl-two">'+diff+help+'</div>'+alarms+'</div>';
+}
+function rbTvBlock(j, R, bn){
+  if(!R.rb.length) return {html:"", bn:bn};
+  var hasRef=!!R.refLabel, axes=rbAxesOf(R), rob=slRobotLine(R.robot);
+  var rows=R.rb.map(function(s){ return '<tr><td><b>'+esc(s.n)+'</b></td><td>'+esc(s.t||"")+(s.isNew? ' (new)' : '')+'</td>'+axes.map(function(a){ var c=s.cells[a]; if(!c) return '<td class="c">—</td>';
+    var ch=c.st && c.st!=="same" && c.st!=="new"; return '<td class="c'+(ch? ' rb-ch' : '')+'"><b>'+esc(c.now)+'</b>'+(ch? '<br><small>was '+esc(c.ref)+' '+slMarkTxt(c.st)+'</small>' : '')+'</td>'; }).join("")+'</tr>'; });
+  if(rob) rows.push('<tr><td colspan="'+(2+axes.length)+'">'+esc(rob)+'</td></tr>');
+  var h=tvBlk((bn++)+'. ROBOT PROGRAM STEPS'+(hasRef && !R.refIsLast? ' VS '+esc(R.refLabel.toUpperCase()) : ''), tvTbl("tv-sl rb-tv", '<tr><th style="width:.5in">Step</th><th>Title</th>'+axes.map(function(a){ return '<th class="c" style="width:.8in">'+RB_AXL[a]+(a==="T"? ' (s)' : '')+'</th>'; }).join("")+'</tr>', rows));
+  return {html:h, bn:bn};
+}
+/* a second look at the photo without the clean-up filter (thin decimal points and minus signs can vanish in it).
+   A value is only replaced when the second read has the same digits plus the point / sign; nothing is guessed. */
+function rbDigits(v){ return String(v||"").replace(/[^0-9]/g,""); }
+function rbReread(src, p1){
+  var w=src.naturalWidth||src.width, h=src.naturalHeight||src.height, s=Math.min(2.2, 2400/Math.max(w,h,1)), c=mkCanvas(w*s, h*s), g=c.getContext("2d");
+  g.fillStyle="#fff"; g.fillRect(0,0,c.width,c.height); g.drawImage(src, 0, 0, c.width, c.height);
+  return tessWorker().then(function(wk){ return wk.setParameters({tessedit_pageseg_mode:"6", tessedit_char_whitelist:""}).then(function(){ return wk.recognize(c); }); }).then(function(res){
+    c.width=c.height=1; var d=res && res.data || {};
+    var lines=(d.lines||[]).map(function(l){ return {text:String(l.text||"").trim(), conf:(l.confidence||0)/100}; }).filter(function(l){ return l.text; });
+    if(!lines.length && d.text) lines=String(d.text).split(/\n/).filter(function(t){ return t.trim(); }).map(function(t){ return {text:t, conf:(d.confidence||60)/100}; });
+    var p2=rbParseLines(lines), by={}; p2.steps.forEach(function(x){ by[x.n]=x; });
+    p1.steps.forEach(function(st){ var o=by[st.n]; if(!o) return; delete by[st.n];
+      RB_AX.forEach(function(a){ var x=st.v[a], y=o.v[a]; if(!y) return;
+        if(!x){ st.v[a]={v:y.v, c:Math.min(y.c, 0.75)}; return; }
+        if(x.c<0.6 && y.c>=0.6 && /\./.test(y.v) && rbDigits(y.v)===rbDigits(x.v)) st.v[a]={v:y.v, c:Math.min(y.c, 0.85)}; });
+      if(!st.t && o.t) st.t=o.t; });
+    Object.keys(by).forEach(function(n){ var o=by[n]; Object.keys(o.v).forEach(function(a){ o.v[a].c=Math.min(o.v[a].c, 0.75); }); p1.steps.push(o); });
+    p1.steps=rbDedupe(p1.steps); if(!p1.prog) p1.prog=p2.prog; return p1;
+  }).catch(function(e){ console.warn("robot re-read failed", e); return p1; });
+}
+/* geometry reader for photos of the Teachbox monitor (v2.9.7): finds each step's title line, reads the white-on-purple number badge on its own,
+   and pairs every value box with the X:/Y:/Z:/A:/C: label on its left. Steps whose number cannot be read are left out, never guessed. */
+function rbCropOcr(wk, c, x0, y0, x1, y1, o){
+  o=o||{}; x0=Math.max(0,Math.round(x0)); y0=Math.max(0,Math.round(y0)); x1=Math.min(c.width,Math.round(x1)); y1=Math.min(c.height,Math.round(y1));
+  var w=x1-x0, h=y1-y0; if(w<4 || h<4) return Promise.resolve("");
+  var s=Math.max(1, (o.hgt||90)/h), pad=14, k=mkCanvas(w*s+2*pad, h*s+2*pad), g=k.getContext("2d");
+  g.fillStyle="#fff"; g.fillRect(0,0,k.width,k.height); if(o.invert) g.filter="invert(1) grayscale(1) contrast(1.8)"; else g.filter="grayscale(1) contrast(1.4)";
+  g.drawImage(c, x0, y0, w, h, pad, pad, w*s, h*s);
+  return wk.setParameters({tessedit_pageseg_mode:"7", tessedit_char_whitelist:o.wl||"0123456789.-"}).then(function(){ return wk.recognize(k); }).then(function(r){ k.width=k.height=1; return String((r.data && r.data.text)||"").replace(/\s+/g,""); }).catch(function(){ return ""; });
+}
+// the lit screen inside a photo of the Teachbox: the bounding box of the blue-purple pixels (whole photo when none)
+function rbScreenBox(src, w0, h0){
+  try{ var k=Math.min(1, 360/Math.max(w0,h0,1)), cw=Math.max(8,Math.round(w0*k)), ch=Math.max(8,Math.round(h0*k)), q=mkCanvas(cw,ch), g=q.getContext("2d"); g.drawImage(src,0,0,cw,ch);
+    var d=g.getImageData(0,0,cw,ch).data, col=new Array(cw).fill(0), row=new Array(ch).fill(0);
+    for(var y=0;y<ch;y++) for(var x=0;x<cw;x++){ var i=(y*cw+x)*4, r=d[i], gg=d[i+1], b=d[i+2]; if(b>r+22 && b>gg+30 && b>110){ col[x]++; row[y]++; } }
+    var xs=[], ys=[]; for(x=0;x<cw;x++) if(col[x]>ch*0.12) xs.push(x); for(y=0;y<ch;y++) if(row[y]>cw*0.12) ys.push(y);
+    if(!xs.length || !ys.length) return {x:0,y:0,w:w0,h:h0};
+    var x0=xs[0], x1=xs[xs.length-1], y0=ys[0], y1=ys[ys.length-1]; if((x1-x0)<cw*0.35 || (y1-y0)<ch*0.2) return {x:0,y:0,w:w0,h:h0};
+    var m=3, X=Math.max(0,x0-m)/k, Y=Math.max(0,y0-m)/k, X1=Math.min(cw,x1+m)/k, Y1=Math.min(ch,y1+m)/k; q.width=q.height=1; return {x:X,y:Y,w:X1-X,h:Y1-Y,lit:true}; }catch(e){ return {x:0,y:0,w:w0,h:h0}; }
+}
+// local-contrast black / white: tesseract's own threshold fails on the purple, uneven-lit screen
+function rbBinarize(c){
+  var W=c.width, H=c.height, g=c.getContext("2d"), im=g.getImageData(0,0,W,H), d=im.data, gray=new Uint8Array(W*H), i, x, y;
+  for(i=0;i<W*H;i++) gray[i]=(d[i*4]*0.3+d[i*4+1]*0.59+d[i*4+2]*0.11)|0;
+  var iw=W+1, S=new Float64Array(iw*(H+1));
+  for(y=0;y<H;y++){ var row=0; for(x=0;x<W;x++){ row+=gray[y*W+x]; S[(y+1)*iw+x+1]=S[y*iw+x+1]+row; } }
+  var r=Math.max(10, Math.round(H/60));
+  for(y=0;y<H;y++){ var y0=Math.max(0,y-r), y1=Math.min(H,y+r+1);
+    for(x=0;x<W;x++){ var x0=Math.max(0,x-r), x1=Math.min(W,x+r+1), m=(S[y1*iw+x1]-S[y0*iw+x1]-S[y1*iw+x0]+S[y0*iw+x0])/((x1-x0)*(y1-y0)), v=gray[y*W+x]<m*0.87? 0 : 255, o=(y*W+x)*4; d[o]=d[o+1]=d[o+2]=v; } }
+  g.putImageData(im,0,0);
+}
+// the number badge (white digits on a coloured tab) sits left of the title. Two differently cut crops are read from the un-filtered picture and
+// must agree on the same two digits (2 of 4 crops), otherwise the step is left out.
+function rbBadgeCrop(c0, x0, y0, x1, y1){
+  x0=Math.max(0,Math.round(x0)); y0=Math.max(0,Math.round(y0)); x1=Math.min(c0.width,Math.round(x1)); y1=Math.min(c0.height,Math.round(y1)); var w=x1-x0, h=y1-y0; if(w<8||h<8) return null;
+  var s=Math.max(1, 130/h), k=mkCanvas(w*s+40, h*s+40), g=k.getContext("2d"); g.fillStyle="#808080"; g.fillRect(0,0,k.width,k.height); g.drawImage(c0, x0, y0, w, h, 20, 20, w*s, h*s);
+  var im=g.getImageData(0,0,k.width,k.height), d=im.data, hist=new Uint32Array(256), n=k.width*k.height, i, v;
+  for(i=0;i<n;i++){ v=(d[i*4]*0.3+d[i*4+1]*0.59+d[i*4+2]*0.11)|0; d[i*4]=v; hist[v]++; }
+  var acc=0, lo=0, hi=255; for(v=0;v<256;v++){ acc+=hist[v]; if(acc>=n*0.1){ lo=v; break; } } acc=0; for(v=255;v>=0;v--){ acc+=hist[v]; if(acc>=n*0.06){ hi=v; break; } }
+  var th=(lo+hi)/2; for(i=0;i<n;i++){ var o=d[i*4]>th? 0 : 255; d[i*4]=d[i*4+1]=d[i*4+2]=o; d[i*4+3]=255; }   // bright digits -> black on white
+  g.putImageData(im,0,0); return k;
+}
+function rbBadge(wk, c0, t, hh, cy){
+  var cuts=[[7.0,0.9,1.9],[6.2,1.1,1.6],[6.6,1.0,1.75],[5.8,1.2,1.5]];
+  return wk.setParameters({tessedit_pageseg_mode:"7", tessedit_char_whitelist:"0123456789"}).then(function(){
+    return cuts.reduce(function(p, o){ return p.then(function(acc){ var k=rbBadgeCrop(c0, t.x0-o[0]*hh, cy-o[2]*hh, t.x0-o[1]*hh, cy+o[2]*hh); if(!k){ acc.push(""); return acc; }
+      return wk.recognize(k).then(function(r){ k.width=k.height=1; acc.push(String((r.data&&r.data.text)||"").replace(/\D/g,"")); return acc; }, function(){ acc.push(""); return acc; }); }); }, Promise.resolve([]));
+  }).then(function(rs){ var cnt={}, best=""; rs.forEach(function(x){ if(x.length===2){ cnt[x]=(cnt[x]||0)+1; } }); Object.keys(cnt).forEach(function(k){ if(cnt[k]>=2 && cnt[k]>(cnt[best]||0)) best=k; }); if(Object.keys(cnt).filter(function(k){ return cnt[k]>=2; }).length>1) return ""; return best; });   // two crops must agree on the same two digits
+}
+// value boxes = bright rectangles (white on the grey card), found on a quarter-size copy
+function rbFindBoxes(c0){
+  var k=0.25, W=Math.round(c0.width*k), H=Math.round(c0.height*k), q=mkCanvas(W,H), g=q.getContext("2d"); g.drawImage(c0,0,0,W,H);
+  var d=g.getImageData(0,0,W,H).data, gray=new Float32Array(W*H), i, x, y; for(i=0;i<W*H;i++) gray[i]=d[i*4]*0.3+d[i*4+1]*0.59+d[i*4+2]*0.11;
+  var iw=W+1, S=new Float64Array(iw*(H+1)); for(y=0;y<H;y++){ var row=0; for(x=0;x<W;x++){ row+=gray[y*W+x]; S[(y+1)*iw+x+1]=S[y*iw+x+1]+row; } }
+  var r=Math.max(12, Math.round(H/14)), bin=new Uint8Array(W*H);
+  for(y=0;y<H;y++){ var y0=Math.max(0,y-r), y1=Math.min(H,y+r+1); for(x=0;x<W;x++){ var x0=Math.max(0,x-r), x1=Math.min(W,x+r+1), m=(S[y1*iw+x1]-S[y0*iw+x1]-S[y1*iw+x0]+S[y0*iw+x0])/((x1-x0)*(y1-y0)); bin[y*W+x]= gray[y*W+x]>m*1.10? 1 : 0; } }
+  (function close(rad){   // closing: the dark digits inside a box must not cut it into pieces
+    var T=new Uint8Array(W*H), R=new Uint8Array(W*H), xx, yy, dx, dy;
+    for(yy=0;yy<H;yy++) for(xx=0;xx<W;xx++){ if(!bin[yy*W+xx]) continue; for(dy=-rad;dy<=rad;dy++){ var Y=yy+dy; if(Y<0||Y>=H) continue; for(dx=-rad;dx<=rad;dx++){ var X=xx+dx; if(X>=0&&X<W) T[Y*W+X]=1; } } }
+    for(yy=0;yy<H;yy++) for(xx=0;xx<W;xx++){ var all=1; for(dy=-rad;dy<=rad && all;dy++){ var Y=yy+dy; if(Y<0||Y>=H){ all=0; break; } for(dx=-rad;dx<=rad;dx++){ var X=xx+dx; if(X<0||X>=W||!T[Y*W+X]){ all=0; break; } } } R[yy*W+xx]=all; }
+    for(i=0;i<W*H;i++) bin[i]=R[i];
+  })(3);
+  var lab=new Int32Array(W*H), out=[], stack=[], n=0;
+  for(i=0;i<W*H;i++){ if(!bin[i] || lab[i]) continue; n++; stack.length=0; stack.push(i); lab[i]=n; var minx=1e9,maxx=-1,miny=1e9,maxy=-1,cnt=0;
+    while(stack.length){ var p=stack.pop(), px=p%W, py=(p/W)|0; cnt++; if(px<minx)minx=px; if(px>maxx)maxx=px; if(py<miny)miny=py; if(py>maxy)maxy=py;
+      if(px>0 && bin[p-1] && !lab[p-1]){ lab[p-1]=n; stack.push(p-1); } if(px<W-1 && bin[p+1] && !lab[p+1]){ lab[p+1]=n; stack.push(p+1); } if(py>0 && bin[p-W] && !lab[p-W]){ lab[p-W]=n; stack.push(p-W); } if(py<H-1 && bin[p+W] && !lab[p+W]){ lab[p+W]=n; stack.push(p+W); } }
+    var w=maxx-minx+1, h=maxy-miny+1; if(w>=0.05*W && w<=0.42*W && h>=0.013*H && h<=0.09*H && w/h>=1.4 && w/h<=6 && cnt/(w*h)>0.55) out.push({x0:minx/k, y0:miny/k, x1:(maxx+1)/k, y1:(maxy+1)/k, cy:(miny+maxy+1)/2/k, h:h/k}); }
+  q.width=q.height=1; return out;
+}
+function rbBoxValue(wk, c0, b){
+  var cuts=[0.12, 0.2], bh=b.y1-b.y0, bw=b.x1-b.x0;
+  return wk.setParameters({tessedit_pageseg_mode:"7", tessedit_char_whitelist:"0123456789.-"}).then(function(){
+    return cuts.reduce(function(p, f){ return p.then(function(acc){ var x0=b.x0+f*bh*0.6, x1=b.x1-f*bh*0.35, y0=b.y0+f*bh, y1=b.y1-f*bh, w=x1-x0, h=y1-y0, s=Math.max(1, 90/h), k=mkCanvas(w*s+40, h*s+40), g=k.getContext("2d");
+      g.fillStyle="#fff"; g.fillRect(0,0,k.width,k.height); g.filter="grayscale(1) contrast(1.6)"; g.drawImage(c0, x0, y0, w, h, 20, 20, w*s, h*s);
+      return wk.recognize(k).then(function(r){ k.width=k.height=1; acc.push(String((r.data&&r.data.text)||"").replace(/[^-0-9.]/g,"").replace(/(?!^)-/g,"").replace(/^\.|\.$/g,"")); return acc; }, function(){ acc.push(""); return acc; }); }); }, Promise.resolve([]));
+  }).then(function(rs){ var a=rs[0], bb=rs[1], ok=/^-?\d{1,5}\.\d{1,3}$/;
+    if(ok.test(a) && a===bb) return {v:a, c:0.9};
+    if(ok.test(a) && ok.test(bb) && rbDigits(a)===rbDigits(bb)) return {v:/-/.test(a)||/-/.test(bb)? "-"+a.replace("-","") : a, c:0.5};   // reads differ only by the minus sign: flagged
+    var pick=ok.test(a)? a : ok.test(bb)? bb : ""; return {v:pick, c:pick? 0.4 : 0}; });
+}
+function rbBoxLabel(wk, c0, b){
+  var bh=b.y1-b.y0, cuts=[[2.1,0.15],[1.8,0.3],[2.4,0.1]];
+  return wk.setParameters({tessedit_pageseg_mode:"10", tessedit_char_whitelist:"XYZAC"}).then(function(){
+    return cuts.reduce(function(p, o){ return p.then(function(acc){ var x1=b.x0-o[1]*bh, x0=b.x0-o[0]*bh, y0=b.cy-0.8*bh, y1=b.cy+0.8*bh, w=x1-x0, h=y1-y0, s=Math.max(1, 110/h), k=mkCanvas(w*s+40, h*s+40), g=k.getContext("2d");
+      g.fillStyle="#fff"; g.fillRect(0,0,k.width,k.height); g.filter="grayscale(1) contrast(1.7)"; g.drawImage(c0, Math.max(0,x0), y0, w, h, 20, 20, w*s, h*s);
+      return wk.recognize(k).then(function(r){ k.width=k.height=1; var t=String((r.data&&r.data.text)||"").replace(/[^XYZAC]/g,""); acc.push(t.slice(-1)); return acc; }, function(){ acc.push(""); return acc; }); }); }, Promise.resolve([]));
+  }).then(function(rs){ var cnt={}, best=""; rs.forEach(function(x){ if(x) cnt[x]=(cnt[x]||0)+1; }); Object.keys(cnt).forEach(function(k){ if(cnt[k]>=2) best=k; }); return best; });   // two of three crops must agree
+}
+// one step card: its text read twice (contrast-stretched grey, and local black/white) — a value counts as sure only when both reads give the same number
+function rbPrepBand(c0, x0, y0, x1, y1, mode){
+  x0=Math.max(0,Math.round(x0)); y0=Math.max(0,Math.round(y0)); x1=Math.min(c0.width,Math.round(x1)); y1=Math.min(c0.height,Math.round(y1)); var w=x1-x0, h=y1-y0; if(w<20||h<20) return null;
+  var s=Math.min(2, 1000/h), k=mkCanvas(w*s, h*s), g=k.getContext("2d"); g.drawImage(c0, x0, y0, w, h, 0, 0, k.width, k.height);
+  if(mode==="bw") rbBinarize(k); else { var im=g.getImageData(0,0,k.width,k.height), d=im.data, n=k.width*k.height, hist=new Uint32Array(256), i, v; for(i=0;i<n;i++){ v=(d[i*4]*0.3+d[i*4+1]*0.59+d[i*4+2]*0.11)|0; hist[v]++; d[i*4]=v; }
+    var a=0, lo=0, hi=255; for(v=0;v<256;v++){ a+=hist[v]; if(a>=n*0.04){ lo=v; break; } } a=0; for(v=255;v>=0;v--){ a+=hist[v]; if(a>=n*0.04){ hi=v; break; } }
+    for(i=0;i<n;i++){ var o=Math.max(0, Math.min(255, (d[i*4]-lo)*255/Math.max(30,hi-lo))); d[i*4]=d[i*4+1]=d[i*4+2]=o; d[i*4+3]=255; } g.putImageData(im,0,0); }
+  return k;
+}
+function rbAxVals(text, isTime){
+  var out={}, t=String(text||"").replace(/[|]/g," "), re=/(?:^|[^A-Za-z])([XYZAC])\s*[:;.]?\s*(-?\s?\d{1,5}[.,]\d{1,3})(?!\d)/gi, m;
+  while((m=re.exec(t))){ var a=m[1].toUpperCase(), v=m[2].replace(/\s/g,"").replace(",","."); if(out[a]!==undefined && out[a]!==v) out[a]=null; else if(out[a]===undefined) out[a]=v; }
+  if(isTime){ var tm=t.match(/(?:^|\s)(\d{1,3}[.,]\d{2})\s*[sS5]?\b/); if(tm) out.T=tm[1].replace(",","."); }
+  return out;
+}
+function rbBandRead(wk, c0, x0, y0, x1, y1, isTime){
+  var modes=["gray","bw"];
+  return wk.setParameters({tessedit_pageseg_mode:"6", tessedit_char_whitelist:""}).then(function(){
+    return modes.reduce(function(p, md){ return p.then(function(acc){ var k=rbPrepBand(c0, x0, y0, x1, y1, md); if(!k){ acc.push({}); return acc; }
+      return wk.recognize(k).then(function(r){ k.width=k.height=1; acc.push(rbAxVals((r.data&&r.data.text)||"", isTime)); return acc; }, function(){ acc.push({}); return acc; }); }); }, Promise.resolve([]));
+  }).then(function(rs){ var out={}; RB_AX.forEach(function(a){ var u=rs[0][a], v=rs[1][a]; if(u===null || v===null) return;
+      if(u && v && u===v) out[a]={v:u, c:0.9}; else if(u && v && rbDigits(u)===rbDigits(v)) out[a]={v:u.indexOf("-")>=0? u : v, c:0.5};
+      else if(u && v) out[a]={v:u, c:0.4}; else if(u || v) out[a]={v:u||v, c:0.5}; });
+    if(out.T && isTime && !/^\d{1,3}\.\d{2}$/.test(out.T.v)) out.T.c=Math.min(out.T.c, 0.5); return out; });
+}
+function rbReadGeo(src){
+  var w0=src.naturalWidth||src.width, h0=src.naturalHeight||src.height, bx=rbScreenBox(src, w0, h0);
+  var lit0=!!bx.lit;
+  if(bx.lit){ var fx=bx.x+bx.w*0.125, fy=bx.y+bx.h*0.14, fw=bx.w*0.565, fh=bx.h*0.73; bx={x:fx, y:fy, w:fw, h:fh}; }   // the step list only: no side buttons, picture column, menu or soft keys
+  bx.lit0=lit0; var s=Math.min(3.4, 2600/Math.max(bx.w,bx.h,1)), c=mkCanvas(bx.w*s, bx.h*s), g=c.getContext("2d");
+  g.fillStyle="#fff"; g.fillRect(0,0,c.width,c.height); g.drawImage(src, bx.x, bx.y, bx.w, bx.h, 0, 0, c.width, c.height); var c0=mkCanvas(c.width, c.height); c0.getContext('2d').drawImage(c,0,0); if(bx.lit0) rbBinarize(c);
+  var wk;
+  return tessWorker().then(function(x){ wk=x; return wk.setParameters({tessedit_pageseg_mode:"6", tessedit_char_whitelist:""}); }).then(function(){ return wk.recognize(c); }).then(function(res){
+    var d=res.data||{}, lines=(d.lines||[]).filter(function(l){ return l.bbox && String(l.text||"").trim(); }), words=(d.words||[]).filter(function(x){ return x.bbox && String(x.text||"").trim(); });
+    var titles=[], foot=c.height;
+    lines.forEach(function(l){ if(/ditor for|easy program/i.test(l.text)) foot=Math.min(foot, l.bbox.y0); });
+    // a title = a run of 2+ CAPITAL words on one row (descriptions are mixed case, so they never match)
+    var cw=words.filter(function(x){ var t=String(x.text).replace(/[^A-Za-z0-9]/g,""); return t.length>=2 && t===t.toUpperCase() && /[A-Z]/.test(t) && (x.confidence||0)>=45 && !/^(ADMIN|PROFILE|WARE|FILE|INIT|VIEW)$/.test(t); }).sort(function(a,b){ return a.bbox.y0-b.bbox.y0; });
+    var used={};
+    cw.forEach(function(w, i){ if(used[i]) return; var hh=w.bbox.y1-w.bbox.y0, cy=(w.bbox.y0+w.bbox.y1)/2, run=[w]; used[i]=1;
+      cw.forEach(function(v, k){ if(used[k]) return; var vy=(v.bbox.y0+v.bbox.y1)/2; if(Math.abs(vy-cy)<0.6*Math.max(hh,v.bbox.y1-v.bbox.y0)) { run.push(v); used[k]=1; } });
+      run.sort(function(a,b){ return a.bbox.x0-b.bbox.x0; });
+      var seg=[run[0]]; for(var q=1;q<run.length;q++){ if(run[q].bbox.x0-run[q-1].bbox.x1<2.6*hh) seg.push(run[q]); else break; }
+      seg=seg.filter(function(x){ return String(x.text).replace(/[^A-Z]/g,"").length>=2; });
+      while(seg.length && (seg[seg.length-1].confidence||0)<60 && String(seg[seg.length-1].text).length<4) seg.pop();
+      var letters=seg.map(function(x){ return String(x.text).replace(/[^A-Z]/g,""); }).join("");
+      if(seg.length<2 || letters.length<8) return;
+      var conf=seg.reduce(function(a,x){ return a+(x.confidence||0); },0)/seg.length/100;
+      titles.push({text:seg.map(function(x){ return String(x.text).replace(/[^A-Z0-9&\/().,\-]/g,""); }).join(" ").replace(/^(\d{1,3}\s+)/,""), x0:seg[0].bbox.x0, y0:Math.min.apply(null, seg.map(function(x){ return x.bbox.y0; })), y1:Math.max.apply(null, seg.map(function(x){ return x.bbox.y1; })), h:Math.max(10, hh), tc:conf}); });
+    titles.sort(function(a,b){ return a.y0-b.y0; });
+    var out=[], p=Promise.resolve(), boxes=null;
+    titles.forEach(function(t, i){ p=p.then(function(){
+      var cy=(t.y0+t.y1)/2, hh=t.h;
+      return rbBadge(wk, c0, t, hh, cy).then(function(dg){
+        dg=dg.replace(/\D/g,""); var n=(dg.length===2)? dg : ""; if(!n) return;
+        var top=t.y0-0.5*hh, bot=(titles[i+1]? titles[i+1].y0-0.6*hh : foot-2);
+        var st={n:n, t:t.text.replace(/\s+[A-Z]$/,""), tc:Math.min(0.9, t.tc), v:{}};
+        var q=rbBandRead(wk, c0, 0, t.y1, c0.width, bot, /TIME|DELAY/.test(st.t)).then(function(vals){ st.v=vals; });
+        return q.then(function(){ if(Object.keys(st.v).length) out.push(st); }); }); }); });
+    return p.then(function(){ return wk.setParameters({tessedit_pageseg_mode:"6", tessedit_char_whitelist:""}); }).then(function(){ c.width=c.height=c0.width=c0.height=1;
+      var ok=out.filter(function(st, i){ var prev=out[i-1], nx=out[i+1]; return !((prev && parseInt(st.n,10)<=parseInt(prev.n,10)) && (nx && parseInt(st.n,10)>=parseInt(nx.n,10))); });   // steps run top to bottom in number order; an out-of-order number is a misread
+      for(var q=ok.length-1;q>0;q--) if(parseInt(ok[q].n,10)<=parseInt(ok[q-1].n,10)){ ok.splice(q,1); }
+      return ok; });
+  }).catch(function(e){ console.warn("robot geometry read failed", e); return []; });
+}
+
 /* ---- Machine Settings: actions ---- */
 function msRerenderKeep(){ var y=window.scrollY; render(); window.scrollTo(0,y); }
 ACT.msSec = function(t){ var id=t.getAttribute("data-sec"), el=t.closest(".ms-sec"); state.msOpen=state.msOpen||{}; state.msOpen[id]=!state.msOpen[id]; if(el){ el.classList.toggle("open", !!state.msOpen[id]); t.setAttribute("aria-expanded", String(!!state.msOpen[id])); } };
@@ -5895,7 +6715,7 @@ ACT.deleteJob = function(){
   state.modal=null; go("#/");
   showToast("Deleted "+jobTitle(j), {act:function(){ var pd=state.pendingDelete; if(!pd) return; state.jobs.splice(Math.min(pd.idx,state.jobs.length),0,pd.job); state.pendingDelete=null; saveJobs(); render(); }, ms:8000, onExpire:finalizeDelete});
 };
-function finalizeDelete(){ var pd=state.pendingDelete; if(!pd) return; state.pendingDelete=null; (pd.job.photos||[]).forEach(function(p){ blobIdsOf(p).forEach(function(id){ if(!photoReferenced(id)) delPhoto(id); }); }); (pd.job.scanFiles||[]).forEach(function(s){ delPhoto(s.id); }); }
+function finalizeDelete(){ var pd=state.pendingDelete; if(!pd) return; state.pendingDelete=null; (pd.job.photos||[]).forEach(function(p){ blobIdsOf(p).forEach(function(id){ if(!photoReferenced(id)) delPhoto(id); }); }); (pd.job.scanFiles||[]).forEach(function(s){ delPhoto(s.id); }); slThumbIds(pd.job).forEach(function(id){ if(!photoReferenced(id)) delPhoto(id); }); }
 ACT.toastAct = function(){ var t=state.toast; state.toast=null; clearTimeout(toastTimer); renderToast(); if(t && t.act) t.act(); };
 ACT.toastAct2 = function(){ var t=state.toast; state.toast=null; clearTimeout(toastTimer); renderToast(); if(t && t.act2) t.act2(); };
 ACT.duplicate = function(){ var j=curJob(); duplicateJob(j).then(function(c){ c.toolNumber=j.toolNumber; c.partName=j.partName+(j.partName?" (copy)":""); state.jobs.unshift(c); saveJobs(); state.modal=null; go("#/job/"+c.id); showToast("Duplicated — checklist and run log cleared"); }); };
@@ -6004,7 +6824,7 @@ function arrUndo(){
 }
 function photoReferenced(id){
   var hit=function(q){ return q.id===id || q.origId===id; };
-  if(state.jobs.some(function(j){ return (j.photos||[]).some(hit) || (j.scanFiles||[]).some(function(s){ return s && s.id===id; }); })) return true;
+  if(state.jobs.some(function(j){ return (j.photos||[]).some(hit) || (j.scanFiles||[]).some(function(s){ return s && s.id===id; }) || slThumbIds(j).indexOf(id)>=0; })) return true;
   if(state.pendingDelete && ((state.pendingDelete.job.photos||[]).some(hit) || (state.pendingDelete.job.scanFiles||[]).some(function(s){ return s && s.id===id; }))) return true;
   if(state.modal && (state.modal.scanFiles||[]).some(function(s){ return s && s.id===id; })) return true;
   return state.arrUndo.some(function(u){ return u.photos.some(hit); });
@@ -6407,7 +7227,7 @@ ACT.exportJob = function(){ var j=curJob(); closeModal(); buildBackup([j], false
 
 /* backup */
 function buildBackup(jobs, full){
-  var photos={}, ids=[]; jobs.forEach(function(j){ (j.photos||[]).forEach(function(p){ ids=ids.concat(blobIdsOf(p)); }); });
+  var photos={}, ids=[]; jobs.forEach(function(j){ (j.photos||[]).forEach(function(p){ ids=ids.concat(blobIdsOf(p)); }); ids=ids.concat(slThumbIds(j)); });   // v2.9.7: + settings-log photos
   setBusy("Packing "+ids.length+" photo(s)…");
   return ids.reduce(function(p,id){ return p.then(function(){ return getPhoto(id).then(function(b){ if(b) return blobToDataUrl(b).then(function(u){ photos[id]=u; }); }); }); }, Promise.resolve()).then(function(){
     setBusy(null);
@@ -6594,8 +7414,9 @@ function mergeBackup(o){
   o.jobs.forEach(function(inc){
     inc = normalizeJob(inc);
     var ex = getJob(inc.id);
-    if(!ex){ state.jobs.push(inc); r.added++; needPhotos=needPhotos.concat(inc.photos); }
-    else if((inc.updatedAt||"") > (ex.updatedAt||"")){ state.jobs[state.jobs.indexOf(ex)] = inc; r.updated++; needPhotos=needPhotos.concat(inc.photos); }
+    var slP=slThumbIds(inc).map(function(id){ return {id:id}; });
+    if(!ex){ state.jobs.push(inc); r.added++; needPhotos=needPhotos.concat(inc.photos, slP); }
+    else if((inc.updatedAt||"") > (ex.updatedAt||"")){ state.jobs[state.jobs.indexOf(ex)] = inc; r.updated++; needPhotos=needPhotos.concat(inc.photos, slP); }
     else r.skipped++;
   });
   (o.templates||[]).forEach(function(t){ if(t && t.id && !state.templates.some(function(x){ return x.id===t.id; })){ state.templates.push(t); r.tpl++; } });
@@ -6738,6 +7559,7 @@ function finishScan(pages, summary, scanFiles){
   if(scanFiles) scanFiles._handed = true;
   keepScanWithJob(job, scanFiles||[]);
   openModal({type:"review", unknownScreens:unknownScreens, ms:msM, items:items, raw:raw, docs:parsed.docs.concat(msPages.some(function(p){ return p.kind!=="screen"; })? ["Machine settings sheet"] : []).concat(msPages.some(function(p){ return p.kind==="screen"; })? ["Machine screen"] : []), conflicts:nConf, scanFiles:scanFiles||[], summary:(msM && msM.screen? "Machine screen ("+msM.screen+") · " : msPages.length? "Machine settings sheet · " : "")+(docs.length>1? docs.length+" documents ("+parsed.docs.join(", ")+") · " : (docs[0] && docs[0].kind? docs[0].kind+" · " : ""))+summary+" · "+items.filter(function(i){ return !i.loose; }).length+" value"+(items.length===1?"":"s")+" found"+(nConf? " · "+nConf+" conflict"+(nConf>1?"s":"") : "")});
+  if(msM && state.modal && state.modal.type==="review" && ((msM.rows||[]).length || (msM.robot && msM.robot.steps.length))) state.modal.slThumbP=slMakeThumbs(scanFiles||[]);   // v2.9.7 small photos for the settings log
   scheduleAutoDriveCopy(scanFiles||[]);
 }
 ACT.rvPick = function(t){ var r=state.modal.items[+t.getAttribute("data-i")], o=r && r.options[+t.getAttribute("data-o")]; if(!o) return; r.value=o.value; r.unit=o.unit||""; r.selected=true; r.picked=true; rvRerender(); };
@@ -6754,6 +7576,7 @@ function rvNothing(m){
   if((M.rows||[]).some(function(r){ return (r.vals||[]).some(function(v){ return String(v||"").trim(); }); })) return false;
   if(M.screenNotes && String(M.screenNotes.value||"").trim()) return false;
   if(M.corePull && String(M.corePull.value||"").trim()) return false;
+  if(M.robot && M.robot.steps.length) return false;
   return true;
 }
 ACT.rvApply = function(){
@@ -6761,6 +7584,8 @@ ACT.rvApply = function(){
   if(!job || !m) return;
   if(state.driveBusy){ showToast("Wait for the Drive save to finish"); return; }
   var n = applyReview(job, m.items) + msApplyReview(job, m.ms, m.items);
+  var slRun = (m.ms && m.slSave!==false)? slLogReview(job, m.ms, !!m.slNew) : null, slTp=m.slThumbP; m.slThumbP=null;
+  if(slTp){ if(slRun) slAttachThumbs(job.id, slRun.id, slTp); else slTp.then(function(ids){ ids.forEach(delPhoto); }); }
   if(isNew) job.pendingChanges=[];
   if($("rvNotes") && $("rvNotes").checked && m.raw){ var ns=secByRole(job,"notes") || job.sections.find(function(s){ return s.type==="notes" && !s.role; }); if(!ns){ ns=roleSection("notes"); job.sections.push(ns); } ns.text = (ns.text? ns.text+"\n\n" : "") + "— Scanned "+todayStr()+" —\n"+m.raw.trim(); }
   var scans=(m.scanFiles||[]).map(scanMetaCopy);
@@ -6773,8 +7598,8 @@ ACT.rvApply = function(){
   if(isNew){ state.jobs.unshift(job); }
   state.scanTarget=null; saveJobs(); askPersist(); closeModal();
   if(isNew) go("#/job/"+job.id); else render();
-  if(!n && !isNew) showToast("Nothing was saved — no values were checked. Check the rows you want, or retake the photo.", {err:true, ms:7000});
-  else showToast(isNew? "Job created from scan ("+n+" values)" : "Applied "+n+" value"+(n===1?"":"s"));
+  if(!n && !isNew && !slRun) showToast("Nothing was saved — no values were checked. Check the rows you want, or retake the photo.", {err:true, ms:7000});
+  else showToast((isNew? "Job created from scan ("+n+" values)" : n? "Applied "+n+" value"+(n===1?"":"s") : "Saved")+(slRun? (n||isNew? " · saved in" : " in")+" Settings log Run "+slRun.n : ""));
   autoDocUpload(job, scanIds);
 };
 
@@ -9249,6 +10074,7 @@ document.addEventListener("input", function(e){
   if(t.hasAttribute && t.hasAttribute("data-ce")){ if(t.type!=="checkbox") ceInput(t, false); return; }
   if(t.hasAttribute && t.hasAttribute("data-pdfname")){ if(!j) return; autosize(t); pdfNameStore(j, printLayout(), t.value); saveJobsSoon(); pdfNameRefresh(j, printLayout(), false); return; }
   if(t.id==="searchInput"){ state.search=t.value; $("jobList").innerHTML=jobListHtml(filteredJobs()); hydratePhotos($("jobList")); return; }
+  if(t.hasAttribute && (t.hasAttribute("data-rbv") || t.hasAttribute("data-rbt"))){ rbReviewInput(t); return; }
   if(t.hasAttribute && (t.hasAttribute("data-msrv") || t.hasAttribute("data-msrcorev"))){ msReviewInput(t); return; }
   if(t.hasAttribute && t.hasAttribute("data-msown")){ msOnInput(t); return; }
   if(t.hasAttribute("data-rvval")){ state.modal.items[+t.getAttribute("data-rvval")].value=t.value; return; }
@@ -9274,8 +10100,12 @@ document.addEventListener("input", function(e){
 });
 document.addEventListener("change", function(e){
   var t=e.target, j=curJob();
+  if(t.id==="slSave" && state.modal){ state.modal.slSave=t.checked; rvRerender(); return; }
+  if((t.name==="slRun" || t.name==="slRobRun" || t.name==="rbRun") && state.modal){ state.modal.slNew=t.value==="new"; return; }
+  if(t.hasAttribute && t.hasAttribute("data-slnote")){ var sr=j && slFind(j, t.getAttribute("data-slnote")); if(sr){ sr.note=String(t.value||"").trim().slice(0,500); touch(j); saveJobs(); } return; }
   if(t.hasAttribute && t.hasAttribute("data-pdfname")){ if(!j) return; saveJobs(); pdfNameRefresh(j, printLayout(), true); return; }
   if(t.id==="sortSel"){ state.sort=t.value; $("jobList").innerHTML=jobListHtml(filteredJobs()); hydratePhotos($("jobList")); return; }
+  if(t.hasAttribute && t.hasAttribute("data-rbchk")){ rbReviewCheck(t); return; }
   if(t.hasAttribute && (t.hasAttribute("data-msrchk") || t.hasAttribute("data-msrcb") || t.hasAttribute("data-msrcore"))){ msReviewChange(t); return; }
   if(t.hasAttribute && t.hasAttribute("data-msown")){ msOnChange(t); return; }
   if(t.hasAttribute("data-rvchk")){ var ri=state.modal.items[+t.getAttribute("data-rvchk")]; ri.selected=t.checked; if(ri.loose && t.checked && !ri.target){ retargetItem(scanJob(), ri, ri.label? "other" : ""); if(!ri.target){ t.checked=false; ri.selected=false; showToast("Pick a field for this line first"); } else rvRerender(); } return; }
@@ -9313,6 +10143,7 @@ $("inReplace").addEventListener("change", function(){ var f=this.files[0]; this.
 $("inCleanBg").addEventListener("change", function(){ var f=this.files[0]; this.value=""; if(f) ceBgPhoto(f); });
 $("inPhotoRecovery").addEventListener("change", function(){ var f=this.files[0]; this.value=""; if(f) prRecover(f); });
 $("inImport").addEventListener("change", function(){ var f=this.files[0]; this.value=""; if(f) importFile(f); });
+$("inSlRobot").addEventListener("change", function(){ var f=Array.prototype.slice.call(this.files); this.value=""; takeImageFiles(f).then(function(imgs){ if(imgs[0]) slRobotRead(imgs[0]); }); });
 $("inLogo").addEventListener("change", function(){ var f=this.files[0]; this.value=""; if(!f) return; compressLogo(f).then(function(u){ state.meta.brand=state.meta.brand||{}; state.meta.brand.logo=u; if(saveMeta()!==false){ render(); showToast("Logo saved ("+fmtBytes(Math.round(u.length*0.75))+")"); } }).catch(function(e){ showToast("Logo failed: "+(e.message||e), {err:true}); }); });
 window.addEventListener("resize", debounce(function(){ if(state.route.view==="print") fitSheet(); if(CE) ceLayout(); }, 150));
 window.addEventListener("beforeprint", function(){ if(state.route.view==="print") fitSheet(); });
@@ -9371,7 +10202,7 @@ function init(){
   }, 8000);
 }
 window.__tessW=function(){ return tessWorker(); }; window.__yzPrep=function(i){ return yzPrep(i); };
-window.__tjl = {state:state, pfield:function(j,k){ return pfield(j,k); }, secByRole:function(j,r){ return secByRole(j,r); }, saveJobs:function(){ saveJobs(); }, render:function(){ render(); }, googleClientId:GOOGLE_CLIENT_ID, ms:{screenRead:function(i,p){return mscrRead(i,p);}, reviewModel:function(r,j){ return msReviewModel(r,j); }, sectionItems:function(j,M,it){ return msSectionItems(j,M,it); }, newJob:function(o){ return newJob(o); }, bestField:function(j,k){ return bestField(j,k); }, reviewHtml:function(M){ return msReviewHtml(M); }, screenLooks:function(i){return mscrLooksLikeScreen(i);}, boxes:function(i){ var m=mscrMask(mscrLocate(i),MSCR_W); return {img:m.c.toDataURL('image/jpeg',0.85),W:m.W,H:m.H,yellow:m.yellow,dark:m.dark,boxes:mscrBoxes(m).map(function(b){return [Math.round(b.cx),Math.round(b.cy),Math.round(b.w),Math.round(b.h)];})}; }, yzRead:function(i,p){return yzRead(i,p);}, aiToResult:function(o){return aiToResult(o,null);}, aiSystem:function(){return aiSystem();}, aiSchema:function(){return aiSchema();}, aiReady:function(){return aiReady();}, yzReadPP:function(i,p){return yzReadPP(i,p);}, yzReadBest:function(i,p){return yzReadBest(i,p);}, yzMerge:function(a,b){return yzMerge(a,b);}, ppOcr:function(c){return ppOcr(c);}, yzLooks:function(i){return yzLooksLikeScreen(i);}, yzRectify:function(i){return yzRectify(i);}, yzPrep:function(i){return yzPrep(i);}, tess:function(){return tessWorker();}, yzDefs:YZ_DEFS, scan:msScanImage, extract:msExtract, orient:orientForOcr, normalize:msNormalize, defs:MS_DEFS, rowText:msRowText, isForm:msIsForm}, phone:{storeAlbumHandle:storeAlbumHandle, albumName:albumName, readPhoneSaved:readPhoneSaved},
+window.__tjl = {state:state, pfield:function(j,k){ return pfield(j,k); }, secByRole:function(j,r){ return secByRole(j,r); }, saveJobs:function(){ saveJobs(); }, render:function(){ render(); }, googleClientId:GOOGLE_CLIENT_ID, ms:{screenRead:function(i,p){return mscrRead(i,p);}, reviewModel:function(r,j){ return msReviewModel(r,j); }, sectionItems:function(j,M,it){ return msSectionItems(j,M,it); }, newJob:function(o){ return newJob(o); }, bestField:function(j,k){ return bestField(j,k); }, reviewHtml:function(M){ return msReviewHtml(M); }, screenLooks:function(i){return mscrLooksLikeScreen(i);}, boxes:function(i){ var m=mscrMask(mscrLocate(i),MSCR_W); return {img:m.c.toDataURL('image/jpeg',0.85),W:m.W,H:m.H,yellow:m.yellow,dark:m.dark,boxes:mscrBoxes(m).map(function(b){return [Math.round(b.cx),Math.round(b.cy),Math.round(b.w),Math.round(b.h)];})}; }, yzRead:function(i,p){return yzRead(i,p);}, aiToResult:function(o){return aiToResult(o,null);}, aiSystem:function(){return aiSystem();}, aiSchema:function(){return aiSchema();}, aiReady:function(){return aiReady();}, yzReadPP:function(i,p){return yzReadPP(i,p);}, yzReadBest:function(i,p){return yzReadBest(i,p);}, yzMerge:function(a,b){return yzMerge(a,b);}, ppOcr:function(c){return ppOcr(c);}, yzLooks:function(i){return yzLooksLikeScreen(i);}, yzRectify:function(i){return yzRectify(i);}, yzPrep:function(i){return yzPrep(i);}, tess:function(){return tessWorker();}, yzDefs:YZ_DEFS, rbGeo:function(i){ return rbReadGeo(i); }, rbParse:function(l){ return rbParseLines(l); }, scan:msScanImage, extract:msExtract, orient:orientForOcr, normalize:msNormalize, defs:MS_DEFS, rowText:msRowText, isForm:msIsForm}, phone:{storeAlbumHandle:storeAlbumHandle, albumName:albumName, readPhoneSaved:readPhoneSaved},
   doc:{url:DOC_SCRIPT_URL, readQueue:readDocQueue, readUploaded:readDocUploaded, readSent:readDocSent, baseName:docBaseName, renameable:function(){ return renameableDocs().map(function(d){ return {sent:d.sentName, name:d.docName}; }); }, flush:flushDocQueue, docsForCtx:docsForCtx, buildDocPdf:buildDocPdf, buildDocParts:buildDocParts, exists:docExists, uploadAll:uploadAllDocs, limits:function(){ return {page:DOC_PAGE_MAX, part:DOC_PART_BYTES, asis:DOC_PDF_ASIS, side:DOC_MAX_SIDE}; }}, parseLines:parseLines, buildReview:buildReview, render:render, scan:{buildSynIndex:buildSynIndex, labelUnitHint:labelUnitHint, parseNumber:parseNumber, defForLabel:defForLabel, reconcileFields:reconcileFields},
   photo:{readQueue:readPhotoQueue, readUploaded:readPhotoUploaded, readOk:readPhotoOk, flush:flushPhotoQueue, name:photoDriveName, prep:photoUploadBlob, info:docServerInfo, items:function(){ return photoItemsFor(state.jobs, false).map(function(it){ return {job:it.job.id, id:it.photo.id, name:it.photo.driveName||""}; }); }, terms:jobSearchTerms, find:findDocs, missing:jobMissing},
   restore:{need:restoreNeed, run:runRestore, pick:restorePickFiles, stem:restoreStem, partOf:restorePartOf, fileId:driveFileId, getFile:getDriveFile, pages:restorePagesOf, last:function(){ return state.restoreLast||null; }},
