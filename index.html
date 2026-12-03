@@ -566,6 +566,45 @@ pre.raw{white-space:pre-wrap;font-size:12px;background:var(--surface-2);padding:
   .rs-page+.rs-page{break-before:page;page-break-before:always}
   .no-print{display:none!important}
 }
+/* ---- v2.9.8 Mold drawings ---- */
+.dw-help{display:flex;gap:10px;background:var(--primary-dim);border:1px solid var(--border);border-radius:var(--radius);padding:10px 12px;font-size:14.5px;line-height:1.38;margin-top:12px}
+.dw-row{display:flex;gap:12px;align-items:flex-start}
+.dw-thumb{width:108px;height:84px;border-radius:8px;border:1px solid var(--border);background:#fff;overflow:hidden;flex-shrink:0}
+.dw-thumb img{width:100%;height:100%;object-fit:contain;display:block}
+.dw-meta{flex:1;min-width:0}
+.dw-name{font-weight:800;font-size:17px;line-height:1.2;overflow-wrap:anywhere;margin-bottom:3px}
+.dw-chip{display:inline-block;margin-top:6px;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700;color:var(--accent);background:var(--accent-dim);border:1px solid var(--accent)}
+.dw-warn{font-size:12.5px;color:var(--warn);font-weight:700;margin-top:5px}
+textarea.inp.dw-notes-inp{min-height:64px;font-size:16px}
+.dw-strip{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
+.dw-sthumb{flex-shrink:0;width:112px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);padding:4px;display:flex;flex-direction:column;gap:3px;text-align:left;color:var(--text)}
+.dw-sthumb img{width:100%;height:76px;object-fit:contain;background:#fff;border-radius:5px;display:block}
+.dw-sthumb span{font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* printed drawing page (same family as the reference sheet pages) */
+.rs-page.dw-page{height:10.25in}
+.dw-body{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:.07in;padding:0 .02in;font-family:'Barlow',Arial,sans-serif;color:#14233a;font-size:10px;line-height:1.25}
+.dw-id{flex-shrink:0;display:flex;flex-wrap:wrap;gap:.03in .16in;font-size:10px;align-items:baseline;border-bottom:1px solid #1d2b3b;padding-bottom:3px;line-height:1.35}
+.dw-id u{text-decoration:none;border-bottom:1px solid #111;padding:0 3px;font-weight:700}
+.dw-well{flex:1 1 0;min-height:0;border:1.2px solid #0b3a75;background:#fff;position:relative;overflow:hidden}
+.dw-well img{position:absolute;left:4px;top:4px;width:calc(100% - 8px);height:calc(100% - 8px);object-fit:contain;display:block}
+.dw-notes{flex-shrink:0;border:1.2px solid #0b3a75;height:1.2in;display:flex;flex-direction:column;overflow:hidden}
+.dw-notes h4{margin:0;background:#0b3a75;color:#fff;font-size:8.6px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:3px 7px;line-height:1.2}
+.dw-ruled{flex:1;position:relative;overflow:hidden}
+.dw-ruled i{position:absolute;left:0;right:0;height:0;border-top:1px solid #c9d3dd}
+.dw-ruled i:nth-child(1){top:20px}.dw-ruled i:nth-child(2){top:38px}.dw-ruled i:nth-child(3){top:56px}.dw-ruled i:nth-child(4){top:74px}.dw-ruled i:nth-child(5){top:92px}
+.dw-ntxt{position:relative;font-size:10.5px;line-height:18px;padding:1px 7px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.tv-blk.tv-dw{display:flex;flex-direction:column}
+.tv-dw .dw-body{padding:0}
+.dw-pswrap{margin-top:.25in}
+.dw-pages{width:7.9in;transform-origin:0 0}
+.dw-pages .rs-page+.rs-page{margin-top:.25in}
+@media print{
+  .dw-pages{transform:none!important;width:auto}
+  .dw-pswrap{height:auto!important;margin:0!important}
+  .ps+.dw-pswrap{break-before:page;page-break-before:always}
+  .dw-pages .rs-page{box-shadow:none!important;margin:0!important}
+  .dw-pages .rs-page+.rs-page{break-before:page;page-break-before:always}
+}
 /* ---- Machine settings: editor ---- */
 .ms-hdr{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:8px}
 .ms-hdr .inp{min-height:44px;font-size:16px;padding:8px 9px}
@@ -756,13 +795,14 @@ details.card>summary{list-style:none;cursor:pointer}details.card>summary::-webki
   <input type="file" id="inPhotoRecovery" accept="application/json,.json">
   <input type="file" id="inLogo" accept="image/*">
   <input type="file" id="inSlRobot" accept="image/*">
+  <input type="file" id="inDrawing" accept="application/pdf,.pdf,image/*" multiple>
   <input type="file" id="inReplace" accept="image/*">
   <input type="file" id="inCleanBg" accept="image/*">
 </div>
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.9.7";
+var APP_VERSION = "2.9.8";
 // Public OAuth client id (not a secret). Web client, authorized JavaScript origins:
 //   https://mrmitchell68.github.io   and   http://localhost:8766
 // Leave empty until that client exists — Save-to-Drive is hidden and the button uses the Android share sheet.
@@ -965,6 +1005,7 @@ function normalizeJob(j){
   if(j.pdfNames && typeof j.pdfNames==="object"){ var pn={}; ["traveler","reference","process"].forEach(function(k){ if(typeof j.pdfNames[k]==="string" && j.pdfNames[k].trim()) pn[k]=j.pdfNames[k].slice(0,200); }); if(Object.keys(pn).length) j.pdfNames=pn; else delete j.pdfNames; } else delete j.pdfNames;   // v2.9.6: custom PDF name per layout
   j.runLog = Array.isArray(j.runLog)? j.runLog : [];
   slNormalize(j);   // v2.9.7 settings log (absent on older jobs)
+  dwNormalize(j);   // v2.9.8 mold drawings (absent on older jobs)
   j.pendingChanges = Array.isArray(j.pendingChanges)? j.pendingChanges : [];
   if(!STATUSES.some(function(s){ return s.k===j.status; })) j.status = j.status==="complete" ? "done" : "active";
   ["toolNumber","partName","customer","press"].forEach(function(k){ if(j[k]==null) j[k]=""; });
@@ -1192,7 +1233,7 @@ function jobFromTemplate(t){
 }
 function duplicateJob(job){
   var c = clone(job);
-  c.id = uid(); c.createdAt=c.updatedAt=nowIso(); c.pinned=false; c.example=false; c.runLog=[]; c.pendingChanges=[]; delete c.pdfNames; delete c.settingsLog; delete c.settingsApprovedId;
+  c.id = uid(); c.createdAt=c.updatedAt=nowIso(); c.pinned=false; c.example=false; c.runLog=[]; c.pendingChanges=[]; delete c.pdfNames; delete c.settingsLog; delete c.settingsApprovedId; delete c.drawings;
   c.partName = c.partName; c.status="setup"; if(c.machineSettings) delete c.machineSettings.verified;
   c.sections.forEach(function(s){ s.id=uid(); if(s.fields) s.fields.forEach(function(f){ f.id=uid(); }); if(s.items) s.items.forEach(function(it){ it.id=uid(); it.done=false; }); if(s.rows) s.rows.forEach(function(r){ r.id=uid(); }); });
   var newPhotos = [];
@@ -4946,7 +4987,7 @@ function render(){
   var v = state.route.view, html="";
   if(arrDrag) arrAbort();
   document.body.classList.toggle("setup", v==="setup");
-  if(v==="detail") html=viewDetail(); else if(v==="setup") html=viewSetup(); else if(v==="log") html=viewLog(); else if(v==="slog") html=viewSlog();
+  if(v==="detail") html=viewDetail(); else if(v==="setup") html=viewSetup(); else if(v==="log") html=viewLog(); else if(v==="slog") html=viewSlog(); else if(v==="drawings") html=viewDrawings();
   else if(v==="print") html=viewPrint(); else if(v==="arrange") html=viewArrange(); else if(v==="templates") html=viewTemplates(); else if(v==="tplms") html=viewTplMs(); else if(v==="settings") html=viewSettings();
   else html=viewList();
   $("app").innerHTML = html;
@@ -5052,6 +5093,7 @@ function viewDetail(){
   j.sections.forEach(function(s, si){ h += sectionHtml(j, s, si); });
   h += msCardHtml(j);
   h += photosHtml(j);
+  h += dwSecHtml(j);
   h += '<div class="btnrow" style="margin-top:14px"><button class="btn ghost" data-act="addSection">＋ Add section</button><button class="btn ghost" data-act="saveTemplate">📑 Save as template</button></div>';
   h += '<p class="hint">Saved automatically on this phone · '+esc(shortId(j))+' · updated '+esc(ago(j.updatedAt))+'</p>';
   h += '<div class="bottombar no-print">'+
@@ -5266,6 +5308,7 @@ function travelerSheetHtml(j){
   h+=tvBlk((bn++)+'. NOTES / COMMENTS', tvTbl("","",ntl.map(function(n,i){ return '<tr><td class="pre"'+(ntl.length===1?' style="height:.5in"':'')+'>'+esc(n)+'</td></tr>'; })), ntl.length<4? {nosplit:1} : {});
   h+=tvBlk((bn++)+'. SIGN-OFF', tvTbl("sg",'<tr><th>Role</th><th>Name</th><th>Signature</th><th>Date</th></tr>',['Setup','First-piece QC','Supervisor'].map(function(r){ return '<tr><td>'+r+'</td><td></td><td></td><td></td></tr>'; })), {nosplit:1});
   h+=tvBlk((bn++)+'. REVISION HISTORY', tvTbl("sg",'<tr><th>Rev</th><th>Description</th><th>By</th><th>Date</th></tr>',['<tr><td>'+esc(rev)+'</td><td>'+(rev?'Current release':'')+'</td><td></td><td>'+esc(rev? dt : "")+'</td></tr>','<tr><td></td><td></td><td></td><td></td></tr>','<tr><td></td><td></td><td></td><td></td></tr>']), {nosplit:1});
+  if(dwHas(j)) h+=dwTvBlocks(j);   // v2.9.8 mold drawings, one page each
   if(msOn){ var ms=msNormalize(j.machineSettings), H=ms.header;
     h+=tvBlk('', tvTbl("tv-id","",['<tr><td class="lb w">Part No.</td><td>'+esc(H.partNumber||tvVal(j,"part_no"))+'</td><td class="lb w">Machine</td><td>'+esc(H.machine||tvVal(j,"machine")||j.press||"")+'</td></tr><tr><td class="lb w">Date</td><td colspan="3">'+esc(H.date||"")+'</td></tr>'],'<colgroup><col style="width:1.12in"><col><col style="width:1.12in"><col></colgroup>'), {np:1,full:1,sub:"MACHINE SETTINGS",nosplit:1});
     h+=tvBlk((bn++)+'. CLAMP · EJECTION · INJECTION', tvTbl("tv-ms",TV_MSHEAD,tvMsRows(ms,"L"),TV_MSCOLS));
@@ -5294,9 +5337,10 @@ function tvPaginate(inner){
   function fits(){ var bd=cur.body; return bd.scrollHeight<=bd.clientHeight+1; }
   function barFor(b, txt){ var d=document.createElement("div"); d.className="tv-bar"; d.textContent=txt; return d; }
   function place(b){
+    if(b.getAttribute("data-dw")==="1"){ var keep=sub; sub="MOLD DRAWING"; newPage(b); sub=keep; cur.el.classList.add("dw-tvpage"); cur.body.appendChild(b); b.style.height=cur.body.clientHeight+"px"; cur.dwFull=1; return; }
     if(b.getAttribute("data-sub")!==null) sub=b.getAttribute("data-sub");
     var np=b.getAttribute("data-np")==="1", gal=b.getAttribute("data-gal")==="1";
-    if(!cur || (np && cur.body.children.length) || (gal && cur.gal>=4)) newPage(b);
+    if(!cur || cur.dwFull || (np && cur.body.children.length) || (gal && cur.gal>=4)) newPage(b);
     if(gal && !cur.body.children.length && !b.querySelector(".tv-bar")){ var pb=document.createElement("div"); pb.className="tv-bar tv-pbar"; cur.body.appendChild(pb); }
     cur.body.appendChild(b);
     if(fits()){ if(gal) cur.gal++; return; }
@@ -5394,7 +5438,7 @@ function rsKv(label, f){ if(f && f.unit) label=String(label).replace(/\s*(\([^)]
 function refSheetHtml(j){
   var B=getBrand(), photos=j.photos||[], first=photos.slice(0,rsP1Count()), rest=photos.slice(rsP1Count());
   var contPages=[]; for(var i=0,pc=rsPerCont();i<rest.length;i+=pc) contPages.push(rest.slice(i,i+pc));
-  var msOn=msHas(j.machineSettings), slOn=slHas(j), rbOn=slOn && rbHas(j), pages=1+contPages.length+(msOn?1:0)+slPagesN(j);
+  var msOn=msHas(j.machineSettings), slOn=slHas(j), rbOn=slOn && rbHas(j), dwN=dwPagesN(j), pages=1+dwN+contPages.length+(msOn?1:0)+slPagesN(j);
   var title = j.partName || j.toolNumber || "Untitled part", tl=title.length;
   var tsize = tl<=16? 30 : tl<=22? 26 : tl<=30? 21 : 17;
   var ex = j.example? '<span class="rs-ex">EXAMPLE</span>' : '';
@@ -5455,10 +5499,11 @@ function refSheetHtml(j){
     '<div class="rs-bot"><div class="rs-col c1">'+c1+'</div><div class="rs-col c2">'+c2+'</div><div class="rs-col c3">'+c3+'</div></div>'+more+rsFooter(B, j, 1, pages)+'</div>';
   // overflow page: fitSheet moves "other specs"/custom sections (and if needed the process strip) here when page 1 is full
   var chd = function(t){ return '<div class="rs-hd small">'+rsBrandHtml(B, true)+'<div class="rs-title"><div class="rs-t1">MOLD / JOB REFERENCE SHEET — '+t+ex+'</div><div class="rs-t2" style="font-size:'+Math.min(tsize,20)+'px">'+esc(title)+'</div></div><div class="rs-slogan">'+esc(B.slogan||"")+'</div></div>'; };
+  if(dwN) out += dwRsPages(j, chd, B, 2, pages);   // v2.9.8 mold drawings right after the reference page
   contPages.forEach(function(list, pi2){
     var start = rsP1Count() + pi2*rsPerCont();
     var blk = rsPhotoBlock(list, start, RS.contH, false);
-    out += '<div class="rs-page cont">'+chd("PHOTOS (CONT.)")+'<div class="rs-cont">Photos '+(start+1)+'–'+(start+list.length)+' of '+photos.length+'</div><div class="rs-photos" style="height:'+blk.h.toFixed(3)+'in">'+blk.html+'</div>'+rsFooter(B, j, pi2+2, pages)+'</div>';
+    out += '<div class="rs-page cont">'+chd("PHOTOS (CONT.)")+'<div class="rs-cont">Photos '+(start+1)+'–'+(start+list.length)+' of '+photos.length+'</div><div class="rs-photos" style="height:'+blk.h.toFixed(3)+'in">'+blk.html+'</div>'+rsFooter(B, j, pi2+2+dwN, pages)+'</div>';
   });
   if(msOn) out += '<div class="rs-page msp">'+chd("MACHINE SETTINGS")+msSheetBlock(j)+rsFooter(B, j, pages-slPagesN(j), pages)+'</div>';
   if(slOn) out += '<div class="rs-page slp">'+chd("SETTINGS REPORT")+slSheetBlock(j)+rsFooter(B, j, pages-(rbOn?1:0), pages)+'</div>';
@@ -5470,6 +5515,7 @@ function refSheetHtml(j){
 // sections (then the process strip) to a continuation page. Also scales the preview to the phone width.
 function fitSheet(){
   var wrap=$("printArea"); if(!wrap) return;
+  dwFitPs(wrap);
   var inner=wrap.querySelector(".rs-pages");
   if(!inner){ wrap.style.height=""; return; }
   inner.style.transform="";
@@ -5547,11 +5593,11 @@ function processSheetHtml(j){
     '<div class="ps-body">'+secs+'</div>'+(msHas(j.machineSettings)? '<div class="ps-sec ps-ms"><h4>Machine settings</h4>'+msSheetBlock(j)+'</div>' : '')+(slHas(j)? '<div class="ps-sec ps-sl"><h4>Settings report</h4>'+slSheetBlock(j)+rbSheetBlock(j, true)+'</div>' : '')+
     (log.length? '<div class="ps-log"><div class="ps-sec"><h4>Recent runs</h4></div><table><tr><th>Date</th><th>Operator</th><th>Change</th><th>Cycle</th><th>Issues</th></tr>'+log.map(function(e){ return '<tr><td>'+esc(e.date)+'</td><td>'+esc(e.operator)+'</td><td>'+esc(e.change)+'</td><td>'+esc(e.cycle? e.cycle+' s':'')+'</td><td>'+esc(e.issues)+'</td></tr>'; }).join("")+'</table></div>' : '')+
     (morePhotos.length? '<div class="ps-more"><div class="ps-sec"><h4>More photos ('+morePhotos.length+')</h4></div><div class="ps-photos ps-photos-more">'+morePhotos.map(function(p){ return '<figure><img data-pid="'+esc(p.id)+'" alt=""><figcaption>'+esc(p.label||"Photo")+'</figcaption></figure>'; }).join("")+'</div></div>' : '')+
-    '<div class="ps-ft"><span>Tooling Job Log · '+esc(shortId(j))+'</span><span>Printed '+esc(fmtDate(nowIso()))+' — verify against the current process before running</span></div></div>';
+    '<div class="ps-ft"><span>Tooling Job Log · '+esc(shortId(j))+'</span><span>Printed '+esc(fmtDate(nowIso()))+' — verify against the current process before running</span></div></div>'+dwPsHtml(j);
 }
 function viewPrint(){
   var j = curJob(); if(!j) return viewList();
-  var lay = printLayout(), n=(j.photos||[]).length, pages = lay==="reference" ? 1+Math.ceil(Math.max(0,n-rsP1Count())/rsPerCont())+(msHas(j.machineSettings)?1:0)+slPagesN(j) : 0;
+  var lay = printLayout(), n=(j.photos||[]).length, pages = lay==="reference" ? 1+Math.ceil(Math.max(0,n-rsP1Count())/rsPerCont())+(msHas(j.machineSettings)?1:0)+slPagesN(j)+dwPagesN(j) : 0;
   var h = topbar(backBtn("#/job/"+j.id, j.toolNumber||"Job"), "Print / share", lay==="traveler"?"Manufacturing traveler":lay==="reference"?"Mold / job reference sheet":"Process sheet", "");
   h += '<div class="seg no-print" style="grid-template-columns:1fr 1fr 1fr;margin-top:12px" role="tablist" aria-label="Sheet layout"><button class="active'+(lay==="traveler"?' sel':'')+'" data-act="setLayout" data-v="traveler" role="tab" aria-selected="'+(lay==="traveler")+'">🧾 Traveler</button><button class="active'+(lay==="reference"?' sel':'')+'" data-act="setLayout" data-v="reference" role="tab" aria-selected="'+(lay==="reference")+'">📋 Reference sheet</button><button class="active'+(lay==="process"?' sel':'')+'" data-act="setLayout" data-v="process" role="tab" aria-selected="'+(lay==="process")+'">⚙️ Process sheet</button></div>';
   if(lay==="reference") h += '<div class="no-print" style="margin-top:10px"><div class="faint" style="font-weight:700;margin:0 2px 4px">Photo layout</div><div class="seg" style="grid-template-columns:repeat(4,1fr)" role="tablist" aria-label="Photo layout">'+PHOTO_LAYOUTS.map(function(o){ var on=photoLayout()===o[0]; return '<button class="active'+(on?' sel':'')+'" data-act="setPhotoLayout" data-v="'+o[0]+'" role="tab" aria-selected="'+on+'">'+o[1]+'</button>'; }).join("")+'</div></div>';
@@ -5560,6 +5606,7 @@ function viewPrint(){
   h += pdfNameBoxHtml(j, lay);
   h += '<div class="btnrow no-print" style="margin-top:12px"><button class="btn primary tall" data-act="sharePdf" id="sharePdfBtn">📤 Share PDF</button><button class="btn ghost tall" data-act="print">🖨️ Print / Save PDF</button></div>';
   if(n) h += '<button class="btn ghost block no-print" style="margin-top:8px" data-act="arrangeOpen">↕ Arrange photos ('+n+') — order, labels, pictures</button>';
+  h += '<button class="btn ghost block no-print" style="margin-top:8px" data-act="go" data-hash="#/job/'+esc(j.id)+'/drawings" id="dwPrintBtn">📐 Mold drawings'+(dwHas(j)? ' ('+dwPagesN(j)+' page'+(dwPagesN(j)>1?'s':'')+' after the reference page)' : ' — add a PDF or photo')+'</button>';
   h += '<div class="btnrow no-print" style="margin-top:8px"><button class="btn ghost" data-act="shareText">📤 Share text</button><button class="btn ghost" data-act="copyText">📋 Copy summary</button></div>';
   h += '<button class="btn ghost block no-print" style="margin-top:8px" data-act="exportJob">💾 Export job file</button>';
   h += '<p class="faint no-print" style="margin:8px 2px 0">Share PDF opens your phone’s share menu (Acrobat, Gmail, Drive and more). Print / Save PDF still works the same as before.</p>';
@@ -5753,6 +5800,7 @@ function renderModal(){
       '<button data-act="go" data-hash="#/job/'+esc(j.id)+'/slog" id="slMenuBtn"><span class="ic">⚙️</span><span>Settings log<small>'+(slRuns(j).length? slRuns(j).length+' run'+(slRuns(j).length>1?'s':'')+' · ' : '')+'Dated history of the machine settings you scan</small></span></button>'+
       '<button data-act="shareText"><span class="ic">📤</span>Share as text</button>'+
       '<button data-act="go" data-hash="#/job/'+esc(j.id)+'/print"><span class="ic">🖨️</span>Print sheet / Save PDF</button>'+
+      '<button data-act="go" data-hash="#/job/'+esc(j.id)+'/drawings" id="dwMenuBtn"><span class="ic">📐</span><span>Mold drawings<small>'+(dwHas(j)? dwList(j).length+' attached · ' : '')+'PDF or photo — prints right after the reference page</small></span></button>'+
       (rescanText(j)? '<button data-act="rescanNotes"><span class="ic">🔁</span>Re-check notes / saved scan<small>Finds part weight, material, color… in Notes text so you can assign them</small></button>' : '')+
       ((j.scanFiles||[]).length? '<button data-act="docUploadJob" id="docJobBtn"'+(docFgBusy()?' disabled':'')+'><span class="ic">📄</span><span>Upload scans to Drive as PDF<small>'+j.scanFiles.length+' scan file'+(j.scanFiles.length>1?'s':'')+' → '+DOC_DEST+(docStatusOf(j.scanFiles)==="sent"?' · already sent':docStatusOf(j.scanFiles)==="queued"?' · waiting to retry':'')+'</small></span></button>' : '')+
       ((j.scanFiles||[]).length? (canPickFolder()? '<button data-act="saveAlbum" id="phoneAlbumBtn"><span class="ic">🖼️</span><span>Save scans to '+esc(albumName()||PHONE_ALBUM)+'<small>'+j.scanFiles.length+' scan file'+(j.scanFiles.length>1?'s':'')+' → folder on this phone</small></span></button>' : '')+'<button data-act="savePhoneDl" id="phoneDlBtn"><span class="ic">📥</span><span>Save scans to phone<small>Download folder — then move into '+PHONE_ALBUM+' in Gallery</small></span></button>' : '')+
@@ -5855,6 +5903,9 @@ function renderModal(){
       '<div class="field"><label class="fl" for="tplName">Template name</label><input class="inp" id="tplName" value="'+esc([j.toolNumber, j.partName].filter(Boolean).join(" ")+" — base process")+'"></div>'+
       '<label style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" id="tplVals" checked style="width:24px;height:24px"> Include current values (uncheck for a blank layout)</label>'+
       '<div class="actions"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn primary" data-act="saveTemplateGo">Save template</button></div>';
+  } else if(m.type==="dwRename"){
+    var dd=dwFind(j, m.id)||{name:""};
+    h = '<h3>Rename drawing</h3><div class="field"><label class="fl" for="dwNameInp">Drawing name</label><input class="inp" id="dwNameInp" value="'+esc(dd.name)+'" maxlength="120" enterkeyhint="done" autocomplete="off"></div><div class="actions"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn primary" data-act="dwRenameGo">Save</button></div>';
   } else if(m.type==="confirm"){
     h = '<h3>'+esc(m.title)+'</h3><p class="sub">'+esc(m.text)+'</p><div class="actions"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn '+(m.danger?'danger':'primary')+'" data-act="confirmOk">'+esc(m.ok||"OK")+'</button></div>';
   } else if(m.type==="drivePdf"){
@@ -6076,6 +6127,210 @@ function slRunCardHtml(j, i){
   return '<div class="sl-run"><div class="sl-rail"><div class="sl-dot'+(isA?' appr':latest?' latest':'')+'"></div>'+(i>0?'<div class="sl-line"></div>':'')+'</div>'+
     '<button class="sl-card'+(isA?' appr':'')+'" data-act="go" data-hash="#/job/'+esc(j.id)+'/slog/'+esc(r.id)+'"><div class="hd"><span class="rn">Run '+r.n+'</span><span class="wh">'+esc(slWhen(r))+'</span><span class="bd">'+(isA?'<span class="sl-chip acc">★ Approved</span>':latest?'<span class="sl-chip pri">Latest</span>':'')+'</span></div>'+
     (meta? '<div class="faint" style="font-size:13.5px">'+esc(meta)+'</div>' : '')+'<div class="sl-chips">'+chips+'</div>'+lines+'</button></div>';
+}
+/* ---------- v2.9.8 Mold drawings (Allen's approved Option B): each PDF / photo page is scaled onto a portrait Letter page with a
+   title block and a Setup notes area, right after the reference sheet. Pages are rendered once when added (pdf.js, vendored) and kept
+   in IndexedDB as high-resolution JPEGs, so print and Share PDF stay sharp and work offline. ---------- */
+var DW = {maxBytes:20*1024*1024, maxPages:15, side:3300, maxPx:12e6, q:0.9, thumb:480};
+var dwBusy=false;
+function dwList(j){ return (j && Array.isArray(j.drawings))? j.drawings : []; }
+function dwHas(j){ return dwList(j).length>0; }
+function dwPagesN(j){ return dwList(j).reduce(function(a,d){ return a+d.pages.length; }, 0); }
+function dwBlobIds(j){ var ids=[]; dwList(j).forEach(function(d){ d.pages.forEach(function(p){ ids.push(p.id); }); if(d.thumb) ids.push(d.thumb); }); return ids; }
+function dwFind(j, id){ return dwList(j).find(function(d){ return d.id===id; }) || null; }
+function dwNormalize(j){
+  if(!Array.isArray(j.drawings)){ delete j.drawings; return; }
+  var out=[];
+  j.drawings.forEach(function(d){
+    if(!d || typeof d!=="object" || typeof d.id!=="string" || !d.id) return;
+    var pages=(Array.isArray(d.pages)? d.pages : []).filter(function(p){ return p && typeof p.id==="string" && p.id; }).slice(0, DW.maxPages)
+      .map(function(p){ return {id:p.id, w:(+p.w>0? Math.round(+p.w) : 0), h:(+p.h>0? Math.round(+p.h) : 0)}; });
+    if(!pages.length) return;
+    var o={id:d.id, name:String(d.name||"Mold drawing").replace(/\s+/g," ").trim().slice(0,120)||"Mold drawing", kind:d.kind==="image"? "image" : "pdf", pages:pages, addedAt:typeof d.addedAt==="string"? d.addedAt : ""};
+    if(typeof d.thumb==="string" && d.thumb) o.thumb=d.thumb;
+    if(typeof d.notes==="string" && d.notes.trim()) o.notes=d.notes.slice(0,2000);
+    if(+d.bytes>0) o.bytes=Math.round(+d.bytes);
+    if(+d.srcPages>pages.length) o.srcPages=Math.round(+d.srcPages);
+    out.push(o);
+  });
+  if(out.length) j.drawings=out; else delete j.drawings;
+}
+function dwKindText(d){ return d.kind==="image"? "Photo" : "PDF · "+d.pages.length+" page"+(d.pages.length>1?"s":""); }
+// the printed body of one drawing page (shared by the reference, traveler and process layouts)
+function dwBodyHtml(j, d, k){
+  var n=d.pages.length, p=d.pages[k], notes=String(d.notes||"").trim();
+  return '<div class="dw-body"><div class="dw-id"><span>Part: <u>'+esc(j.partName||"—")+'</u></span><span>Tool#: <u>'+esc(j.toolNumber||"—")+'</u></span>'+
+    '<span>Drawing: <u>'+esc(d.name)+(n>1? ' — page '+(k+1)+' of '+n : '')+'</u></span>'+(d.addedAt? '<span>Added: <u>'+esc(fmtDate(d.addedAt))+'</u></span>' : '')+
+    '<span>File: <u>'+esc(dwKindText(d))+'</u></span></div>'+
+    '<div class="dw-well"><img data-pid="'+esc(p.id)+'" data-dwimg="1" alt="'+esc(d.name)+'"></div>'+
+    '<div class="dw-notes"><h4>Setup notes</h4><div class="dw-ruled">'+'<i></i>'.repeat(5)+'<div class="dw-ntxt">'+esc(notes)+'</div></div></div></div>';
+}
+function dwRsPages(j, chd, B, first, total){
+  var out="", i=0;
+  dwList(j).forEach(function(d){ d.pages.forEach(function(p, k){ out+='<div class="rs-page dw-page">'+chd("MOLD DRAWING")+dwBodyHtml(j, d, k)+rsFooter(B, j, first+(i++), total)+'</div>'; }); });
+  return out;
+}
+function dwTvBlocks(j){
+  var h="";
+  dwList(j).forEach(function(d){ d.pages.forEach(function(p, k){ h+='<div class="tv-blk tv-dw" data-dw="1">'+dwBodyHtml(j, d, k)+'</div>'; }); });
+  return h;
+}
+function dwPsHtml(j){
+  if(!dwHas(j)) return "";
+  var B=getBrand(), title=j.partName||j.toolNumber||"Untitled part", n=dwPagesN(j), i=0, out="";
+  var hd='<div class="rs-hd small">'+rsBrandHtml(B, true)+'<div class="rs-title"><div class="rs-t1">TOOLING JOB SHEET — MOLD DRAWING'+(j.example?'<span class="rs-ex">EXAMPLE</span>':'')+'</div><div class="rs-t2" style="font-size:'+(title.length<=22? 20 : 17)+'px">'+esc(title)+'</div></div><div class="rs-slogan">'+esc(B.slogan||"")+'</div></div>';
+  dwList(j).forEach(function(d){ d.pages.forEach(function(p, k){ i++;
+    out+='<div class="rs-page dw-page">'+hd+dwBodyHtml(j, d, k)+'<div class="rs-ft"><span>'+esc(B.footer||"")+'</span><span class="meta l">'+esc([j.toolNumber, shortId(j)].filter(Boolean).join(" · "))+'</span><span class="meta">Printed '+esc(fmtDate(nowIso()))+' · Drawing page '+i+' of '+n+'</span></div></div>'; }); });
+  return '<div class="dw-pswrap"><div class="dw-pages">'+out+'</div></div>';
+}
+// process layout: the drawing pages have a fixed Letter size, so scale them to the phone width like the other layouts
+function dwFitPs(wrap){
+  var w=wrap.querySelector(".dw-pswrap"); if(!w) return;
+  var inner=w.firstElementChild; inner.style.transform="";
+  var sc=w.clientWidth/inner.offsetWidth;
+  if(sc && sc<1){ inner.style.transform="scale("+sc+")"; w.style.height=Math.ceil(inner.offsetHeight*sc)+"px"; } else w.style.height="";
+}
+/* screens */
+function dwSecHtml(j){
+  var L=dwList(j), n=dwPagesN(j);
+  var h='<section class="card" id="dwCard"><div class="sec-hd"><h2>Mold drawings</h2><span class="meta">'+L.length+'</span><button class="smallbtn" data-act="go" data-hash="#/job/'+esc(j.id)+'/drawings" aria-label="Open mold drawings">📐 Open</button></div><div class="card-bd">';
+  if(L.length){
+    h+='<div class="dw-strip">'+L.map(function(d){ return '<button class="dw-sthumb" data-act="go" data-hash="#/job/'+esc(j.id)+'/drawings" aria-label="'+esc(d.name)+'"><img data-pid="'+esc(d.thumb||d.pages[0].id)+'" alt=""><span>'+esc(d.name)+'</span></button>'; }).join("")+'</div>';
+    h+='<p class="faint" style="margin:8px 0 0">Prints as '+n+' portrait page'+(n>1?'s':'')+' right after the reference page, and in Share PDF.</p>';
+  } else h+='<p class="faint" style="margin:0">Attach the mold drawing (PDF or photo). It prints right after the reference page, with room for setup notes.</p><button class="btn ghost block" style="margin-top:8px" data-act="dwAdd">＋ Add drawing</button>';
+  return h+'</div></section>';
+}
+function dwCardHtml(j, d){
+  return '<section class="card dw-card" data-dwid="'+esc(d.id)+'"><div class="card-bd"><div class="dw-row"><div class="dw-thumb"><img data-pid="'+esc(d.thumb||d.pages[0].id)+'" alt=""></div><div class="dw-meta"><div class="dw-name">'+esc(d.name)+'</div>'+
+    '<div class="faint">'+esc(dwKindText(d))+(d.bytes? ' · '+esc(fmtBytes(d.bytes)) : '')+(d.addedAt? '<br>Added '+esc(fmtDate(d.addedAt)) : '')+'</div><span class="dw-chip">After reference page</span>'+
+    (d.srcPages? '<div class="dw-warn">First '+d.pages.length+' of '+d.srcPages+' pages</div>' : '')+'</div></div>'+
+    '<label class="fl" for="dwn_'+esc(d.id)+'" style="margin-top:12px">Setup notes (optional)</label><textarea class="inp dw-notes-inp" id="dwn_'+esc(d.id)+'" data-dwnote="'+esc(d.id)+'" data-auto rows="2" placeholder="Prints in the Setup notes area under the drawing">'+esc(d.notes||"")+'</textarea>'+
+    '<div class="btnrow" style="margin-top:10px"><button class="btn ghost" data-act="dwRename" data-id="'+esc(d.id)+'">✏️ Rename</button><button class="btn ghost" data-act="dwRemove" data-id="'+esc(d.id)+'">🗑️ Remove</button></div></div></section>';
+}
+function viewDrawings(){
+  var j=curJob(); if(!j) return viewList();
+  var L=dwList(j), n=dwPagesN(j);
+  var h=topbar(backBtn("#/job/"+j.id, j.toolNumber||"Job"), "Mold drawings", [j.partName, j.toolNumber? "Tool "+j.toolNumber : ""].filter(Boolean).join(" · ") || "Job", "");
+  h+='<div class="dw-help" id="dwHelp"><span>📐</span><span>Drawings print <b>right after the reference page</b>, upright on a portrait sheet, with a title block and room for setup notes. They go into <b>Share PDF</b> too.</span></div>';
+  if(!L.length) h+='<div class="card" id="dwEmpty"><div class="card-bd"><b style="font-size:17px">No drawings yet</b><div class="faint" style="margin-top:4px">Add the mold drawing as a PDF (from Drive, Files or Acrobat) or take a photo of the paper print.</div></div></div>';
+  L.forEach(function(d){ h+=dwCardHtml(j, d); });
+  h+='<button class="btn primary block tall" style="margin-top:14px" data-act="dwAdd" id="dwAddBtn">＋ Add drawing (PDF or photo)</button>';
+  h+='<p class="faint" style="margin:10px 2px 0">PDFs up to 20 MB and 15 pages; each page prints on its own sheet. Uses your phone’s usual picker — Files, Drive, Photos or the camera.</p>';
+  if(L.length) h+='<p class="hint" id="dwPrintsAs">Prints as <b>'+n+' portrait page'+(n>1?'s':'')+'</b> right after the reference page.</p><button class="btn ghost block" style="margin-top:6px" data-act="go" data-hash="#/job/'+esc(j.id)+'/print">🖨️ Print / share</button>';
+  return h;
+}
+/* adding */
+function dwErr(msg){ var e=new Error(msg); e.full=true; return e; }
+function dwStoreCanvas(c, withThumb, stored){
+  var w=c.width, h=c.height, pid=uid();
+  return canvasJpeg(c, DW.q).then(function(b){ return putPhoto(pid, b).then(function(){ stored.push(pid); return b.size; }); }).then(function(){
+    var page={id:pid, w:w, h:h};
+    if(!withThumb){ c.width=c.height=1; return {page:page}; }
+    var s=Math.min(1, DW.thumb/Math.max(w,h)), t=mkCanvas(w*s, h*s), g=t.getContext("2d");
+    g.fillStyle="#ffffff"; g.fillRect(0,0,t.width,t.height); g.imageSmoothingQuality="high"; g.drawImage(c,0,0,t.width,t.height); c.width=c.height=1;
+    var tid=uid();
+    return canvasJpeg(t, 0.85).then(function(b){ t.width=t.height=1; return putPhoto(tid, b); }).then(function(){ stored.push(tid); return {page:page, thumb:tid}; });
+  });
+}
+function dwFromPdf(file, label, stored){
+  setBusy("Opening the PDF…");
+  return file.arrayBuffer().then(function(buf){ return pdfLib().then(function(lib){ return lib.getDocument({data:new Uint8Array(buf)}).promise; }); }).catch(function(e){
+    var n=e && e.name;
+    if(n==="PasswordException") throw dwErr(label+" is password-protected, so it can’t be added. Open it in Acrobat, save a copy without a password, then add that copy.");
+    if(n==="InvalidPDFException" || n==="MissingPDFException" || n==="UnexpectedResponseException" || n==="FormatError") throw dwErr(label+" couldn’t be opened — the PDF looks damaged.");
+    throw e;
+  }).then(function(doc){
+    var total=doc.numPages, n=Math.min(total, DW.maxPages), pages=[], thumb=null, seq=Promise.resolve();
+    for(var i=1;i<=n;i++) (function(i){ seq=seq.then(function(){
+      setBusy("Adding drawing — page "+i+" of "+n+"…", {pct:Math.round((i-1)/n*100)});
+      return doc.getPage(i).then(function(pg){
+        var v1=pg.getViewport({scale:1}), s=Math.min(DW.side/Math.max(v1.width, v1.height), Math.sqrt(DW.maxPx/(v1.width*v1.height)), 8);
+        var vp=pg.getViewport({scale:s}), c=mkCanvas(vp.width, vp.height), g=c.getContext("2d");
+        g.fillStyle="#ffffff"; g.fillRect(0,0,c.width,c.height);
+        return pg.render({canvasContext:g, viewport:vp}).promise.then(function(){ return dwStoreCanvas(c, i===1, stored); }).then(function(r){ pages.push(r.page); if(r.thumb) thumb=r.thumb; try{ pg.cleanup(); }catch(e){} });
+      });
+    }); })(i);
+    return seq.then(function(){ try{ doc.destroy(); }catch(e){}
+      var r={kind:"pdf", pages:pages, thumb:thumb};
+      if(total>n){ r.srcPages=total; r.msg=label+" has "+total+" pages — added the first "+n+" (the most one drawing can have)."; }
+      return r; });
+  });
+}
+function dwFromImage(file, label, stored){
+  setBusy("Adding drawing…");
+  return decodeScanImage(file).catch(function(){ throw dwErr(label+" couldn’t be read as a picture. Save it as a JPG, PNG or PDF and add that."); }).then(function(img){
+    var w=img.naturalWidth||img.width, h=img.naturalHeight||img.height;
+    if(!w || !h) throw dwErr(label+" couldn’t be read as a picture.");
+    var s=Math.min(1, DW.side/Math.max(w,h), Math.sqrt(DW.maxPx/(w*h))), c=mkCanvas(w*s, h*s), g=c.getContext("2d");
+    g.fillStyle="#ffffff"; g.fillRect(0,0,c.width,c.height); g.imageSmoothingQuality="high"; g.drawImage(img, 0, 0, c.width, c.height);   // decoded with the photo's EXIF orientation, so it is stored upright
+    if(img.close) try{ img.close(); }catch(e){}
+    return dwStoreCanvas(c, true, stored).then(function(r){ return {kind:"image", pages:[r.page], thumb:r.thumb}; });
+  });
+}
+function dwAddOne(jid, file){
+  var label=file && file.name? "“"+file.name+"”" : "That file", stored=[];
+  if(!file || !file.size) return Promise.resolve({msg:label+" is empty."});
+  if(file.size>DW.maxBytes) return Promise.resolve({msg:label+" is "+fmtBytes(file.size)+" — too big. Drawings can be up to 20 MB. Save a smaller copy (fewer pages or lower resolution) and add that."});
+  return classifyFile(file).then(function(c){
+    if(c.kind==="pdf") return dwFromPdf(c.file, label, stored);
+    if(c.kind==="image") return dwFromImage(c.file, label, stored);
+    throw dwErr(label+" isn’t a PDF or a photo.");
+  }).then(function(r){
+    var j=getJob(jid);
+    if(!j){ stored.forEach(delPhoto); return {}; }
+    var nm=String(file.name||"").replace(/\.[A-Za-z0-9]{2,5}$/,"").replace(/[_]+/g," ").replace(/\s+/g," ").trim();
+    var d={id:uid(), name:(nm || (r.kind==="pdf"? "Mold drawing" : "Drawing photo")).slice(0,120), kind:r.kind, pages:r.pages, addedAt:nowIso(), bytes:file.size};
+    if(r.thumb) d.thumb=r.thumb; if(r.srcPages) d.srcPages=r.srcPages;
+    j.drawings=dwList(j).concat([d]); touch(j); saveJobs();
+    return {ok:true, msg:r.msg||""};
+  }).catch(function(e){
+    stored.forEach(delPhoto);
+    return {msg:(e && e.full)? e.message : label+" couldn’t be added: "+((e && e.message)||"unknown error")};
+  });
+}
+function dwAddFiles(files){
+  var j=curJob(); if(!j || dwBusy || !files.length) return;
+  dwBusy=true; var jid=j.id, added=0, notes=[];
+  files.reduce(function(p, f){ return p.then(function(){ return dwAddOne(jid, f).then(function(r){ if(r.ok) added++; if(r.msg) notes.push(r.msg); }); }); }, Promise.resolve()).then(function(){
+    dwBusy=false; setBusy(null);
+    var hash="#/job/"+jid+"/drawings";
+    if(added && location.hash!==hash) go(hash); else render();
+    if(notes.length) showToast((added? (added>1? added+" drawings added. " : "Drawing added. ") : "")+notes.join(" "), {err:!added, ms:9000});
+    else if(added) showToast(added>1? added+" drawings added — they print right after the reference page" : "Drawing added — it prints right after the reference page");
+  });
+}
+function dwRemove(j, id){
+  var d=dwFind(j, id); if(!d) return;
+  var ids=dwBlobIds({drawings:[d]});
+  j.drawings=dwList(j).filter(function(x){ return x.id!==id; }); if(!j.drawings.length) delete j.drawings;
+  touch(j); saveJobs(); ids.forEach(function(x){ if(!photoReferenced(x)) delPhoto(x); });
+  render(); showToast("Drawing removed");
+}
+ACT.dwAdd=function(){ if(dwBusy) return; closeModal(); $("inDrawing").click(); };
+ACT.dwRename=function(t){ var j=curJob(), d=j && dwFind(j, t.getAttribute("data-id")); if(d) openModal({type:"dwRename", id:d.id}); };
+ACT.dwRenameGo=function(){
+  var j=curJob(), m=state.modal, d=j && m && dwFind(j, m.id); if(!d){ closeModal(); return; }
+  var v=String(($("dwNameInp")||{}).value||"").replace(/\s+/g," ").trim();
+  if(!v){ showToast("Type a name for the drawing"); return; }
+  d.name=v.slice(0,120); touch(j); saveJobs(); closeModal(); render(); showToast("Renamed");
+};
+ACT.dwRemove=function(t){
+  var j=curJob(), d=j && dwFind(j, t.getAttribute("data-id")); if(!d) return;
+  openModal({type:"confirm", title:"Remove this drawing?", text:"“"+d.name+"” comes off this job and won’t print any more. The original file on your phone or in Drive isn’t touched.", ok:"Remove", danger:true, onOk:function(){ dwRemove(j, d.id); }});
+};
+/* Share PDF: the drawing is laid on the page as its own full-resolution image (html2canvas would soften fine dimensions) */
+function dwOverlays(el){
+  var base=el.getBoundingClientRect(), list=[];
+  Array.prototype.forEach.call(el.querySelectorAll("img[data-dwimg]"), function(im){
+    var nw=im.naturalWidth, nh=im.naturalHeight; if(!nw || !nh) return;
+    var r=im.getBoundingClientRect(), s=Math.min(r.width/nw, r.height/nh), w=nw*s, h=nh*s;
+    list.push({im:im, id:im.getAttribute("data-pid"), x:(r.left-base.left+(r.width-w)/2)/96, y:(r.top-base.top+(r.height-h)/2)/96, w:w/96, h:h/96});
+  });
+  return Promise.all(list.map(function(o){ return getPhoto(o.id).then(function(b){ return b? b.arrayBuffer() : null; }).then(function(buf){
+    var u=buf? new Uint8Array(buf) : null;
+    if(!u || u[0]!==0xFF || u[1]!==0xD8) return null;   // not a JPEG: leave it in the page picture
+    o.im.style.visibility="hidden"; return {bytes:u, x:o.x, y:o.y, w:o.w, h:o.h};
+  }).catch(function(){ return null; }); })).then(function(a){ return a.filter(Boolean); });
 }
 function viewSlog(){
   var j=curJob(); if(!j) return viewList();
@@ -6715,7 +6970,7 @@ ACT.deleteJob = function(){
   state.modal=null; go("#/");
   showToast("Deleted "+jobTitle(j), {act:function(){ var pd=state.pendingDelete; if(!pd) return; state.jobs.splice(Math.min(pd.idx,state.jobs.length),0,pd.job); state.pendingDelete=null; saveJobs(); render(); }, ms:8000, onExpire:finalizeDelete});
 };
-function finalizeDelete(){ var pd=state.pendingDelete; if(!pd) return; state.pendingDelete=null; (pd.job.photos||[]).forEach(function(p){ blobIdsOf(p).forEach(function(id){ if(!photoReferenced(id)) delPhoto(id); }); }); (pd.job.scanFiles||[]).forEach(function(s){ delPhoto(s.id); }); slThumbIds(pd.job).forEach(function(id){ if(!photoReferenced(id)) delPhoto(id); }); }
+function finalizeDelete(){ var pd=state.pendingDelete; if(!pd) return; state.pendingDelete=null; (pd.job.photos||[]).forEach(function(p){ blobIdsOf(p).forEach(function(id){ if(!photoReferenced(id)) delPhoto(id); }); }); (pd.job.scanFiles||[]).forEach(function(s){ delPhoto(s.id); }); slThumbIds(pd.job).concat(dwBlobIds(pd.job)).forEach(function(id){ if(!photoReferenced(id)) delPhoto(id); }); }
 ACT.toastAct = function(){ var t=state.toast; state.toast=null; clearTimeout(toastTimer); renderToast(); if(t && t.act) t.act(); };
 ACT.toastAct2 = function(){ var t=state.toast; state.toast=null; clearTimeout(toastTimer); renderToast(); if(t && t.act2) t.act2(); };
 ACT.duplicate = function(){ var j=curJob(); duplicateJob(j).then(function(c){ c.toolNumber=j.toolNumber; c.partName=j.partName+(j.partName?" (copy)":""); state.jobs.unshift(c); saveJobs(); state.modal=null; go("#/job/"+c.id); showToast("Duplicated — checklist and run log cleared"); }); };
@@ -6824,7 +7079,7 @@ function arrUndo(){
 }
 function photoReferenced(id){
   var hit=function(q){ return q.id===id || q.origId===id; };
-  if(state.jobs.some(function(j){ return (j.photos||[]).some(hit) || (j.scanFiles||[]).some(function(s){ return s && s.id===id; }) || slThumbIds(j).indexOf(id)>=0; })) return true;
+  if(state.jobs.some(function(j){ return (j.photos||[]).some(hit) || (j.scanFiles||[]).some(function(s){ return s && s.id===id; }) || slThumbIds(j).indexOf(id)>=0 || dwBlobIds(j).indexOf(id)>=0; })) return true;
   if(state.pendingDelete && ((state.pendingDelete.job.photos||[]).some(hit) || (state.pendingDelete.job.scanFiles||[]).some(function(s){ return s && s.id===id; }))) return true;
   if(state.modal && (state.modal.scanFiles||[]).some(function(s){ return s && s.id===id; })) return true;
   return state.arrUndo.some(function(u){ return u.photos.some(hit); });
@@ -7148,6 +7403,18 @@ function spdfPages(lay, onPage){
   if(!wrap) return Promise.reject(new Error("Open the Print / share screen first."));
   var inch=96;
   function fit(w, h){ var k=Math.min(1, SPDF.PH/h); return {w:w*k, h:h*k}; }
+  // one fixed-size page; a mold drawing on it goes in as its own full-resolution image (v2.9.8)
+  function shootOne(pg){
+    stage.innerHTML="";
+    var el=pg.cloneNode(true); el.style.margin="0"; el.style.boxShadow="none"; el.style.transform="none"; stage.appendChild(el);
+    var ov=[];
+    return spdfWaitImgs(stage).then(function(){ return el.querySelector("img[data-dwimg]")? dwOverlays(el).then(function(a){ ov=a; }) : null; }).then(function(){ return spdfShot(el, sc); }).then(function(cv){
+      var w=cv.width/sc/inch, h=cv.height/sc/inch, f=fit(w, h), k=f.w/w;
+      return spdfJpeg(cv).then(function(bytes){ cv.width=cv.height=1; var e={bytes:bytes, w:f.w, h:f.h};
+        if(ov.length) e.ov=ov.map(function(o){ return {bytes:o.bytes, x:o.x*k, y:o.y*k, w:o.w*k, h:o.h*k}; });
+        out.push(e); });
+    });
+  }
   if(lay==="process"){
     var src=wrap.querySelector(".ps");
     if(!src) return Promise.reject(new Error("There is no sheet to make a PDF from."));
@@ -7162,7 +7429,10 @@ function spdfPages(lay, onPage){
           g.fillStyle="#fff"; g.fillRect(0,0,c.width,c.height); g.drawImage(full, 0, y0, full.width, h, 0, 0, full.width, h);
           return spdfJpeg(c).then(function(bytes){ c.width=c.height=1; out.push({bytes:bytes, w:SPDF.W, h:h/s2/inch}); });
         }); })(i);
-        return k.then(function(){ full.width=full.height=1; return out; });
+        return k.then(function(){ full.width=full.height=1;
+          var dp=Array.prototype.slice.call(wrap.querySelectorAll(".dw-pswrap .rs-page")), q=Promise.resolve();
+          dp.forEach(function(pg, i){ q=q.then(function(){ if(onPage) onPage(n+i+1, n+dp.length); return shootOne(pg); }); });
+          return q.then(function(){ return out; }); });
       });
     });
   }
@@ -7170,12 +7440,7 @@ function spdfPages(lay, onPage){
   if(!pages.length) return Promise.reject(new Error("There is no sheet to make a PDF from."));
   pages.forEach(function(pg, i){ seq=seq.then(function(){
     if(onPage) onPage(i+1, pages.length);
-    stage.innerHTML="";
-    var el=pg.cloneNode(true); el.style.margin="0"; el.style.boxShadow="none"; el.style.transform="none"; stage.appendChild(el);
-    return spdfWaitImgs(stage).then(function(){ return spdfShot(el, sc); }).then(function(cv){
-      var w=cv.width/sc/inch, h=cv.height/sc/inch, f=fit(w, h);
-      return spdfJpeg(cv).then(function(bytes){ cv.width=cv.height=1; out.push({bytes:bytes, w:f.w, h:f.h}); });
-    });
+    return shootOne(pg);
   }); });
   return seq.then(function(){ return out; });
 }
@@ -7183,7 +7448,8 @@ function spdfBuild(lay, onPage, title){
   return Promise.all([loadHtml2Canvas(), loadJsPdf()]).then(function(libs){
     return spdfPages(lay, onPage).then(function(pages){
       var doc=new libs[1]({unit:"in", format:"letter", orientation:"portrait", compress:true});
-      pages.forEach(function(p, i){ if(i) doc.addPage("letter","portrait"); doc.addImage(p.bytes, "JPEG", SPDF.M, SPDF.M, p.w, p.h, undefined, "NONE"); });
+      pages.forEach(function(p, i){ if(i) doc.addPage("letter","portrait"); doc.addImage(p.bytes, "JPEG", SPDF.M, SPDF.M, p.w, p.h, undefined, "NONE");
+        (p.ov||[]).forEach(function(o){ doc.addImage(o.bytes, "JPEG", SPDF.M+o.x, SPDF.M+o.y, o.w, o.h, undefined, "NONE"); }); });
       doc.setProperties({title:title||"Mold / job spec sheet", creator:"Tooling Job Log"}); // the PDF's own title is what Acrobat lists, so it carries the same name
       return new Blob([doc.output("arraybuffer")], {type:"application/pdf"});
     });
@@ -7227,7 +7493,7 @@ ACT.exportJob = function(){ var j=curJob(); closeModal(); buildBackup([j], false
 
 /* backup */
 function buildBackup(jobs, full){
-  var photos={}, ids=[]; jobs.forEach(function(j){ (j.photos||[]).forEach(function(p){ ids=ids.concat(blobIdsOf(p)); }); ids=ids.concat(slThumbIds(j)); });   // v2.9.7: + settings-log photos
+  var photos={}, ids=[]; jobs.forEach(function(j){ (j.photos||[]).forEach(function(p){ ids=ids.concat(blobIdsOf(p)); }); ids=ids.concat(slThumbIds(j), dwBlobIds(j)); });   // v2.9.7: + settings-log photos · v2.9.8: + mold drawing pages
   setBusy("Packing "+ids.length+" photo(s)…");
   return ids.reduce(function(p,id){ return p.then(function(){ return getPhoto(id).then(function(b){ if(b) return blobToDataUrl(b).then(function(u){ photos[id]=u; }); }); }); }, Promise.resolve()).then(function(){
     setBusy(null);
@@ -7414,7 +7680,7 @@ function mergeBackup(o){
   o.jobs.forEach(function(inc){
     inc = normalizeJob(inc);
     var ex = getJob(inc.id);
-    var slP=slThumbIds(inc).map(function(id){ return {id:id}; });
+    var slP=slThumbIds(inc).concat(dwBlobIds(inc)).map(function(id){ return {id:id}; });
     if(!ex){ state.jobs.push(inc); r.added++; needPhotos=needPhotos.concat(inc.photos, slP); }
     else if((inc.updatedAt||"") > (ex.updatedAt||"")){ state.jobs[state.jobs.indexOf(ex)] = inc; r.updated++; needPhotos=needPhotos.concat(inc.photos, slP); }
     else r.skipped++;
@@ -10072,6 +10338,7 @@ document.addEventListener("focusin", function(e){ var t=e.target; msFocusIn(t); 
 document.addEventListener("input", function(e){
   var t=e.target, j=curJob();
   if(t.hasAttribute && t.hasAttribute("data-ce")){ if(t.type!=="checkbox") ceInput(t, false); return; }
+  if(t.hasAttribute && t.hasAttribute("data-dwnote")){ var dn=j && dwFind(j, t.getAttribute("data-dwnote")); autosize(t); if(dn){ var dv=String(t.value||""); if(dv.trim()) dn.notes=dv.slice(0,2000); else delete dn.notes; touch(j); saveJobsSoon(); } return; }
   if(t.hasAttribute && t.hasAttribute("data-pdfname")){ if(!j) return; autosize(t); pdfNameStore(j, printLayout(), t.value); saveJobsSoon(); pdfNameRefresh(j, printLayout(), false); return; }
   if(t.id==="searchInput"){ state.search=t.value; $("jobList").innerHTML=jobListHtml(filteredJobs()); hydratePhotos($("jobList")); return; }
   if(t.hasAttribute && (t.hasAttribute("data-rbv") || t.hasAttribute("data-rbt"))){ rbReviewInput(t); return; }
@@ -10143,6 +10410,7 @@ $("inReplace").addEventListener("change", function(){ var f=this.files[0]; this.
 $("inCleanBg").addEventListener("change", function(){ var f=this.files[0]; this.value=""; if(f) ceBgPhoto(f); });
 $("inPhotoRecovery").addEventListener("change", function(){ var f=this.files[0]; this.value=""; if(f) prRecover(f); });
 $("inImport").addEventListener("change", function(){ var f=this.files[0]; this.value=""; if(f) importFile(f); });
+$("inDrawing").addEventListener("change", function(){ var f=Array.prototype.slice.call(this.files||[]); this.value=""; if(f.length) dwAddFiles(f); });
 $("inSlRobot").addEventListener("change", function(){ var f=Array.prototype.slice.call(this.files); this.value=""; takeImageFiles(f).then(function(imgs){ if(imgs[0]) slRobotRead(imgs[0]); }); });
 $("inLogo").addEventListener("change", function(){ var f=this.files[0]; this.value=""; if(!f) return; compressLogo(f).then(function(u){ state.meta.brand=state.meta.brand||{}; state.meta.brand.logo=u; if(saveMeta()!==false){ render(); showToast("Logo saved ("+fmtBytes(Math.round(u.length*0.75))+")"); } }).catch(function(e){ showToast("Logo failed: "+(e.message||e), {err:true}); }); });
 window.addEventListener("resize", debounce(function(){ if(state.route.view==="print") fitSheet(); if(CE) ceLayout(); }, 150));
