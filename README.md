@@ -19,6 +19,17 @@ tests/                 Playwright end-to-end tests (test.py, test_refsheet.py, t
 
 All URLs are relative, so it runs from any path: `https://<user>.github.io/<repo>/`, a subfolder, or localhost.
 
+## What's new in 2.9.9 — Crew sharing (view-only crew app + change notes)
+
+Share jobs with your crew. They get their own **view-only** app on their phones:
+https://mrmitchell68.github.io/tooling-job-log/crew/
+
+- **Owner side (⚙️ Settings → Crew sharing):** sign in, back up (required within 24 hours), then **Turn on**. Jobs are copied **up** to Firebase (project `tooling-job-log`, free Spark plan): spec data, settings log and notes. Photos and drawings stay on this phone. Sharing never changes or deletes anything on the phone. Example jobs are only shared if you tick "Share the example jobs too".
+- **People:** invite by email → the crew member opens the crew link, taps *First time? Create your login* with that email → you tap **Approve**. **Revoke** cuts access at once (you can restore later).
+- **Crew app:** home is *Recent changes*. Each job has **Feed**, **Photos** ("coming soon": Storage needs the paid plan) and **Print** (same spec sheets and Share PDF as your app, read-only). The crew can only post **change notes** (setting, old → new, unit, why). Their name and the time are added automatically. They show on the job in your app, and you can **Acknowledge** them with a short reply.
+- **Security:** `firestore.rules` (in this repo) lets only the owner write jobs and people. Approved viewers can read, and create notes only as themselves. Nobody can delete notes. The owner is the first account that turns sharing on (`config/app`, which can't be changed afterwards). The rules must be published in the Firebase console (Firestore Database → Rules) before sharing works.
+- With sharing off, nothing changes: the app never loads Firebase.
+
 ## What's new in 2.5.0 — Scan the machine's screen (TMC 250E)
 
 The **📷 Scan** button in Machine settings now also takes a **photo of the press controller's screen**. The app tells a

@@ -1,0 +1,83 @@
+rules_version = '2';
+// Tooling Job Log v2.9.9 crew sharing — Cloud Firestore security rules (project tooling-job-log).
+// Paste into Firebase console → Firestore Database → Rules → Publish (or: firebase deploy --only firestore:rules).
+//  • Allen (the owner) is whoever claimed config/app first, from the app's Crew sharing card. That doc can never change afterwards.
+//  • Only the owner writes jobs, branding, members and invites.
+//  • Viewers (members/{uid}.role == "viewer", approved by the owner) can read jobs, branding and notes.
+//  • Notes are create-only for approved viewers, stamped with their own uid, email and approved name, and the server time.
+//    Only the owner can update a note, and only to acknowledge it. Nobody can delete one.
+//  • Anyone signed in with an invited email can ask for access (requests/{their uid}); nothing else until approved.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function appPath() { return /databases/$(database)/documents/config/app; }
+    function memberPath() { return /databases/$(database)/documents/members/$(request.auth.uid); }
+    function isOwner() { return signedIn() && exists(appPath()) && get(appPath()).data.ownerUid == request.auth.uid; }
+    function isViewer() { return signedIn() && exists(memberPath()) && get(memberPath()).data.role == 'viewer'; }
+    function canRead() { return isOwner() || isViewer(); }
+    function myEmail() { return request.auth.token.email.lower(); }
+    function hasEmail() { return signedIn() && request.auth.token.email is string; }
+    function str(v, lo, hi) { return v is string && v.size() >= lo && v.size() <= hi; }
+
+    match /config/app {
+      allow get: if signedIn();
+      allow create: if hasEmail()
+        && request.resource.data.keys().hasOnly(['ownerUid', 'ownerEmail', 'createdAt'])
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerEmail == request.auth.token.email;
+      allow update, delete: if false;
+    }
+    match /config/brand {
+      allow read: if canRead();
+      allow write: if isOwner();
+    }
+    match /members/{uid} {
+      allow read: if isOwner() || (signedIn() && request.auth.uid == uid);
+      allow write: if isOwner()
+        && (request.resource == null || (request.resource.data.role in ['viewer', 'revoked'] && str(request.resource.data.name, 0, 80)));
+    }
+    match /invites/{email} {
+      allow read: if isOwner() || (hasEmail() && myEmail() == email);
+      allow write: if isOwner();
+    }
+    match /requests/{uid} {
+      allow read: if isOwner() || (signedIn() && request.auth.uid == uid);
+      allow create: if hasEmail() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'name', 'at'])
+        && request.resource.data.uid == uid
+        && request.resource.data.email == myEmail()
+        && str(request.resource.data.name, 1, 80)
+        && request.resource.data.at == request.time
+        && exists(/databases/$(database)/documents/invites/$(myEmail()));
+      allow update: if false;
+      allow delete: if isOwner();
+    }
+    match /jobs/{jobId} {
+      allow read: if canRead();
+      allow write: if isOwner();
+    }
+    match /notes/{noteId} {
+      allow read: if canRead();
+      allow create: if isViewer()
+        && request.resource.data.keys().hasOnly(['jobId', 'authorUid', 'authorName', 'authorEmail', 'createdAt', 'setting', 'oldValue', 'newValue', 'unit', 'why', 'status'])
+        && request.resource.data.authorUid == request.auth.uid
+        && request.resource.data.authorEmail == request.auth.token.email
+        && request.resource.data.authorName == get(memberPath()).data.name
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.status == 'open'
+        && str(request.resource.data.jobId, 1, 200)
+        && exists(/databases/$(database)/documents/jobs/$(request.resource.data.jobId))
+        && str(request.resource.data.setting, 1, 80)
+        && str(request.resource.data.oldValue, 0, 40)
+        && str(request.resource.data.newValue, 0, 40)
+        && str(request.resource.data.unit, 0, 12)
+        && str(request.resource.data.why, 0, 1000);
+      allow update: if isOwner()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'ackAt', 'ackByUid', 'ackByName', 'ackReply'])
+        && request.resource.data.status == 'ack'
+        && request.resource.data.ackByUid == request.auth.uid
+        && str(request.resource.data.ackReply, 0, 300);
+      allow delete: if false;
+    }
+  }
+}
