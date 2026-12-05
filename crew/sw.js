@@ -1,6 +1,6 @@
 /* Tooling Job Log crew viewer service worker (scope ./crew/). Network first for the app code so the crew always gets Allen's latest
    version, with the cached copy as the offline fallback. Firebase traffic (googleapis.com) is never touched. */
-const VERSION = "tjl-crew-v2.9.9";
+const VERSION = "tjl-crew-v2.9.10";
 const CACHE = VERSION;
 const SHELL = [
   "./", "./index.html", "./manifest.webmanifest",
