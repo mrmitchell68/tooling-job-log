@@ -1,0 +1,32 @@
+rules_version = '2';
+// Tooling Job Log v2.9.10 crew photos + drawings — Cloud Storage security rules (bucket tooling-job-log.firebasestorage.app).
+// Paste into Firebase console → Storage → Rules → Publish (or: firebase deploy --only storage).
+// These rules read Firestore (config/app and members/{uid}), the same records firestore.rules uses. When you publish,
+// the console may ask to let Storage read Firestore: allow it, or every read and upload is refused.
+//  • Only the owner (config/app.ownerUid) can upload, replace or delete pictures.
+//  • Approved viewers (members/{uid}.role == "viewer") can only read them. Revoked or unapproved accounts get nothing.
+//  • Files: jobs/{jobId}/{pictureId}.{version}.jpg (full size) and ..._t.jpg (thumbnail), JPEG only, under 8 MB.
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() { return request.auth != null; }
+    function appDoc() { return /databases/(default)/documents/config/app; }
+    function memberDoc() { return /databases/(default)/documents/members/$(request.auth.uid); }
+    function isOwner() { return signedIn() && firestore.exists(appDoc()) && firestore.get(appDoc()).data.ownerUid == request.auth.uid; }
+    function isViewer() { return signedIn() && firestore.exists(memberDoc()) && firestore.get(memberDoc()).data.role == 'viewer'; }
+
+    match /jobs/{jobId}/{file} {
+      allow get: if isOwner() || isViewer();
+      allow list: if false;
+      allow create, update: if isOwner()
+        && jobId.matches('[A-Za-z0-9_-]{1,80}')
+        && file.matches('[A-Za-z0-9_-]{1,80}[.][a-z0-9]{1,16}(_t)?[.]jpg')
+        && request.resource.contentType == 'image/jpeg'
+        && request.resource.size > 0
+        && request.resource.size < 8 * 1024 * 1024;
+      allow delete: if isOwner();
+    }
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

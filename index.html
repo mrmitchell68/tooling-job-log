@@ -833,6 +833,12 @@ details.card>summary{list-style:none;cursor:pointer}details.card>summary::-webki
 .bottombar.crew-bb button.on{background:var(--primary-dim);color:var(--primary)}
 body.crew-mode .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 
+/* v2.9.10 crew gallery */
+.cg-sec .photogrid{grid-template-columns:repeat(3,1fr)}
+.cg-sec .cg-dw{grid-template-columns:repeat(2,1fr)}
+.cg-sec .cg-dw .ph img{object-fit:contain;background:#fff}
+.viewer.cv .vimg img{max-width:100%;max-height:100%;object-fit:contain}
+.viewer.cv .cv-sub{padding:8px 14px;font-size:14px;opacity:.85;max-height:22vh;overflow:auto;white-space:pre-wrap}
 </style>
 </head>
 <body>
@@ -857,7 +863,7 @@ body.crew-mode .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.9.9";
+var APP_VERSION = "2.9.10";
 // v2.9.9: the same code also runs the crew viewer (./crew/), view-only. CREW is set by crew/index.html before this script runs.
 var CREW = window.TJL_CREW===true;
 var ASSET = (typeof window.__TJL_ASSET_BASE==="string")? window.__TJL_ASSET_BASE : "";   // "../" in the crew viewer
@@ -7381,7 +7387,7 @@ ACT.logSave = function(){
 ACT.logDelete = function(){ var j=curJob(), id=state.modal.entry.id; var i=j.runLog.findIndex(function(x){ return x.id===id; }); var e=j.runLog.splice(i,1)[0]; saveJobs(); closeModal(); render(); showToast("Entry deleted", {act:function(){ j.runLog.splice(i,0,e); saveJobs(); render(); }}); };
 
 /* share / print / export */
-ACT.print = function(){ fitSheet(); var imgs=document.querySelectorAll("#printArea img"); Promise.all(Array.prototype.map.call(imgs, function(im){ return im.complete&&im.src? null : new Promise(function(r){ im.onload=im.onerror=r; setTimeout(r,1500); }); })).then(function(){ window.print(); }); };
+ACT.print = function(){ fitSheet(); crewPrintReady(null).then(function(){ var imgs=document.querySelectorAll("#printArea img"); return Promise.all(Array.prototype.map.call(imgs, function(im){ return im.complete&&im.src? null : new Promise(function(r){ im.onload=im.onerror=r; setTimeout(r,1500); }); })); }).then(function(){ window.print(); }); };
 /* ---------- v2.9.4: Share PDF — a PDF of the whole sheet (same pages as Print), handed to the phone's share menu ---------- */
 var h2cReady=null;
 function loadHtml2Canvas(){
@@ -7537,8 +7543,8 @@ ACT.sharePdf = function(){
   spdfBusy=true; setBusy("Making PDF…");
   var done=function(){ spdfBusy=false; setBusy(null); };
   fitSheet();
-  var imgs=document.querySelectorAll("#printArea img");
-  Promise.all(Array.prototype.map.call(imgs, function(im){ return im.complete&&im.src? null : new Promise(function(r){ im.onload=im.onerror=r; setTimeout(r,1500); }); }))
+  crewPrintReady("Making PDF…").then(function(){ var imgs=document.querySelectorAll("#printArea img");
+  return Promise.all(Array.prototype.map.call(imgs, function(im){ return im.complete&&im.src? null : new Promise(function(r){ im.onload=im.onerror=r; setTimeout(r,1500); }); })); })
     .then(function(){ return document.fonts && document.fonts.ready ? document.fonts.ready : null; })
     .then(function(){
       var sig=j.id+"|"+lay+"|"+name+"|"+spdfHash($("printArea").innerHTML);   // keyed by job, layout, name and what is on the sheet
@@ -10572,8 +10578,9 @@ function fbLoad(){
     FB.auth = F.initializeAuth(FB.app, {persistence:[F.indexedDBLocalPersistence, F.browserLocalPersistence]});
     var cache; try{ cache = CREW? F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()}) : F.memoryLocalCache(); }catch(e){ cache = F.memoryLocalCache(); }
     FB.db = F.initializeFirestore(FB.app, {localCache:cache, ignoreUndefinedProperties:true});
+    try{ FB.st = F.getStorage(FB.app); }catch(e){ FB.st = null; }   // v2.9.10: photos + drawing pages (Blaze plan)
     var emu = window.__TJL_FB_EMU;   // tests only: local Firebase emulators
-    if(emu){ F.connectAuthEmulator(FB.auth, "http://"+emu.host+":"+emu.auth, {disableWarnings:true}); F.connectFirestoreEmulator(FB.db, emu.host, emu.fs); }
+    if(emu){ F.connectAuthEmulator(FB.auth, "http://"+emu.host+":"+emu.auth, {disableWarnings:true}); F.connectFirestoreEmulator(FB.db, emu.host, emu.fs); if(emu.st && FB.st) F.connectStorageEmulator(FB.st, emu.host, emu.st); }
     return new Promise(function(res){
       var first=true;
       F.onAuthStateChanged(FB.auth, function(u){ FB.user=u||null; if(first){ first=false; res(F); } else crewAuthChanged(); });
@@ -10652,7 +10659,10 @@ function crewRefresh(notesOnly){
 }
 function crewShareable(){ return state.jobs.filter(function(j){ return !j.example || crew.st.examples; }); }
 function crewPayload(j){
-  var c=clone(j); c.photos=[]; delete c.drawings; c.pendingChanges=[]; delete c._touched;
+  var c=clone(j); c.pendingChanges=[]; delete c._touched;
+  // v2.9.10: photo + drawing details go along; _media lists the pictures that are in Storage ({picture id: version})
+  var have=(crew.st.media||{})[j.id]||{}, med={}; crewMediaList(j).forEach(function(m){ if(have[m.id]) med[m.id]=have[m.id]; }); c._media=med;
+  (c.photos||[]).forEach(function(p){ delete p.drive; delete p.driveId; });
   slRuns(c).forEach(function(r){ r.thumbs=[]; (r.robot||[]).forEach(function(b){ delete b.thumb; }); });
   return JSON.stringify(c, function(k,v){ return (typeof v==="string" && v.length>2000 && v.slice(0,5)==="data:")? "" : v; });
 }
@@ -10663,24 +10673,200 @@ function crewDirty(){ if(!CREW && crew && crew.st && crew.st.on && crew.role==="
 function crewSync(force){
   if(CREW || crew.role!=="owner" || !crew.st.on) return Promise.resolve();
   if(crew.sync.busy){ crew.sync.again=true; return crew.sync.busy; }
-  var F=FB.F, pub=crew.st.pub||{}, todo=[], fails=[];
-  crewShareable().forEach(function(j){ var s=crewPayload(j), h=crewHash(s); if(force || pub[j.id]!==h) todo.push({j:j, s:s, h:h}); });
-  var bs=crewBrandPayload(), bh=crewHash(bs), done=0;
-  crew.sync.err=""; crew.sync.msg = todo.length? "Sharing "+todo.length+" job"+(todo.length>1?"s":"")+"…" : "Up to date"; crewRefresh();
-  var p = Promise.resolve();
-  if(force || crew.st.brandHash!==bh) p = p.then(function(){ return F.setDoc(fd("config/brand"), {data:bs, updatedAt:F.serverTimestamp()}).then(function(){ crew.st.brandHash=bh; }); });
-  todo.forEach(function(t){ p = p.then(function(){
+  var F=FB.F, pub=crew.st.pub||{}, todo=[], fails=[], mplan=null, bs=crewBrandPayload(), bh=crewHash(bs), done=0;
+  crew.sync.err=""; crew.sync.prog=null; crew.sync.msg="Checking for changes…"; crewRefresh();
+  var p = crewMediaPlan(crewShareable()).then(function(plan){ mplan=plan; return crewMediaUpload(plan, fails); }).then(function(){
+    crewShareable().forEach(function(j){ var s=crewPayload(j), h=crewHash(s); if(force || pub[j.id]!==h) todo.push({j:j, s:s, h:h}); });
+    crew.sync.prog=null; crew.sync.msg = todo.length? "Sharing "+todo.length+" job"+(todo.length>1?"s":"")+"…" : "Up to date"; crewRefresh();
+  });
+  p = p.then(function(){ var q=Promise.resolve();
+  if(force || crew.st.brandHash!==bh) q = q.then(function(){ return F.setDoc(fd("config/brand"), {data:bs, updatedAt:F.serverTimestamp()}).then(function(){ crew.st.brandHash=bh; }); });
+  todo.forEach(function(t){ q = q.then(function(){
     if(t.s.length>CREW_DOC_MAX){ fails.push((t.j.toolNumber||t.j.partName||"A job")+" is too big to share ("+fmtBytes(t.s.length)+")"); return; }
     var j=t.j;
     return F.setDoc(fd("jobs/"+j.id), {data:t.s, toolNumber:j.toolNumber||"", partName:j.partName||"", customer:j.customer||"", press:j.press||"", status:j.status||"active",
       example:!!j.example, updatedAt:j.updatedAt||"", publishedAt:F.serverTimestamp(), size:t.s.length}).then(function(){ pub[j.id]=t.h; done++; });
   }); });
+  return q; }).then(function(){ return crewMediaDelete(mplan && mplan.del); });
   crew.sync.busy = p.then(function(){
     crew.st.pub=pub; crew.st.lastSyncAt=nowIso(); if(!crew.st.firstAt) crew.st.firstAt=crew.st.lastSyncAt; crewSave();
     crew.sync.fails=fails; crew.sync.msg = fails.length? fails.join(" · ") : (done? "Shared "+done+" job"+(done>1?"s":"")+" ✓" : "Up to date ✓");
   }).catch(function(e){ crew.st.pub=pub; crewSave(); crew.sync.err=crewErrText(e); })
-    .then(function(){ crew.sync.busy=null; crewRefresh(); if(crew.sync.again){ crew.sync.again=false; crewSyncSoon(); } });
+    .then(function(){ crew.sync.busy=null; crew.sync.prog=null; crewRefresh(); if(crew.sync.again){ crew.sync.again=false; crewSyncSoon(); } });
   return crew.sync.busy;
+}
+/* ---------- v2.9.10 crew photos + drawings (Blaze plan, Cloud Storage). Allen's phone uploads a smaller copy of each shared job's photos
+   (≤1600 px, JPEG 0.8) and drawing pages (as rendered for print, ≤3300 px) plus a 400 px thumbnail, to jobs/{jobId}/{pictureId}.{version}[_t].jpg.
+   Only new or changed pictures go up; pictures removed from a job (or a job removed from the crew app) are deleted from Storage.
+   Nothing on this phone is changed. The crew app reads them back with the same getPhoto() calls, so print + Share PDF match. ---------- */
+var CREW_MEDIA = {side:1600, q:0.8, thumb:400, tq:0.72, dwSide:3300, dwq:0.85, dwAsIs:6*1024*1024};
+var CREW_MEDIA_CACHE = "tjl-crew-media";
+function crewSafeId(s){ return typeof s==="string" && /^[A-Za-z0-9_-]{1,80}$/.test(s); }
+function crewMediaList(j){
+  var out=[], seen={};
+  (j.photos||[]).forEach(function(p){ if(p && crewSafeId(p.id) && !seen[p.id]){ seen[p.id]=1; out.push({id:p.id, kind:"p"}); } });
+  dwList(j).forEach(function(d){ (d.pages||[]).forEach(function(pg){ if(pg && crewSafeId(pg.id) && !seen[pg.id]){ seen[pg.id]=1; out.push({id:pg.id, kind:"d"}); } }); });
+  return out;
+}
+function crewMediaPath(jobId, id, v, th){ return "jobs/"+jobId+"/"+id+"."+v+(th?"_t":"")+".jpg"; }
+function crewMediaKey(path){ return location.origin+"/__tjl-crew-media/"+path; }
+function crewMediaV(b){ var s=b.size+"|"+(b.type||""), h=0x811c9dc5; for(var i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,0x01000193)>>>0; } return b.size.toString(36)+h.toString(36).slice(0,4); }
+function crewMediaCount(){ var all=crew.st.media||{}, n=0; Object.keys(all).forEach(function(k){ if((crew.st.pub||{})[k]) n+=Object.keys(all[k]).length; }); return n; }
+function crewJpeg(blob, side, q){
+  var src = window.createImageBitmap? createImageBitmap(blob, {imageOrientation:"from-image"}).catch(function(){ return loadImage(blob); }) : loadImage(blob);
+  return src.then(function(img){
+    var w=img.width||img.naturalWidth, h=img.height||img.naturalHeight, s=Math.min(1, side/Math.max(w,h,1)), c=document.createElement("canvas");
+    c.width=Math.max(1, Math.round(w*s)); c.height=Math.max(1, Math.round(h*s));
+    var x=c.getContext("2d"); x.fillStyle="#fff"; x.fillRect(0,0,c.width,c.height); x.imageSmoothingQuality="high"; x.drawImage(img, 0, 0, c.width, c.height); if(img.close) img.close();
+    return canvasBlob(c, "image/jpeg", q);
+  });
+}
+function crewMediaPlan(jobs){
+  var plan={up:[], del:[]}, all=crew.st.media||(crew.st.media={});
+  if(!FB.st) return Promise.resolve(plan);
+  return jobs.reduce(function(p, j){ return p.then(function(){
+    if(!crewSafeId(j.id)) return;
+    var have=all[j.id]||{}, keep={};
+    return crewMediaList(j).reduce(function(q, m){ return q.then(function(){
+      keep[m.id]=1;
+      return getPhoto(m.id).then(function(b){ if(!b) return; var v=crewMediaV(b); if(have[m.id]!==v) plan.up.push({jobId:j.id, m:m, v:v, old:have[m.id]||""}); });   // missing on this phone: whatever is shared stays
+    }); }, Promise.resolve()).then(function(){
+      Object.keys(have).forEach(function(id){ if(!keep[id]) plan.del.push({jobId:j.id, id:id, v:have[id], drop:true}); });
+    });
+  }); }, Promise.resolve()).then(function(){ return plan; });
+}
+function crewMediaUpOne(t, plan){
+  var F=FB.F, m=t.m;
+  return getPhoto(m.id).then(function(b){
+    if(!b) return;
+    var full = (m.kind==="d" && b.type==="image/jpeg" && b.size<=CREW_MEDIA.dwAsIs)? Promise.resolve(b) : crewJpeg(b, m.kind==="d"? CREW_MEDIA.dwSide : CREW_MEDIA.side, m.kind==="d"? CREW_MEDIA.dwq : CREW_MEDIA.q);
+    return full.then(function(fb){ return crewJpeg(b, CREW_MEDIA.thumb, CREW_MEDIA.tq).then(function(tb){
+      var meta={contentType:"image/jpeg", cacheControl:"private, max-age=31536000"};
+      return F.uploadBytes(F.sref(FB.st, crewMediaPath(t.jobId, m.id, t.v, false)), fb, meta)
+        .then(function(){ return F.uploadBytes(F.sref(FB.st, crewMediaPath(t.jobId, m.id, t.v, true)), tb, meta); })
+        .then(function(){ var all=crew.st.media||(crew.st.media={}), h=all[t.jobId]||(all[t.jobId]={}); h[m.id]=t.v; crewSave();
+          if(t.old && t.old!==t.v) plan.del.push({jobId:t.jobId, id:m.id, v:t.old}); });
+    }); });
+  });
+}
+function crewMediaUpload(plan, fails){
+  var n=plan.up.length, done=0, bad=0, streak=0, lastErr=null;
+  if(!n) return Promise.resolve();
+  crew.sync.prog={done:0, total:n}; crew.sync.msg="Sharing pictures 0 of "+n+"…"; crewRefresh();
+  return plan.up.reduce(function(p, t){ return p.then(function(){
+    if(streak>=3) return;   // e.g. no signal or Storage rules not published: stop, keep the rest for the next sync
+    return crewMediaUpOne(t, plan).then(function(){ streak=0; }).catch(function(e){ bad++; streak++; lastErr=e; })
+      .then(function(){ done++; crew.sync.prog={done:done, total:n}; crew.sync.msg="Sharing pictures "+done+" of "+n+"…"; crewRefresh(); });
+  }); }, Promise.resolve()).then(function(){
+    var left=n-done+bad; if(left>0) fails.push(left+" picture"+(left>1?"s":"")+" not shared yet"+(lastErr? " ("+crewErrText(lastErr)+")" : "")+" — tap Sync now to try again");
+  });
+}
+function crewDelObj(jobId, id, v){
+  var F=FB.F;
+  return Promise.all([false, true].map(function(th){ return F.deleteObject(F.sref(FB.st, crewMediaPath(jobId, id, v, th))).catch(function(e){ if(e && e.code==="storage/object-not-found") return; throw e; }); }));
+}
+function crewMediaDelete(list){
+  if(!list || !list.length || !FB.st) return Promise.resolve();
+  return list.reduce(function(p, d){ return p.then(function(){
+    return crewDelObj(d.jobId, d.id, d.v).then(function(){ if(d.drop){ var h=(crew.st.media||{})[d.jobId]; if(h && h[d.id]===d.v){ delete h[d.id]; crewSave(); } } }).catch(function(){});   // retried next sync
+  }); }, Promise.resolve());
+}
+function crewMediaDropJob(jobId){
+  var h=(crew.st.media||{})[jobId]; if(!h) return Promise.resolve();
+  return crewMediaDelete(Object.keys(h).map(function(id){ return {jobId:jobId, id:id, v:h[id], drop:true}; }))
+    .then(function(){ var all=crew.st.media||{}; if(all[jobId] && !Object.keys(all[jobId]).length){ delete all[jobId]; crewSave(); } });
+}
+/* ----- crew side: read pictures from Storage (cached on the phone for offline viewing) ----- */
+var crewBlobP={};
+function crewMediaFind(id){ for(var i=0;i<state.jobs.length;i++){ var m=state.jobs[i]._media; if(m && m[id]) return {jobId:state.jobs[i].id, v:m[id]}; } return null; }
+function crewGetPhoto(pid){
+  pid=String(pid||""); var th=pid.slice(0,2)==="t:", id=th? pid.slice(2) : pid, f=crewMediaFind(id);
+  if(!f || !FB.st || !FB.F) return Promise.resolve(null);
+  var path=crewMediaPath(f.jobId, id, f.v, th), key=crewMediaKey(path);
+  if(crewBlobP[path]) return crewBlobP[path];
+  var open = window.caches? caches.open(CREW_MEDIA_CACHE).catch(function(){ return null; }) : Promise.resolve(null);
+  var pr = open.then(function(c){
+    return (c? c.match(key).catch(function(){ return null; }) : Promise.resolve(null)).then(function(r){
+      if(r) return r.blob();
+      return FB.F.getBlob(FB.F.sref(FB.st, path)).then(function(b){ if(c) c.put(key, new Response(b, {headers:{"Content-Type":"image/jpeg"}})).catch(function(){}); return b; });
+    });
+  }).catch(function(){ delete crewBlobP[path]; return null; });
+  crewBlobP[path]=pr; return pr;
+}
+function crewMediaChanged(){
+  var now={}; state.jobs.forEach(function(j){ var m=j._media||{}; Object.keys(m).forEach(function(id){ now[id]=m[id]; }); });
+  var old=crew.mediaV||{}; Object.keys(old).forEach(function(id){ if(old[id]!==now[id]){ revokeUrl(id); revokeUrl("t:"+id); } });
+  crew.mediaV=now; crewMediaPruneSoon();
+}
+var crewMediaPruneSoon = debounce(function(){
+  if(!CREW || !window.caches || crew.boot!=="in" || !crew.jobsLoaded) return;
+  var keep={}; state.jobs.forEach(function(j){ var m=j._media||{}; Object.keys(m).forEach(function(id){ keep[crewMediaKey(crewMediaPath(j.id, id, m[id], false))]=1; keep[crewMediaKey(crewMediaPath(j.id, id, m[id], true))]=1; }); });
+  caches.open(CREW_MEDIA_CACHE).then(function(c){ return c.keys().then(function(ks){ ks.forEach(function(r){ if(!keep[r.url]) c.delete(r); }); }); }).catch(function(){});
+}, 15000);
+function crewMediaWipe(){ crewBlobP={}; crew.mediaV={}; Object.keys(urlCache).forEach(revokeUrl); if(window.caches) caches.delete(CREW_MEDIA_CACHE).catch(function(){}); }
+function crewThumbHtml(j){ var med=j._media||{}, p=(j.photos||[]).filter(function(p){ return med[p.id]; })[0]; return p? '<img data-pid="t:'+esc(p.id)+'" alt="">' : '🧩'; }
+var CREW_PGROUPS=["Mold","Part","Setup & screens","Packaging","Other"];
+function crewPhotoGroup(label){
+  var l=String(label||"");
+  if(/^Mold|Side profile|^Gate|^Runner|^Ejector|^Water lines|^Hot runner/i.test(l)) return "Mold";
+  if(/^Finished part|^Part\b|^Defect/i.test(l)) return "Part";
+  if(/^Setup sheet|^Press screen/i.test(l)) return "Setup & screens";
+  if(/^Label|box/i.test(l)) return "Packaging";
+  return "Other";
+}
+function crewGalleryItems(j){
+  var med=j._media||{}, groups={}, out=[], missing=0, dws=[];
+  (j.photos||[]).forEach(function(p){ if(!med[p.id]){ missing++; return; } var g=crewPhotoGroup(p.label); (groups[g]=groups[g]||[]).push({id:p.id, label:p.label||"Photo"}); });
+  CREW_PGROUPS.forEach(function(g){ if(groups[g]) out.push({title:g, items:groups[g]}); });
+  dwList(j).forEach(function(d){ d.pages.forEach(function(pg, k){ if(!med[pg.id]){ missing++; return; } dws.push({id:pg.id, label:d.name+(d.pages.length>1? " — page "+(k+1)+" of "+d.pages.length : ""), sub:String(d.notes||"").trim(), dw:true}); }); });
+  if(dws.length) out.push({title:"Drawings", items:dws});
+  return {groups:out, missing:missing};
+}
+function crewGalleryHtml(j){
+  var g=crewGalleryItems(j), n=0, h='';
+  if(!g.groups.length) return '<div class="card"><div class="card-bd crew-soon"><div class="big">📷</div><h3>No photos here yet</h3><p class="muted">'+(g.missing? 'Allen’s photos for this job are still being shared. Check back in a bit.' : 'Allen hasn’t added photos or drawings to this job.')+'</p><button class="btn ghost block" data-act="go" data-hash="#/job/'+esc(j.id)+'/print">🖨️ Open Print</button></div></div>';
+  g.groups.forEach(function(gr){
+    h+='<section class="card cg-sec" data-group="'+esc(gr.title)+'"><div class="sec-hd"><h2>'+esc(gr.title)+'</h2><span class="meta">'+gr.items.length+'</span></div><div class="card-bd"><div class="photogrid'+(gr.title==="Drawings"? ' cg-dw' : '')+'">';
+    gr.items.forEach(function(it){ h+='<button class="ph" data-act="crewGal" data-i="'+n+'" aria-label="View '+esc(it.label)+'"><img data-pid="t:'+esc(it.id)+'" alt="'+esc(it.label)+'"><span class="cap">'+esc(it.label)+'</span></button>'; n++; });
+    h+='</div></div></section>';
+  });
+  if(g.missing) h+='<p class="faint center" id="cgMissing">'+g.missing+' more picture'+(g.missing>1? 's are' : ' is')+' still being shared.</p>';
+  return h;
+}
+function crewGalleryList(j){ var list=[]; crewGalleryItems(j).groups.forEach(function(gr){ list=list.concat(gr.items); }); return list; }
+ACT.crewGal = function(t){ var j=curJob(); if(!j) return; var list=crewGalleryList(j); if(!list.length) return; crew.viewer={list:list, i:Math.min(list.length-1, +t.getAttribute("data-i")||0)}; crewViewerRender(); };
+ACT.crewViewClose = function(){ crew.viewer=null; crewViewerRender(); };
+ACT.crewViewNav = function(t){ crewViewNav(+t.getAttribute("data-d")||0); };
+function crewViewNav(d){ var vw=crew.viewer; if(!vw) return; var i=vw.i+d; if(i<0 || i>=vw.list.length) return; vw.i=i; crewViewerRender(); }
+function crewViewerRender(){
+  var vw=crew.viewer, root=$("crewViewer");
+  if(!vw){ if(root) root.remove(); return; }
+  if(!root){ root=document.createElement("div"); root.id="crewViewer"; ($("overlay")||document.body).appendChild(root); }
+  var it=vw.list[vw.i], n=vw.list.length;
+  root.innerHTML='<div class="viewer cv" role="dialog" aria-label="Photo viewer"><div class="vtop"><button class="iconbtn" data-act="crewViewClose" aria-label="Close">✕</button><div class="vl" id="cvLabel">'+esc(it.label)+' <span style="opacity:.6;font-weight:500">'+(vw.i+1)+'/'+n+'</span></div></div>'+
+    '<div class="vimg" id="cvImg"><img data-pid="'+esc(it.id)+'" alt="'+esc(it.label)+'"></div>'+(it.sub? '<div class="cv-sub">'+esc(it.sub)+'</div>' : '')+
+    '<div class="vbot"><button class="btn ghost" style="flex:1" data-act="crewViewNav" data-d="-1"'+(vw.i? '' : ' disabled')+'>‹ Prev</button><button class="btn ghost" style="flex:1" data-act="crewViewNav" data-d="1"'+(vw.i<n-1? '' : ' disabled')+'>Next ›</button></div></div>';
+  hydratePhotos(root);
+  var el=$("cvImg"), x0=null;
+  el.addEventListener("touchstart", function(e){ x0 = e.touches.length===1? e.touches[0].clientX : null; }, {passive:true});
+  el.addEventListener("touchend", function(e){ if(x0==null) return; var dx=e.changedTouches[0].clientX-x0; x0=null; if(Math.abs(dx)>60) crewViewNav(dx<0? 1 : -1); }, {passive:true});
+  [vw.i-1, vw.i+1].forEach(function(k){ if(vw.list[k]) photoUrl(vw.list[k].id); });   // the next swipe shows at once
+}
+if(CREW){
+  document.addEventListener("keydown", function(e){ if(!crew.viewer) return; if(e.key==="Escape") ACT.crewViewClose(); else if(e.key==="ArrowRight") crewViewNav(1); else if(e.key==="ArrowLeft") crewViewNav(-1); });
+  window.addEventListener("hashchange", function(){ if(crew.viewer){ crew.viewer=null; crewViewerRender(); } });
+}
+// crew print / Share PDF: pictures come over the network, so wait for them (Allen's app: resolves at once, nothing changes)
+function crewPrintReady(after){
+  if(!CREW) return Promise.resolve();
+  var ims=Array.prototype.slice.call(document.querySelectorAll("#printArea img[data-pid]")).filter(function(im){ return crewMediaFind(String(im.getAttribute("data-pid")).replace(/^t:/,"")); });
+  if(!ims.some(function(im){ return !im.getAttribute("src") || !im.complete; })) return Promise.resolve();
+  setBusy("Loading pictures…");
+  var all=Promise.all(ims.map(function(im){ return photoUrl(im.getAttribute("data-pid")).then(function(u){
+    if(u && im.getAttribute("src")!==u){ im.classList.remove("noblob"); im.src=u; }
+    if(u && !im.complete) return new Promise(function(r){ im.onload=im.onerror=r; });
+  }); }));
+  return Promise.race([all, new Promise(function(r){ setTimeout(r, 60000); })]).then(function(){ setBusy(after||null); fitSheet(); });
 }
 function crewOrphans(){ var ids={}; crewShareable().forEach(function(j){ ids[j.id]=1; }); return Object.keys(crew.st.pub||{}).filter(function(id){ return !ids[id]; }); }
 function crewBackupFresh(){ var lb=state.meta.lastBackupAt; return !!(lb && Date.now()-new Date(lb).getTime() < DAY); }
@@ -10694,7 +10880,7 @@ function crewBodyHtml(){
     if(!crew.connecting){ crew.connecting=true; fbLoad().then(ownerStart).catch(function(e){ crew.roleErr=crewErrText(e); crew.role="error"; crewRefresh(); }).then(function(){ crew.connecting=false; }); }
     return '<p class="muted" style="margin:0">Connecting…</p>'; }
   if(!u){
-    h += '<p class="muted" style="margin-top:0">Let your crew <b>view</b> jobs, print the spec sheet and leave <b>change notes</b> from their own phones. They can’t edit anything. Photos and drawings stay on this phone for now.</p>';
+    h += '<p class="muted" style="margin-top:0">Let your crew <b>view</b> jobs, print the spec sheet and leave <b>change notes</b> from their own phones. They can’t edit anything. Photos and drawing pages are shared as smaller copies; the originals stay on this phone.</p>';
     h += (crew.signup? '<div class="field"><label class="fl" for="crName">Your name</label><input id="crName" class="inp" autocomplete="name" placeholder="Allen" value="'+esc(crew.signupName)+'"></div>' : '');
     h += '<div class="field"><label class="fl" for="crEmail">Email</label><input id="crEmail" class="inp" type="email" autocomplete="email" autocapitalize="off" spellcheck="false" value="'+esc(crew.st.email||"")+'"></div>';
     h += '<div class="field"><label class="fl" for="crPass">Password</label><input id="crPass" class="inp" type="password" autocomplete="'+(crew.signup?'new-password':'current-password')+'"></div>';
@@ -10711,11 +10897,11 @@ function crewBodyHtml(){
     var fresh=crewBackupFresh();
     h += '<p class="muted">Before sharing starts, back up the jobs on this phone. Sharing only copies jobs <b>up</b>; it never changes or deletes anything here.</p>';
     h += '<div class="crew-step'+(fresh?' done':'')+'"><span class="n">1</span><div class="grow"><b>Back up this phone</b><div class="faint">'+(fresh? 'Backed up '+esc(ago(state.meta.lastBackupAt))+' ✓' : 'Needed within the last 24 hours')+'</div></div>'+(fresh?'':'<button class="btn primary" data-act="backupShare">💾 Back up</button>')+'</div>';
-    h += '<div class="crew-step"><span class="n">2</span><div class="grow"><b>'+(crew.role==="unclaimed"? 'Become the owner and share jobs' : 'Turn on sharing')+'</b><div class="faint">'+crewShareable().length+' job'+(crewShareable().length===1?'':'s')+' will be shared (text, settings, notes — no photos)</div></div><button class="btn primary" data-act="crewTurnOn" id="crewOnBtn"'+(fresh?'':' disabled')+'>Turn on</button></div>';
+    h += '<div class="crew-step"><span class="n">2</span><div class="grow"><b>'+(crew.role==="unclaimed"? 'Become the owner and share jobs' : 'Turn on sharing')+'</b><div class="faint">'+crewShareable().length+' job'+(crewShareable().length===1?'':'s')+' will be shared (text, settings, notes, photos and drawings)</div></div><button class="btn primary" data-act="crewTurnOn" id="crewOnBtn"'+(fresh?'':' disabled')+'>Turn on</button></div>';
     return h;
   }
   var s=crew.sync, n=Object.keys(crew.st.pub||{}).length;
-  h += '<div class="crew-sync"><div class="grow"><b id="crewSyncMsg">'+esc(s.busy? (s.msg||"Sharing…") : (s.err? "Not shared: "+s.err : (s.msg||"Up to date")))+'</b><div class="faint">'+n+' job'+(n===1?'':'s')+' shared'+(crew.st.lastSyncAt? ' · last '+esc(ago(crew.st.lastSyncAt)) : '')+'. Changes share by themselves when there’s a signal.</div></div><button class="smallbtn" data-act="crewSyncNow" id="crewSyncBtn">Sync now</button></div>';
+  h += '<div class="crew-sync"><div class="grow"><b id="crewSyncMsg">'+esc(s.busy? (s.msg||"Sharing…") : (s.err? "Not shared: "+s.err : (s.msg||"Up to date")))+'</b><div class="faint">'+n+' job'+(n===1?'':'s')+' shared'+(crew.st.lastSyncAt? ' · last '+esc(ago(crew.st.lastSyncAt)) : '')+' · '+crewMediaCount()+' picture'+(crewMediaCount()===1?'':'s')+'. Changes share by themselves when there’s a signal.</div>'+(s.busy && s.prog && s.prog.total? '<div class="prog" id="crewProg" style="margin-top:6px"><i style="width:'+Math.round(s.prog.done*100/s.prog.total)+'%"></i></div>' : '')+'</div><button class="smallbtn" data-act="crewSyncNow" id="crewSyncBtn">Sync now</button></div>';
   h += '<label class="prefrow"><input type="checkbox" id="crewExamples" data-crew-examples="1"'+(crew.st.examples?' checked':'')+'><span>Share the example jobs too<small>Off: only your real jobs are shared</small></span></label>';
   var orph=crewOrphans();
   if(orph.length) h += '<div class="crew-orph"><b>'+orph.length+' shared job'+(orph.length>1?'s are':' is')+' no longer on this phone (or no longer shared).</b><div class="faint">They stay on the crew’s phones until you remove them.</div><button class="btn ghost block" data-act="crewRemoveOrphans" style="margin-top:6px">Remove '+(orph.length>1?'them':'it')+' from the crew app</button></div>';
@@ -10798,7 +10984,7 @@ ACT.crewSyncNow = function(){ crewSync(true).then(function(){ if(crew.sync.err) 
 ACT.crewRemoveOrphans = function(t){
   var ids=crewOrphans(); if(!ids.length) return; if(!confirm("Remove "+ids.length+" job"+(ids.length>1?"s":"")+" from the crew app? Nothing on this phone is deleted.")) return;
   crewBusy(t,true);
-  ids.reduce(function(p,id){ return p.then(function(){ return FB.F.deleteDoc(fd("jobs/"+id)).then(function(){ delete crew.st.pub[id]; crewSave(); }); }); }, Promise.resolve())
+  ids.reduce(function(p,id){ return p.then(function(){ return FB.F.deleteDoc(fd("jobs/"+id)).then(function(){ delete crew.st.pub[id]; crewSave(); return crewMediaDropJob(id); }); }); }, Promise.resolve())
     .then(function(){ showToast("Removed from the crew app"); }).catch(function(e){ showToast(crewErrText(e), {err:true}); }).then(function(){ crewBusy(t,false); crewRefresh(); });
 };
 ACT.crewCopyLink = function(){ copyText(CREW_URL); };
@@ -10857,14 +11043,14 @@ document.addEventListener("change", function(e){
 /* ===== crew side (./crew/ viewer: same code, view-only) ===== */
 function crewViewerStart(){
   crewStop(); crewStop(crew.dataUnsub); crew.jobsLoaded=false;
-  if(!FB.user){ crew.boot="signin"; crew.me=null; state.jobs=[]; crew.notes=[]; render(); return; }
+  if(!FB.user){ crew.boot="signin"; crew.me=null; state.jobs=[]; crew.notes=[]; crewMediaWipe(); render(); return; }
   crew.boot="checking"; render();
   var F=FB.F, uid=FB.user.uid;
   crew.unsub.push(F.onSnapshot(fd("members/"+uid), function(s){
     var m=s.exists()? s.data() : null; crew.me=m;
     if(m && m.role==="viewer"){ if(crew.boot!=="in"){ crew.boot="in"; crewStartData(); } render(); return; }
     crewStop(crew.dataUnsub); state.jobs=[]; crew.notes=[]; crew.jobsLoaded=false;
-    if(m && m.role==="revoked"){ crew.boot="revoked"; render(); return; }
+    if(m && m.role==="revoked"){ crew.boot="revoked"; crewMediaWipe(); render(); return; }
     crewCheckRequest();
   }, function(e){ crew.boot="error"; crew.bootErr=crewErrText(e); render(); }));
 }
@@ -10882,8 +11068,8 @@ function crewCheckRequest(){
 function crewStartData(){
   var F=FB.F;
   crew.dataUnsub.push(F.onSnapshot(fcol("jobs"), function(qs){
-    state.jobs = qs.docs.map(function(d){ try{ var j=normalizeJob(JSON.parse(d.data().data)); j._pubAt=tsIso(d.data().publishedAt); return j; }catch(e){ return null; } }).filter(Boolean);
-    crew.jobsLoaded=true; crewRerender();
+    state.jobs = qs.docs.map(function(d){ try{ var raw=JSON.parse(d.data().data), j=normalizeJob(raw); j._media=(raw._media && typeof raw._media==="object")? raw._media : {}; j._pubAt=tsIso(d.data().publishedAt); return j; }catch(e){ return null; } }).filter(Boolean);
+    crewMediaChanged(); crew.jobsLoaded=true; crewRerender();
   }, function(e){ crew.bootErr=crewErrText(e); crewRerender(); }));
   crew.dataUnsub.push(F.onSnapshot(F.query(fcol("notes"), F.orderBy("createdAt","desc"), F.limit(400)), function(qs){ crew.notes=qs.docs.map(noteDoc); crewRerender(); }, function(){}));
   F.getDoc(fd("config/brand")).then(function(s){ if(s.exists()){ try{ state.meta.brand=JSON.parse(s.data().data); }catch(e){} } }).catch(function(){});
@@ -10952,12 +11138,11 @@ function crewView(){
     var h2=crewTop("Crew · view only","Jobs");
     if(!js.length) h2+='<div class="empty"><div class="big">📋</div>Allen hasn’t shared any jobs yet.</div>';
     else { h2+='<div class="jobs" style="margin-top:12px">'; js.forEach(function(x){ var on=openNotesFor(x.id).length;
-      h2+='<div class="jobcard card-tap" data-act="openJob" data-id="'+esc(x.id)+'" role="button" tabindex="0"><div class="thumb">🧩</div><div class="jm"><div class="tool">'+esc(x.toolNumber||"No tool #")+(x.example?' <span class="exbadge">Example</span>':'')+'</div><div class="part">'+esc(x.partName||"Untitled part")+'</div><div class="sub">'+esc([x.customer,x.press].filter(Boolean).join(" · ")||"—")+'</div></div><div class="jright">'+statusPill(x.status)+(on? '<span class="crew-badge" title="Notes waiting for Allen">'+on+'</span>' : '')+'</div></div>'; });
+      h2+='<div class="jobcard card-tap" data-act="openJob" data-id="'+esc(x.id)+'" role="button" tabindex="0"><div class="thumb">'+crewThumbHtml(x)+'</div><div class="jm"><div class="tool">'+esc(x.toolNumber||"No tool #")+(x.example?' <span class="exbadge">Example</span>':'')+'</div><div class="part">'+esc(x.partName||"Untitled part")+'</div><div class="sub">'+esc([x.customer,x.press].filter(Boolean).join(" · ")||"—")+'</div></div><div class="jright">'+statusPill(x.status)+(on? '<span class="crew-badge" title="Notes waiting for Allen">'+on+'</span>' : '')+'</div></div>'; });
       h2+='</div>'; }
     return h2+crewBottom("jobs");
   }
-  if(j && v==="photos") return crewTop((j.press||"Job")+" · view only", (j.toolNumber||"Job")+" · "+(j.partName||""), ["#/jobs","Jobs"])+crewTabs(j,"photos")+
-    '<div class="card"><div class="card-bd crew-soon"><div class="big">📷</div><h3>Photos coming soon</h3><p class="muted">Allen’s job photos and mold drawings stay on his phone for now. You can still print or share the spec sheet from the <b>Print</b> tab.</p><button class="btn ghost block" data-act="go" data-hash="#/job/'+esc(j.id)+'/print">🖨️ Open Print</button></div></div>';
+  if(j && v==="photos") return crewTop((j.press||"Job")+" · view only", (j.toolNumber||"Job")+" · "+(j.partName||""), ["#/jobs","Jobs"])+crewTabs(j,"photos")+crewGalleryHtml(j);
   if(j && v==="note") return crewNoteHtml(j);
   if(j && v==="print") return viewPrint();
   if(j){
@@ -11034,6 +11219,7 @@ function crewInit(){
   var r=document.createElement("div"); r.innerHTML='<div id="ceRoot"></div><div id="modalRoot"></div><div id="busyRoot"></div><div id="toastRoot"></div>'; while(r.firstChild) $("overlay").appendChild(r.firstChild);
   document.body.classList.add("crew-mode");
   state.jobs=[]; state.templates=[]; state.meta={installedAt:nowIso(), seeded:true, cueSeeded:true};
+  getPhoto = crewGetPhoto; hasBlob = function(id){ return Promise.resolve(!!crewMediaFind(id)); };   // v2.9.10: pictures come from Storage, never this phone's photo store
   onRoute();
   if("serviceWorker" in navigator && location.protocol!=="file:") navigator.serviceWorker.register("./sw.js", {updateViaCache:"none"}).catch(function(){});
   fbLoad().then(crewViewerStart).catch(function(e){ crew.boot="error"; crew.bootErr=crewErrText(e); render(); });

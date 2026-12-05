@@ -19,6 +19,14 @@ tests/                 Playwright end-to-end tests (test.py, test_refsheet.py, t
 
 All URLs are relative, so it runs from any path: `https://<user>.github.io/<repo>/`, a subfolder, or localhost.
 
+## What's new in 2.9.10 — Crew photos and drawings
+
+Needs the Firebase **Blaze** plan (Cloud Storage, bucket `tooling-job-log.firebasestorage.app`).
+
+- **Allen's phone:** each shared job's photos (made smaller: 1600 px long edge, JPEG 0.8) and mold drawing pages (as rendered for print), each with a 400 px thumbnail, go to Storage under `jobs/{jobId}/`. Only new or changed pictures are uploaded. Pictures removed from a job, or jobs removed from the crew app, are deleted from Storage. A progress bar shows in ⚙️ Settings → Crew sharing. Nothing on the phone changes.
+- **Crew app:** the **Photos** tab is a gallery grouped like the photo labels (Mold, Part, Setup & screens, Packaging, Other), plus **Drawings**. Tap a picture for a full-screen viewer and swipe between them. **Print** and **Share PDF** now include the photos and drawing pages, the same as Allen's sheets. Pictures already viewed stay on the crew phone for offline use and are cleared on sign-out or revoke.
+- **Security:** `storage.rules` (in this repo): only the owner uploads or deletes, and approved viewers can read. Membership is checked in Firestore. JPEG only, under 8 MB. Publish it in the Firebase console (Storage → Rules) and allow Storage to read Firestore when asked.
+
 ## What's new in 2.9.9 — Crew sharing (view-only crew app + change notes)
 
 Share jobs with your crew. They get their own **view-only** app on their phones:
