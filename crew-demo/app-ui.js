@@ -1,0 +1,721 @@
+/* Crew demo — screens. Crew: Jobs · Drafts · Account. Allen: Inbox · Jobs · Audit · Lists. The top strip switches who you are. */
+(function(){
+"use strict";
+var D=window.CrewDemo, R=window.TJLReader, FORMS=window.CrewForms, H=D.esc;
+var $=function(s, r){ return (r||document).querySelector(s); }, $$=function(s, r){ return Array.prototype.slice.call((r||document).querySelectorAll(s)); };
+var S={depth:0, route:{v:"home"}, modal:null, open:{}, x4:{}, warned:{}, filt:{job:"", by:"", kind:"", status:"pending"}, q:"", pdf:{draft:true, pending:true}, nj:null, audit:{job:"", by:""}};
+var TAB_LABEL={overview:"Overview", feed:"Feed", settings:"Settings log", robot:"Robot", photos:"Photos", notes:"Notes", log:"Run history", audit:"Audit", pdf:"PDF"};
+
+/* ---------- small helpers ---------- */
+function toast(t, ms){ var el=$("#toast"); $("#toastT").textContent=t; el.classList.add("on"); clearTimeout(toast.t); toast.t=setTimeout(function(){ el.classList.remove("on"); }, ms||2800); }
+function busy(on, t, s, pc){ var b=$("#busy"); if(!on){ b.classList.remove("on"); return; } b.classList.add("on"); if(t!=null) $("#busyT").textContent=t; $("#busyS").textContent=s||""; $("#busyBar").style.width=(pc==null? 8 : Math.max(4, Math.min(100, pc)))+"%"; }
+function av(u){ u=D.USERS[u]||u; return '<span class="av" style="background:'+u.color+'">'+H(u.ini)+'</span>'; }
+function uname(id){ return (D.USERS[id]||{name:id}).name; }
+function mtype(j){ var t=j.machineType==="TMC"; return '<span class="mt"><span class="dot '+(t?"r":"b")+'"></span>'+H(j.machineType)+'</span>'; }
+function stChip(s){ return {pending:'<span class="chip warn">Waiting for Allen</span>', accepted:'<span class="chip good">Accepted</span>', rejected:'<span class="chip bad">Rejected</span>', withdrawn:'<span class="chip">Withdrawn</span>', queued:'<span class="chip">In outbox · no signal</span>', deleted:'<span class="chip bad">Deleted</span>'}[s]||""; }
+function job(){ return D.job(S.route.jobId); }
+function fmtSize(n){ return n>1048576? (n/1048576).toFixed(1)+" MB" : Math.max(1, Math.round(n/1024))+" KB"; }
+function hydrate(root){ $$("img[data-blob]", root||document).forEach(function(im){ var id=im.getAttribute("data-blob"); if(!id){ return; } var u=D.blobUrlNow(id); if(u){ im.src=u; return; } D.blobUrl(id).then(function(u){ if(u) im.src=u; }); }); }
+function dl(field){ return D.SUG_FIELDS[field]? ' list="dl-'+field+'"' : ""; }
+function datalists(){ return Object.keys(D.SUG_FIELDS).map(function(f){ return '<datalist id="dl-'+f+'">'+D.sugList(f).map(function(x){ return '<option value="'+H(x.v)+'">'; }).join("")+'</datalist>'; }).join(""); }
+function badge(){ var n=D.isOwner()? D.inboxCount() : 0; try{ if(navigator.setAppBadge){ if(n) navigator.setAppBadge(n); else navigator.clearAppBadge(); } }catch(e){} }
+
+/* ---------- navigation (Android back button closes a sheet first, then goes back a screen) ---------- */
+function go(r, replace){ leaving(r); S.route=r; D.db.ui.routes=D.db.ui.routes||{}; D.db.ui.routes[D.db.ui.user]=r; D.save();
+  if(replace) history.replaceState({r:r, d:S.depth}, ""); else { S.depth++; history.pushState({r:r, d:S.depth}, ""); } render(); window.scrollTo(0,0); }
+function leaving(next){ var cur=S.route; if(cur.v==="job" && (next.v!=="job" || next.jobId!==cur.jobId)){ var p=D.db.presence[D.db.ui.user]; if(p && p.jobId===cur.jobId) D.presenceClear(); } }
+window.addEventListener("popstate", function(ev){
+  if(S.modal){ var cb=S.afterClose; S.modal=null; S.afterClose=null; $("#modal").className=""; $("#sheet").innerHTML=""; if(cb) cb(); return; }
+  var r=(ev.state && ev.state.r) || {v:"home"}; S.depth=(ev.state && ev.state.d)||0; leaving(r); S.route=r; render(); });
+function openModal(html, cls){ var first=!S.modal; S.modal=true; $("#sheet").innerHTML=html; $("#modal").className="on"+(cls? " "+cls : ""); if(first) history.pushState({m:1, r:S.route, d:S.depth}, ""); hydrate($("#sheet")); $("#sheet").scrollTop=0; }
+function closeModal(cb){ if(!S.modal){ if(cb) cb(); return; } S.afterClose=cb||null; history.back(); }
+
+/* ---------- top strip: who am I + signal + reset ---------- */
+function demoBar(){
+  var u=D.db.ui.user, on=D.online();
+  $("#demoBar").innerHTML='<span class="tag">DEMO</span><span class="va">View as</span><div class="seg">'+["ortiz","sam","allen"].map(function(id){ return '<button data-act="viewAs" data-u="'+id+'" class="'+(u===id?"on":"")+'">'+H(D.USERS[id].name)+(id==="allen"? " ★" : "")+'</button>'; }).join("")+'</div><span class="sp"></span>'
+    +(D.isOwner()? "" : '<button class="ib'+(on?"":" off")+'" data-act="signal">'+(on? "📶 Signal" : "🚫 No signal")+'</button>')
+    +'<button class="ib" data-act="reset" title="Start the demo over">↺</button>';
+  document.documentElement.style.setProperty("--dbh", $("#demoBar").offsetHeight+"px");
+}
+function viewAs(u){
+  if(u===D.db.ui.user) return;
+  var was=D.db.ui.user, p=D.db.presence[was];
+  D.db.ui.user=u; S.warned={};
+  var r=(D.db.ui.routes||{})[u] || {v:D.USERS[u].role==="owner"? "inbox" : "home"}, mp=D.db.presence[u];
+  if(mp && mp.jobId && D.job(mp.jobId)) r={v:"job", jobId:mp.jobId, tab:D.USERS[u].role==="owner"? "overview" : "settings"};
+  if(r.v==="job" && !D.job(r.jobId)) r={v:"home"};
+  S.route=r; history.replaceState({r:r, d:S.depth}, ""); D.save();
+  var sent=D.online() && !D.isOwner()? D.flushOutbox() : 0;
+  render(); window.scrollTo(0,0);
+  toast("Now viewing as "+D.USERS[u].full+"."+(p && p.jobId? " "+uname(was)+"’s phone still has "+D.job(p.jobId).toolNumber+" open." : "")+(sent? " Sent "+sent+" waiting entr"+(sent>1?"ies":"y")+"." : ""), 4200);
+}
+
+/* ---------- render ---------- */
+function render(){
+  if(!D.db) return;
+  $("#boot").hidden=true; $("#demoBar").hidden=false; $("#top").hidden=false; $("#nav").hidden=false;
+  demoBar(); var r=S.route, own=D.isOwner();
+  if(r.v==="job" && !job()) { S.route=r={v:own? "jobs" : "home"}; }
+  var m=$("#main"), top="", body="", fab="";
+  if(r.v==="home" || r.v==="jobs"){ top=topBar(own? "Allen · all jobs" : "Shared crew jobs", "Jobs"); body=jobsList(); fab="+ New job"; }
+  else if(r.v==="inbox"){ top=topBar("Allen", "Inbox"); body=inbox(); }
+  else if(r.v==="audit"){ top=topBar("Allen", "Audit trail"); body=auditView(); }
+  else if(r.v==="lists"){ top=topBar("Allen", "Suggestion lists"); body=listsView(); }
+  else if(r.v==="drafts"){ top=topBar(D.me().full, "My drafts"); body=draftsView(); }
+  else if(r.v==="account"){ top=topBar("Demo", "About this demo"); body=accountView(); }
+  else if(r.v==="new"){ top=topBar("Start a job", "New job", true); body=newJobView(); }
+  else if(r.v==="job"){ var j=job(); top=topBar(j.toolNumber+" · machine "+j.machineNumber+" · "+j.machineType, j.partName, true, j); body=jobView(j); }
+  $("#top").innerHTML=top; m.innerHTML=body+datalists(); $("#nav").innerHTML=nav();
+  var f=$("#fab"); f.hidden=!fab; f.textContent=fab; f.setAttribute("data-act", "newJob");
+  hydrate(m); badge(); after();
+}
+function topBar(eb, title, back, j){
+  return (back? '<button class="back" data-act="back" aria-label="Back">‹</button>' : "")+'<div class="tt"><div class="eb">'+H(eb)+'</div><h1>'+H(title)+'</h1></div>'
+    +(j? mtype(j) : "")+(D.isOwner() && S.route.v!=="inbox"? '<button class="tbtn" data-act="go" data-v="inbox">📥'+(D.inboxCount()? '<span class="bdg inl">'+D.inboxCount()+'</span>' : "")+'</button>' : "");
+}
+function nav(){
+  var v=S.route.v; if(v==="job" || v==="new") v=D.isOwner()? "jobs" : "home";
+  var items=D.isOwner()? [["inbox","📥","Inbox",D.inboxCount()],["jobs","🗂","Jobs",0],["audit","🧾","Audit",0],["lists","☰","Lists",0]]
+    : [["home","🗂","Jobs",0],["drafts","📝","Drafts",D.myDrafts().length+D.myOutbox().length],["account","ⓘ","Demo",0]];
+  return items.map(function(x){ return '<button data-act="go" data-v="'+x[0]+'" class="'+(v===x[0]?"on":"")+'"><span class="ic">'+x[1]+'</span>'+x[2]+(x[3]? '<span class="bdg">'+x[3]+'</span>' : "")+'</button>'; }).join("");
+}
+function after(){
+  var r=S.route; if(r.v==="job"){ var j=job(); D.presenceSet(j.id, (D.db.presence[D.db.ui.user]||{}).mode==="editing" && (D.db.presence[D.db.ui.user]||{}).jobId===j.id? "editing" : "viewing");
+    var o=D.othersIn(j.id); if(o.length && !S.warned[j.id]){ S.warned[j.id]=1; activeWarn(j, o); }
+    if(r.tab==="pdf") pdfPreview(j); }
+  if(r.v==="new") dupLive();
+}
+
+/* ---------- jobs list ---------- */
+function jobsList(){
+  var own=D.isOwner();
+  var h='<input class="search" type="search" placeholder="Search tooling #, part, customer, machine…" value="'+H(S.q)+'" data-in="q">';
+  if(!own) h+='<div class="banner info"><span class="bi">👥</span><div>These jobs are shared with the whole crew. What you log goes to Allen as a dated entry; nothing changes in his job until he accepts it.</div></div>';
+  return h+'<div id="jobList">'+jobCards()+'</div><div style="height:70px"></div>';
+}
+function jobCards(){
+  var own=D.isOwner(), q=S.q.trim().toLowerCase();
+  var L=D.visibleJobs().filter(function(j){ return own || j.status!=="rejected"; }).filter(function(j){ if(!q) return true; return [j.toolNumber, j.partName, j.partNumber, j.customer, "machine "+j.machineNumber, j.machineType].concat(j.partNumbers||[]).join(" ").toLowerCase().indexOf(q)>=0 || (D.normId(q) && D.normId(j.toolNumber).indexOf(D.normId(q))>=0); });
+  if(!L.length) return '<div class="empty">No jobs match.</div>';
+  return L.map(jobCard).join("");
+}
+function jobCard(j){
+  var own=D.isOwner(), pend=D.pending(j.id).length, cl=D.checklist(j.id), others=D.othersIn(j.id), ph=D.jobPhotos(j.id, false)[0], dr=D.draft(j.id), dc=dr? D.draftCount(j, dr) : 0;
+  var last=D.db.entries.filter(function(e){ return e.jobId===j.id && e.at; }).sort(function(a,b){ return b.at-a.at; })[0];
+  var chips=[];
+  if(j.status==="new") chips.push('<span class="chip acc">New · from '+H(uname(j.createdBy))+'</span>');
+  if(j.status==="rejected") chips.push('<span class="chip bad">Rejected</span>');
+  others.forEach(function(o){ chips.push('<span class="chip" style="background:#fff1e6;color:#8a4200;border-color:#f0b37a">● '+H(o.user.name)+(o.mode==="editing"? " editing" : " has it open")+'</span>'); });
+  if(pend) chips.push('<span class="chip warn">'+pend+' waiting</span>');
+  if(dc) chips.push('<span class="chip pri">My draft · '+dc+'</span>');
+  chips.push('<span class="chip'+(cl.done===cl.total? " good" : "")+'">📷 '+cl.done+'/'+cl.total+'</span>');
+  return '<button class="jobcard" data-act="openJob" data-id="'+j.id+'"'+(j.status==="rejected"? ' style="opacity:.6"' : "")+'><div class="thumb">'+(ph? '<img data-blob="'+ph.blob+'" alt="">' : "🧩")+'</div><div class="jm"><div class="tool">'+H(j.toolNumber)+'</div><div class="part">'+H(j.partName)+'</div><div class="sub">'+H([j.partNumbers.join(", "), j.customer].filter(Boolean).join(" · "))+'</div><div class="chips">'+chips.join("")+'</div></div><div class="jr">'+mtype(j)+'<span class="chip">M'+H(j.machineNumber)+'</span>'+(own && last? '<span class="meta faint" style="font-size:11px">'+H(D.fmtWhen(last.at))+'</span>' : "")+'</div></button>';
+}
+
+/* ---------- active-job warning ---------- */
+function whoLine(o){ return o.map(function(x){ return "<b>"+H(x.user.full)+"</b> "+(x.mode==="editing"? "is editing it" : "has it open")+" (since "+H(D.fmtTime(x.at))+")"; }).join(" and "); }
+function activeWarn(j, o){
+  openModal('<h3>⚠️ This job is active</h3><div class="banner active"><span class="bi">●</span><div>'+whoLine(o)+' on '+(o.length>1? "their phones" : "another phone")+'.</div></div>'
+    +'<p class="hint">You can still look and log. Every change goes to Allen as its own entry with your name, so nobody’s work is overwritten'+(D.isOwner()? "" : " — but talk to "+H(o[0].user.name)+" first so you don’t both change the same setting")+'.</p>'
+    +'<div class="btnrow"><button class="btn ghost" data-act="warnBack">Go back</button><button class="btn primary" data-act="closeModal">Open anyway</button></div>');
+}
+
+/* ---------- one job ---------- */
+function tabsFor(){ return D.isOwner()? ["overview","feed","settings","robot","photos","notes","log","audit","pdf"] : ["feed","settings","robot","photos","notes","log","pdf"]; }
+function jobView(j){
+  var own=D.isOwner(), tab=S.route.tab||(own? "overview" : "feed"), o=D.othersIn(j.id), h="";
+  if(o.length) h+='<div class="banner active"><span class="bi">●</span><div>Active job: '+whoLine(o)+'.</div></div>';
+  if(j.status==="new") h+='<div class="banner warn"><span class="bi">🆕</span><div>'+(own? "<b>"+H(uname(j.createdBy))+"</b> started this job. Add it to your job list or reject it." : "New job — waiting for Allen to add it to his list. The crew can already log to it.")+'</div></div>';
+  if(j.status==="rejected") h+='<div class="banner bad"><span class="bi">✕</span><div>Allen rejected this job'+(j.reason? ": “"+H(j.reason)+"”" : "")+'.</div></div>';
+  var pc=D.pending(j.id).length;
+  h+='<div class="tabs">'+tabsFor().map(function(t){ var n=t==="feed"? pc : 0; if(t==="settings" || t==="robot"){ var d=D.draft(j.id); n=0; if(d && !own) n=D.draftChanges(j, d).filter(function(c){ return t==="robot"? /^(rb|rbx|job):/.test(c.key) : !/^(rb|rbx|job):/.test(c.key); }).length; }
+    return '<button data-act="tab" data-t="'+t+'" class="'+(tab===t?"on":"")+'">'+TAB_LABEL[t]+(n? '<span class="n">'+n+'</span>' : "")+'</button>'; }).join("")+'</div>';
+  if(tab==="overview") h+=overview(j);
+  else if(tab==="feed") h+=feed(j);
+  else if(tab==="settings") h+=own? officialView(j) : settingsForm(j);
+  else if(tab==="robot") h+=own? officialRobot(j) : robotForm(j);
+  else if(tab==="photos") h+=photosTab(j);
+  else if(tab==="notes") h+=notesTab(j);
+  else if(tab==="log") h+=runLog(j);
+  else if(tab==="audit") h+=auditList(D.db.audit.filter(function(a){ return a.jobId===j.id; }));
+  else if(tab==="pdf") h+=pdfTab(j);
+  return h;
+}
+
+/* ---------- entry cards (crew feed, Allen's inbox) ---------- */
+function entryCard(e, showJob){
+  var own=D.isOwner(), me=D.db.ui.user, j=D.job(e.jobId), h='<div class="ecard '+e.status+'" id="e-'+e.id+'"><div class="eh">'+av(e.by)+'<div style="flex:1;min-width:0"><div class="who">'+H(uname(e.by))+(showJob && j? ' <span class="faint" style="font-weight:600">· '+H(j.toolNumber)+' '+H(j.partName)+'</span>' : "")+'</div><div class="meta">'+H(e.at? D.fmtWhen(e.at) : "waiting to send")+(e.changeDate? " · change made "+H(D.fmtDay(e.changeDate)) : "")+'</div></div>'+stChip(e.status)+'</div>';
+  h+='<div class="et">'+H(D.entryTitle(e))+'</div>';
+  if(e.kind==="value" || e.kind==="robot"){ var o=D.entryOldText(e), n=D.entryNewText(e);
+    if(e.src==="msnotes") h+='<div class="why" style="white-space:pre-wrap;color:var(--text)">'+H(n||"(blank)")+'</div>';
+    else h+='<div class="diff"><div class="cap">Old</div><div></div><div class="cap">New</div><div class="o">'+H(o||"blank")+'</div><div class="a">→</div><div class="n">'+H(n||"blank")+'</div></div>'; }
+  if(e.kind==="robotExtra") h+='<div class="diff"><div class="cap">Parameter</div><div></div><div class="cap">Value</div><div class="o" style="text-decoration:none;background:var(--surface-2);color:var(--text)">'+H(e.name)+'</div><div class="a">=</div><div class="n">'+H(D.entryNewText(e))+'</div></div>';
+  if(e.kind==="note") h+='<div class="why" style="white-space:pre-wrap;color:var(--text);font-size:15px">'+H(e.text)+'</div>'+((e.about||[]).length? '<div class="qchips">'+e.about.map(function(a){ return '<span class="chip">'+H(a)+'</span>'; }).join("")+'</div>' : "");
+  if(e.kind==="photo"){ if(e.blob) h+='<button class="ephoto" data-act="viewPhoto" data-id="'+e.id+'"><img data-blob="'+e.blob+'" alt="'+H(e.caption)+'"></button>'; h+='<div class="why" style="color:var(--text)">“'+H(e.caption)+'”</div>'; }
+  if(e.kind==="file") h+='<div class="why" style="color:var(--text)">'+H(e.caption||"")+' <span class="faint">· '+H(fmtSize(e.size||0))+'</span></div>'+(e.blob? '<div class="eacts"><button class="btn ghost sm" data-act="openFile" data-id="'+e.id+'">Open file</button></div>' : "");
+  if(e.why) h+='<div class="why"><b>Why:</b> '+H(e.why)+'</div>';
+  if(e.scanned) h+='<div class="qchips"><span class="chip read">📷 Read from '+H(e.scanned.from||"screen")+(e.scanned.conf<0.6? " · unsure read" : "")+'</span></div>';
+  if(e.edits) h+='<div class="qchips"><span class="chip hold">✎ Edited by '+H(uname(e.editedBy))+(e.edits>1? " ×"+e.edits : "")+'</span></div>';
+  var st=D.stale(e); if(st) h+='<div class="stale">⚠️ The job changed since '+H(uname(e.by))+' saw it — it now says <b>'+H(st.now)+'</b>.</div>';
+  if(e.status==="rejected" && e.reason) h+='<div class="banner bad" style="margin-top:7px;padding:7px 10px"><div><b>Allen:</b> '+H(e.reason)+'</div></div>';
+  if(e.status==="accepted" && j){ var run=j.settingsLog.filter(function(r){ return Object.keys(r.values||{}).some(function(k){ return r.values[k].entryId===e.id; }) || (e.batch && r.batch===e.batch); })[0];
+    if(run) h+='<div class="hint" style="margin-top:5px">In the Settings log, Run '+run.n+(run.crew? ' <span class="chip acc">From crew</span>' : "")+'</div>'; }
+  var acts="";
+  if(own && e.status==="pending") acts='<button class="btn good sm" data-act="accept" data-id="'+e.id+'">✓ Accept</button><button class="btn dsoft sm" data-act="reject" data-id="'+e.id+'">✕ Reject</button><button class="btn ghost sm" data-act="edit" data-id="'+e.id+'">✎ Edit</button>';
+  else if(own && e.status==="accepted") acts='<button class="btn ghost sm" data-act="edit" data-id="'+e.id+'">✎ Edit</button><button class="btn ghost sm" data-act="entryHist" data-id="'+e.id+'">History</button>';
+  else if(own && e.status!=="queued") acts='<button class="btn ghost sm" data-act="entryHist" data-id="'+e.id+'">History</button>';
+  else if(!own && e.by===me && e.status==="pending") acts='<button class="btn ghost sm" data-act="withdraw" data-id="'+e.id+'">Withdraw</button>';
+  if(acts) h+='<div class="eacts">'+acts+'</div>';
+  return h+'</div>';
+}
+function feed(j){
+  var own=D.isOwner(), L=D.db.entries.filter(function(e){ return e.jobId===j.id && e.status!=="deleted"; }).concat(D.myOutbox().filter(function(e){ return e.jobId===j.id; })).sort(function(a,b){ return (b.at||b.queuedAt)-(a.at||a.queuedAt); });
+  var h=own? "" : '<div class="btnrow" style="margin-top:10px"><button class="btn primary" data-act="addSheet">+ Add entry</button></div>';
+  var pend=L.filter(function(e){ return e.status==="pending"; });
+  if(own && pend.length>1) h+='<div class="btnrow" style="margin-top:10px"><button class="btn good" data-act="acceptAll" data-job="'+j.id+'">✓ Accept all '+pend.length+' waiting</button></div>';
+  if(!L.length) h+='<div class="empty">Nothing logged yet.</div>';
+  L.forEach(function(e){ h+=entryCard(e, false); });
+  return h;
+}
+function addSheet(){
+  openModal('<h3>Add to '+H(job().toolNumber)+'</h3><div class="tiles">'
+    +[["settings","🎛","Change machine settings"],["scan","📷","Scan a machine screen"],["robot","🤖","Robot steps"],["photo","🖼","Photo with caption"],["note","🗒","Note"],["file","📎","File"]].map(function(x){ return '<button class="tile" data-act="addPick" data-k="'+x[0]+'"><span class="ic">'+x[1]+'</span>'+x[2]+'</button>'; }).join("")
+    +'</div><button class="btn ghost w" style="margin-top:12px" data-act="closeModal">Cancel</button>');
+}
+
+/* ---------- the crew Settings log form (same sections, stages, =all and 4th value as Allen's Machine settings) ---------- */
+function keysFor(sec){ return sec.params.map(function(p){ return (sec.ms? "ms:" : "sheet:")+p.id; }); }
+function rowState(j, key){
+  var d=D.draft(j.id), v=D.draftVal(j, key), ov=D.official(j, key), nt=D.keyText(j, key, v), ot=D.keyText(j, key, ov), rd=d && d.read[key];
+  return {chg:nt!==ot, oldText:ot, read:!!rd, lo:!!(rd && rd.conf<0.6), from:rd && rd.from, pend:D.pending(j.id).filter(function(e){ return D.entryKey(e)===key; })};
+}
+function infoHtml(j, st){
+  var p=[]; if(st.read) p.push(st.lo? '<span class="lotag">📷 unsure read — check it</span>' : '<span class="rdtag">📷 read from '+H(st.from||"screen")+'</span>');
+  if(st.chg) p.push('<span class="was">was '+H(st.oldText||"blank")+'</span>');
+  (st.pend||[]).forEach(function(e){ p.push('<span class="faint">waiting: '+H(D.entryNewText(e)||"blank")+' by '+H(uname(e.by))+'</span>'); });
+  return p.join("");
+}
+function inp(def, val, i, extra){
+  val=val==null? "" : String(val); var a=' class="msv" data-i="'+i+'"'+(extra||"");
+  if(def.type==="sel") return '<select'+a+'><option value=""></option>'+def.opts.map(function(o){ return '<option'+(o===val?" selected":"")+'>'+H(o)+'</option>'; }).join("")+(val && def.opts.indexOf(val)<0? '<option selected>'+H(val)+'</option>' : "")+'</select>';
+  if(def.type==="date") return '<input type="date"'+a+' value="'+H(val)+'">';
+  if(def.type==="area") return '<textarea'+a+' rows="2">'+H(val)+'</textarea>';
+  if(def.type==="num") return '<input type="text" inputmode="decimal" autocomplete="off"'+a+' value="'+H(val)+'">';
+  return '<input type="text" autocomplete="off"'+(def.sug? dl(def.sug) : "")+a+' value="'+H(val)+'">';
+}
+function rowHtml(j, key, v, st){
+  st=st||{}; var k=key.split(":"), src=k[0], pid=k.slice(1).join(":"), cls="ms-row"+(st.chg?" chg":"")+(st.read?" read":"")+(st.lo?" lo":""), info='<div class="info">'+infoHtml(j, st)+'</div>';
+  if(src==="ms"){ var P=R.MS_P[pid], vals=(v && v.vals)||[];
+    if(P.check) return '<div class="'+cls+' chk" data-k="'+key+'"><div class="lab">'+H(P.label)+'</div><input type="checkbox" data-i="0"'+(/^(y|yes|✓|x|on|1|true)$/i.test(String(vals[0]||"").trim())?" checked":"")+'>'+info+'</div>';
+    if(!P.staged) return '<div class="'+cls+' one" data-k="'+key+'"><div class="lab">'+H(P.label)+'</div><input type="text" inputmode="decimal" autocomplete="off" class="msv" data-i="0" value="'+H(vals[0]||"")+'">'+info+'</div>';
+    var x4=S.x4[key] || (v && String(v.extra||"").trim());
+    return '<div class="'+cls+(v && v.same?" same":"")+'" data-k="'+key+'"><div class="lab">'+H(P.label)+(x4? "" : ' <button class="x4" data-act="x4">+4th</button>')+'</div>'
+      +[0,1,2].map(function(i){ return '<input type="text" inputmode="decimal" autocomplete="off" class="msv" data-i="'+i+'" value="'+H(vals[i]||"")+'">'; }).join("")
+      +'<button class="ms-same'+(v && v.same?" on":"")+'" data-act="same" aria-label="Same for all stages">=all</button>'
+      +(x4? '<div class="ms-x"><span>4th value</span><input type="text" inputmode="decimal" autocomplete="off" class="msv" data-i="x" value="'+H((v && v.extra)||"")+'"></div>' : "")+info+'</div>'; }
+  if(src==="sheet"){ var d=D.paramDef(j, "sheet", pid).def||{type:"text", label:pid};
+    if(d.type==="multi"){ var arr=Array.isArray(v)? v : [];
+      return '<div class="'+cls+' wide" data-k="'+key+'"><div class="lab">'+H(d.label)+'</div><div class="ms-multi" style="grid-template-columns:repeat('+d.cols.length+',minmax(0,1fr))">'+d.cols.map(function(c, i){ return '<label>'+H(c)+inp({type:"num"}, arr[i], i)+'</label>'; }).join("")+'</div>'+info+'</div>'; }
+    if(d.type==="area") return '<div class="'+cls+' wide" data-k="'+key+'"><div class="lab">'+H(d.label)+'</div>'+inp(d, v, 0)+info+'</div>';
+    return '<div class="'+cls+' one" data-k="'+key+'"><div class="lab">'+H(d.label)+(d.unit? ' <span class="faint">'+H(d.unit)+'</span>' : "")+'</div>'+inp(d, v, 0)+info+'</div>'; }
+  if(src==="msnotes") return '<div class="'+cls+' wide" data-k="'+key+'"><div class="lab">Machine settings notes</div><textarea class="msv" data-i="0" rows="3">'+H(v||"")+'</textarea>'+info+'</div>';
+  if(src==="rb") return rbCard(j, pid, v, st);
+  return "";
+}
+function readRow(el, j, key, prev){
+  var k=key.split(":"), src=k[0], pid=k.slice(1).join(":"), g=function(i){ var x=el.querySelector('[data-i="'+i+'"]'); return x? String(x.value) : null; };
+  if(src==="ms"){ var P=R.MS_P[pid]; if(P.check) return {vals:[el.querySelector('[data-i="0"]').checked? "Y" : ""], extra:"", same:false};
+    if(!P.staged) return {vals:[g(0)||""], extra:"", same:false};
+    var x=g("x"); return {vals:[g(0)||"", g(1)||"", g(2)||""], extra:x!=null? x : ((prev && prev.extra)||""), same:el.classList.contains("same")}; }
+  if(src==="sheet"){ var d=D.paramDef(j, "sheet", pid).def||{}; if(d.type==="multi") return d.cols.map(function(c, i){ return g(i)||""; }); var s=g(0)||""; return s===""? null : s; }
+  if(src==="msnotes") return g(0)||"";
+  if(src==="rb"){ var t=el.querySelector('[data-f="t"]'), o={t:t? t.value : "", v:{}}; FORMS.ROBOT_AX.forEach(function(a){ var q=el.querySelector('[data-a="'+a+'"]'); if(q && q.value.trim()) o.v[a]=q.value.trim(); }); return o; }
+  return null;
+}
+function secHtml(j, sec){
+  var keys=keysFor(sec), set=0, chg=0, rd=0;
+  keys.forEach(function(k){ if(D.keyText(j, k, D.draftVal(j, k))) set++; var st=rowState(j, k); if(st.chg) chg++; if(st.read) rd++; });
+  var open=S.open[sec.id]!=null? S.open[sec.id] : (chg>0 || rd>0);
+  var h='<div class="ms-sec'+(open?" open":"")+'" data-sec="'+sec.id+'"><button class="ms-sh" data-act="sec" data-s="'+sec.id+'"><span class="t">'+H(sec.title)+(sec.sheet && !/^(moldInfo|hanging)$/.test(sec.id)? ' <span class="newtag">sheet</span>' : "")+'</span><span class="n">'+set+'/'+keys.length+(chg? ' · <span class="was">'+chg+' changed</span>' : "")+(rd? ' · <span class="rdtag">📷 '+rd+'</span>' : "")+'</span><span class="chev">›</span></button><div class="ms-bd">';
+  if(open){ if(sec.ms && sec.staged) h+='<div class="ms-colhd"><span></span><span>1</span><span>2</span><span>3</span><span></span></div>';
+    keys.forEach(function(k){ h+=rowHtml(j, k, D.draftVal(j, k), rowState(j, k)); }); }
+  return h+'</div></div>';
+}
+function scanCard(robot){
+  return '<div class="card"><div class="card-bd"><div class="scanbox"><button class="btn primary" data-act="scan">📷 Scan '+(robot? "robot screen" : "machine screen")+'</button></div>'
+    +'<div class="hint" style="margin-top:8px">'+(robot? "Reads the Engel QuickEditor step list (steps 01–03 and 08–13). Read values turn <b style=\"color:var(--read)\">blue</b>; <b style=\"color:#b85c00\">orange</b> means check it." : "Reads TMC and Yizumi screens and the paper Machine settings sheet. Read values turn <b style=\"color:var(--read)\">blue</b>; <b style=\"color:#b85c00\">orange</b> means check it. Anything it can’t read stays blank — type it in.")+' You can pick several photos at once. Nothing is sent until you tap Log.</div></div></div>';
+}
+function settingsForm(j){
+  var h=scanCard(false)+'<div style="margin-top:6px">';
+  D.secsFor(j).forEach(function(sec){ h+=secHtml(j, sec); });
+  h+='<div class="ms-sec open"><div class="ms-bd" style="display:block;padding-top:8px">'+rowHtml(j, "msnotes", D.draftVal(j, "msnotes"), rowState(j, "msnotes"))+'</div></div></div>';
+  return h+actBar(j);
+}
+function actBar(j){
+  var d=D.draft(j.id), n=d? D.draftCount(j, d) : 0;
+  return '<div class="actbar" id="actbar"><div class="s">'+(n? n+" change"+(n>1?"s":"")+" · draft saved on this phone"+(d? " "+H(D.fmtTime(d.at)) : "") : "No changes yet. Type or scan; your draft saves as you go.")+(D.online()? "" : " · 🚫 no signal")+'</div><div class="btnrow"><button class="btn ghost" data-act="discard"'+(n?"":" disabled")+'>Discard</button><button class="btn primary" data-act="logIt"'+(n?"":" disabled")+'>Log '+(n||"")+' change'+(n===1?"":"s")+' →</button></div></div>';
+}
+function refreshRow(el, j, key){
+  var st=rowState(j, key); el.classList.toggle("chg", st.chg); el.classList.toggle("read", st.read); el.classList.toggle("lo", st.lo);
+  var i=el.querySelector(".info"); if(i) i.innerHTML=infoHtml(j, st);
+  var ab=$("#actbar"); if(ab) ab.outerHTML=actBar(j);
+  var sec=el.closest(".ms-sec"); if(sec && sec.dataset.sec){ var s=D.secsFor(j).filter(function(x){ return x.id===sec.dataset.sec; })[0]; if(s){ var keys=keysFor(s), set=0, chg=0, rd=0; keys.forEach(function(k){ if(D.keyText(j, k, D.draftVal(j, k))) set++; var t=rowState(j, k); if(t.chg) chg++; if(t.read) rd++; });
+    sec.querySelector(".ms-sh .n").innerHTML=set+'/'+keys.length+(chg? ' · <span class="was">'+chg+' changed</span>' : "")+(rd? ' · <span class="rdtag">📷 '+rd+'</span>' : ""); } }
+}
+
+/* ---------- robot (steps 01–03 and 08–13 only; never 04–07) + the open area for future robot parameters ---------- */
+function rbCard(j, n, v, st){
+  v=v||{t:"", v:{}}; st=st||{};
+  return '<div class="rbcard'+(st.chg?" chg":"")+(st.read?" read":"")+'" data-k="rb:'+n+'"><div class="rh"><span class="rn">'+n+'</span><input class="msv" style="text-align:left;padding:4px 8px;font-size:14.5px" data-f="t" placeholder="Step name" value="'+H(v.t||"")+'"></div>'
+    +'<div class="rbax">'+FORMS.ROBOT_AX.map(function(a){ return '<label>'+(a==="T"? "Time" : a)+'<input type="text" inputmode="decimal" autocomplete="off" class="msv" style="font-size:14.5px;padding:4px 1px" data-a="'+a+'" value="'+H((v.v||{})[a]||"")+'"></label>'; }).join("")+'</div><div class="info hint" style="margin-top:4px">'+infoHtml(j, st)+'</div></div>';
+}
+function robotForm(j){
+  var has=D.draftVal(j, "job:hasRobot"), d=D.draft(j.id), h='<div class="card"><div class="card-bd"><span class="fl" style="margin-top:0">Does this job run with a robot?</span><div class="seg2"><button data-act="hasRobot" data-on="1" class="'+(has?"on":"")+'">Yes</button><button data-act="hasRobot" data-on="0" class="'+(!has?"on":"")+'">No</button></div>'
+    +(has!==D.official(j, "job:hasRobot")? '<div class="hint was" style="margin-top:6px">Changed — was '+(D.official(j, "job:hasRobot")? "Yes" : "No")+'</div>' : "")+'</div></div>';
+  if(!has) return h+actBar(j);
+  h+=scanCard(true);
+  FORMS.ROBOT_STEPS.forEach(function(n){ h+=rbCard(j, n, D.draftVal(j, "rb:"+n), rowState(j, "rb:"+n)); });
+  h+='<div class="future"><b>Future robot parameters</b><div class="hint">An open area for anything the steps don’t cover yet (vacuum delays, grip pressure, conveyor timers…).</div>';
+  (j.robot.extras||[]).forEach(function(x){ h+='<div class="kv"><span class="l">'+H(x.name)+'</span><span class="v">'+H(x.value)+' '+H(x.unit||"")+'</span></div>'; });
+  ((d && d.extras)||[]).forEach(function(x, i){ h+='<div class="xrow"><input class="msv" data-x="'+i+'" data-f="name" placeholder="Name" value="'+H(x.name)+'"><input class="msv" data-x="'+i+'" data-f="value" inputmode="decimal" placeholder="Value" value="'+H(x.value)+'"><input class="msv" data-x="'+i+'" data-f="unit" placeholder="Unit" value="'+H(x.unit||"")+'"><button data-act="xDel" data-i="'+i+'" aria-label="Remove">✕</button></div>'; });
+  h+='<button class="btn ghost sm" style="margin-top:8px" data-act="xAdd">+ Add a parameter</button></div>';
+  return h+actBar(j);
+}
+
+/* ---------- Allen: the job as it stands + what is waiting ---------- */
+function overview(j){
+  var pend=D.pending(j.id), cl=D.checklist(j.id), o=D.othersIn(j.id), h="";
+  if(j.status==="new"){ var dc=D.dupCheck(j, j.id); h+='<div class="card"><div class="card-bd"><b>New job from '+H(uname(j.createdBy))+'</b><div class="hint">'+H([j.toolNumber, j.partName, j.partNumbers.join(", "), j.customer, "machine "+j.machineNumber, j.machineType].filter(Boolean).join(" · "))+'</div>'+dupMatchesHtml(dc)
+    +'<div class="eacts"><button class="btn good sm" data-act="acceptJob" data-id="'+j.id+'">✓ Add to my jobs</button><button class="btn dsoft sm" data-act="rejectJob" data-id="'+j.id+'">✕ Reject</button></div></div></div>'; }
+  h+='<div class="card"><div class="card-bd"><div class="kv"><span class="l">Waiting for you</span><span class="v'+(pend.length?" p":"")+'">'+pend.length+'</span></div><div class="kv"><span class="l">Photo checklist</span><span class="v">'+cl.done+' / '+cl.total+'</span></div><div class="kv"><span class="l">Settings log runs</span><span class="v">'+j.settingsLog.length+'</span></div><div class="kv"><span class="l">Who has it open</span><span class="v">'+(o.length? H(o.map(function(x){ return x.user.name+(x.mode==="editing"? " (editing)" : ""); }).join(", ")) : "Nobody")+'</span></div>';
+  var by={}; D.db.entries.filter(function(e){ return e.jobId===j.id && e.status!=="deleted"; }).forEach(function(e){ by[e.by]=(by[e.by]||0)+1; });
+  Object.keys(by).forEach(function(u){ h+='<div class="kv"><span class="l">Entries by '+H(uname(u))+'</span><span class="v">'+by[u]+'</span></div>'; });
+  h+='</div></div>';
+  if(pend.length) h+='<div class="btnrow" style="margin-top:10px"><button class="btn primary" data-act="tab" data-t="feed">Review '+pend.length+' waiting →</button></div>';
+  h+='<div class="fl">Photo checklist</div>'+tiles(j, true);
+  var recent=D.db.entries.filter(function(e){ return e.jobId===j.id && e.status!=="deleted"; }).sort(function(a,b){ return b.at-a.at; }).slice(0,3);
+  if(recent.length){ h+='<div class="fl">Latest</div>'; recent.forEach(function(e){ h+=entryCard(e, false); }); }
+  return h;
+}
+function officialView(j){
+  var h='<div class="hint" style="margin-top:10px">The job as it stands. Values waiting for you show in orange with who sent them.</div>';
+  D.secsFor(j).forEach(function(sec){ var keys=keysFor(sec), set=keys.filter(function(k){ return D.keyText(j, k, D.official(j, k)); }), pend=D.pending(j.id).filter(function(e){ return keys.indexOf(D.entryKey(e))>=0; });
+    var open=S.open[sec.id]!=null? S.open[sec.id] : pend.length>0;
+    h+='<div class="ms-sec'+(open?" open":"")+'"><button class="ms-sh" data-act="sec" data-s="'+sec.id+'"><span class="t">'+H(sec.title)+'</span><span class="n">'+set.length+'/'+keys.length+(pend.length? ' · <span class="was">'+pend.length+' waiting</span>' : "")+'</span><span class="chev">›</span></button><div class="ms-bd">';
+    if(open){ keys.forEach(function(k){ var t=D.keyText(j, k, D.official(j, k)), p=D.pending(j.id).filter(function(e){ return D.entryKey(e)===k; }); if(!t && !p.length) return;
+      h+='<div class="kv"><span class="l">'+H(D.keyLabel(j, k))+'</span><span class="v">'+H(t||"–")+p.map(function(e){ return '<div class="was" style="font-size:12.5px">→ '+H(D.entryNewText(e)||"blank")+' · '+H(uname(e.by))+'</div>'; }).join("")+'</span></div>'; });
+      if(!set.length && !D.pending(j.id).some(function(e){ return keys.indexOf(D.entryKey(e))>=0; })) h+='<div class="hint">Nothing here yet.</div>'; }
+    h+='</div></div>'; });
+  if(j.ms.notes) h+='<div class="card"><div class="card-bd"><b>Machine settings notes</b><div style="white-space:pre-wrap">'+H(j.ms.notes)+'</div></div></div>';
+  return h;
+}
+function officialRobot(j){
+  if(!j.robot.hasRobot) return '<div class="empty">No robot on this job.</div>';
+  var h='<div class="card"><div class="card-bd">';
+  FORMS.ROBOT_STEPS.forEach(function(n){ var v=j.robot.steps[n], p=D.pending(j.id).filter(function(e){ return D.entryKey(e)==="rb:"+n; }); if(!v && !p.length) return;
+    h+='<div class="kv"><span class="l"><b>'+n+'</b> '+H((v && v.t)||"")+'</span><span class="v">'+H(D.keyText(j, "rb:"+n, v)||"–")+p.map(function(e){ return '<div class="was" style="font-size:12.5px">→ '+H(D.entryNewText(e))+' · '+H(uname(e.by))+'</div>'; }).join("")+'</span></div>'; });
+  h+='</div></div><div class="future"><b>Future robot parameters</b>'+((j.robot.extras||[]).map(function(x){ return '<div class="kv"><span class="l">'+H(x.name)+'</span><span class="v">'+H(x.value+" "+(x.unit||""))+'</span></div>'; }).join("")||'<div class="hint">None yet.</div>')+'</div>';
+  return h;
+}
+
+/* ---------- photos: per-job checklist of the 7 categories + Other ---------- */
+function tiles(j, ro){
+  var cl=D.checklist(j.id);
+  return '<div class="tiles">'+FORMS.PHOTO_CATS.map(function(c){ var n=cl.have[c.id]||0; return '<button class="tile'+(c.id==="other"?" other":"")+'" data-act="'+(ro? "tab" : "photoCat")+'" data-t="photos" data-c="'+c.id+'"><span class="ic">'+c.icon+'</span>'+H(c.label)+(c.id==="other"? "" : '<span class="cn'+(n?"":" z")+'">'+(n? n : "0")+'</span>')+'</button>'; }).join("")+'</div>';
+}
+function photosTab(j){
+  var own=D.isOwner(), cl=D.checklist(j.id), h='<div class="card"><div class="card-bd"><b>Photo checklist · '+cl.done+' of '+cl.total+'</b><div class="hint" style="margin-bottom:8px">Tap a category to add a photo. Every photo needs a caption.</div>'+tiles(j, false)+'</div></div>';
+  var L=D.db.entries.filter(function(e){ return e.kind==="photo" && e.jobId===j.id && e.status!=="deleted" && e.status!=="withdrawn" && (e.status!=="rejected" || own || e.by===D.db.ui.user); }).concat(D.myOutbox().filter(function(e){ return e.kind==="photo" && e.jobId===j.id; }));
+  if(!L.length) return h+'<div class="empty">No photos yet.</div>';
+  FORMS.PHOTO_CATS.forEach(function(c){ var P=L.filter(function(e){ return e.cat===c.id; }); if(!P.length) return;
+    h+='<div class="fl">'+c.icon+' '+H(c.label)+'</div><div class="gal">'+P.map(function(e){ return '<button data-act="viewPhoto" data-id="'+e.id+'"><img data-blob="'+e.blob+'" alt=""><span class="st">'+(e.status==="accepted"? "" : stChip(e.status))+'</span><span class="cap">'+(c.id==="other"? H(e.catLabel||"Other")+": " : "")+H(e.caption)+'</span></button>'; }).join("")+'</div>'; });
+  return h;
+}
+function notesTab(j){
+  var own=D.isOwner(), h="";
+  h+='<div class="card"><div class="card-bd"><span class="fl" style="margin-top:0">New note</span><textarea class="inp" id="noteText" placeholder="What happened, what you saw, what you changed and why…"></textarea>'
+    +'<span class="fl">About (optional)</span><div class="qchips" id="noteAbout">'+["Clamp","Ejection","Injection","Charging","Temperature","Production","Robot","Mold","Material","Quality"].map(function(a){ return '<button data-act="chipTog" data-v="'+a+'">'+a+'</button>'; }).join("")+'</div>'
+    +'<span class="fl">Date</span><input type="date" class="inp" id="noteDate" value="'+D.today()+'"><div class="btnrow" style="margin-top:10px"><button class="btn primary" data-act="postNote">'+(own? "Add note" : "Send note to Allen")+'</button></div></div></div>';
+  var L=D.db.entries.filter(function(e){ return e.kind==="note" && e.jobId===j.id && e.status!=="deleted"; }).concat(D.myOutbox().filter(function(e){ return e.kind==="note" && e.jobId===j.id; })).sort(function(a,b){ return (b.at||b.queuedAt)-(a.at||a.queuedAt); });
+  L.forEach(function(e){ h+=entryCard(e, false); });
+  var files=D.db.entries.filter(function(e){ return e.kind==="file" && e.jobId===j.id && e.status!=="deleted"; });
+  if(files.length){ h+='<div class="fl">Files</div>'; files.forEach(function(e){ h+=entryCard(e, false); }); }
+  return h;
+}
+function runLog(j){
+  var L=j.settingsLog.slice().sort(function(a,b){ return b.n-a.n; }), h='<div class="hint" style="margin-top:10px">Allen’s Settings log for this job. Accepted crew changes land here as a run marked <span class="chip acc">From crew</span>.</div>';
+  L.forEach(function(r){ var ks=Object.keys(r.values||{});
+    h+='<div class="card"><div class="card-bd"><div style="display:flex;gap:8px;align-items:center"><b style="font:700 20px \'Barlow Condensed\';color:var(--primary)">Run '+r.n+'</b><span class="faint" style="font-size:13px">'+H(D.fmtDay(r.day))+' · '+H(uname(r.by))+'</span><span style="flex:1"></span>'+(r.crew? '<span class="chip acc">From crew</span>' : "")+'</div>'+(r.why? '<div class="why hint">'+H(r.why)+'</div>' : "")
+      +(ks.length? ks.map(function(k){ var x=r.values[k]; return '<div class="kv"><span class="l">'+H(x.label)+'</span><span class="v"><span style="color:var(--danger);text-decoration:line-through">'+H(x.old||"blank")+'</span> → <span style="color:var(--good)">'+H(x["new"]||"blank")+'</span></span></div>'; }).join("") : '<div class="hint">Full setup — every value as recorded.</div>')+'</div></div>'; });
+  return h||'<div class="empty">No runs yet.</div>';
+}
+function auditList(L){
+  L=L.slice().sort(function(a,b){ return b.at-a.at; });
+  if(!L.length) return '<div class="empty">Nothing yet.</div>';
+  return '<div class="card"><div class="card-bd">'+L.slice(0,300).map(function(a){ var j=D.job(a.jobId); return '<div class="audit-l"><span class="t">'+H(D.fmtWhen(a.at))+'</span><div style="flex:1;min-width:0">'+'<b>'+H(uname(a.by))+'</b> '+H(a.text)+(S.route.v==="audit" && j? ' <span class="faint">· '+H(j.toolNumber)+'</span>' : "")+'</div></div>'; }).join("")+'</div></div>';
+}
+
+/* ---------- Machine settings PDF (machine settings only — same two-table layout as Allen's printed sheet) ---------- */
+function eff(j, key, opt){
+  var own=D.isOwner(), d=!own && opt.draft? D.draft(j.id) : null;
+  if(d && d.vals.hasOwnProperty(key) && D.keyText(j, key, d.vals[key])!==D.keyText(j, key, D.official(j, key))) return {v:d.vals[key], m:"hl"};
+  if(opt.pending){ var p=D.pending(j.id).filter(function(e){ return D.entryKey(e)===key; }).sort(function(a,b){ return b.at-a.at; })[0]; if(p) return {v:p["new"], m:"pd"}; }
+  return {v:D.official(j, key), m:""};
+}
+function sheetHtml(j, opt){
+  var me=D.me(), h='<div class="page"><div class="phd"><div><h2>Machine settings</h2><div style="font-size:12px">'+H(j.toolNumber)+' · '+H(j.partName)+'</div></div><div style="text-align:right;font-size:11px">Tooling Job Log · crew demo<br>Printed '+H(D.fmtDay(D.today()))+' by '+H(me.full)+'</div></div>';
+  h+='<div class="pmeta"><div><b>Part number:</b> '+H(j.partNumbers.join(", "))+'</div><div><b>Customer:</b> '+H(j.customer)+'</div><div><b>Machine:</b> #'+H(j.machineNumber)+' · '+H(j.machineType)+'</div></div>';
+  function tbl(side){ var t='<table class="ms-t"><colgroup><col class="cf"><col class="cp"><col class="c1"><col class="c2"><col class="c3"></colgroup><tr><th>Function</th><th>Parameter</th><th>1</th><th>2</th><th>3</th></tr>';
+    R.MS_DEFS.filter(function(s){ return s.side===side; }).forEach(function(sec){ sec.params.forEach(function(p, i){ var e=eff(j, "ms:"+p[0], opt), v=e.v||{vals:[]}, P=R.MS_P[p[0]], c=e.m? " "+e.m : "";
+      t+='<tr>'+(i===0? '<td class="f" rowspan="'+sec.params.length+'">'+H(sec.title)+'</td>' : "")+'<td class="p">'+H(p[1])+'</td>';
+      if(P.check) t+='<td class="v'+c+'" colspan="3">'+(R.msRowText(v, P)? "✓" : "")+'</td>';
+      else if(!sec.staged) t+='<td class="v'+c+'" colspan="3">'+H(v.vals[0]||"")+'</td>';
+      else if(v.same && v.vals[0]) t+='<td class="v'+c+'" colspan="3">'+H(v.vals[0])+' (all)'+(v.extra? " / "+H(v.extra) : "")+'</td>';
+      else t+=[0,1,2].map(function(k){ return '<td class="v s'+c+'">'+H(v.vals[k]||"")+(k===2 && v.extra? " / "+H(v.extra) : "")+'</td>'; }).join("");
+      t+='</tr>'; }); });
+    return t+'</table>'; }
+  h+='<div class="ms-tables">'+tbl("L")+tbl("R")+'</div>';
+  var xs=D.secsFor(j).filter(function(s){ return !s.ms; }), blocks=[];
+  xs.forEach(function(s){ var rows=s.params.map(function(p){ var e=eff(j, "sheet:"+p.id, opt), t=D.keyText(j, "sheet:"+p.id, e.v); return t? '<tr><td class="l">'+H(p.label)+'</td><td class="'+e.m+'">'+H(t)+(p.unit? " "+H(p.unit) : "")+'</td></tr>' : ""; }).join("");
+    if(rows) blocks.push('<div class="xsec"><h4>'+H(s.title)+'</h4><table class="xt">'+rows+'</table></div>'); });
+  if(blocks.length) h+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:0 12px">'+blocks.join("")+'</div>';
+  var hr=eff(j, "job:hasRobot", opt).v;
+  if(hr){ var rr=FORMS.ROBOT_STEPS.map(function(n){ var e=eff(j, "rb:"+n, opt), v=e.v; if(!v || !Object.keys(v.v||{}).length) return ""; return '<tr><td style="width:7%;text-align:center"><b>'+n+'</b></td><td style="width:29%">'+H(v.t||"")+'</td>'+FORMS.ROBOT_AX.map(function(a){ return '<td class="'+e.m+'" style="text-align:center">'+H(v.v[a]||"")+'</td>'; }).join("")+'</tr>'; }).join("");
+    var ex=(j.robot.extras||[]).map(function(x){ return H(x.name)+": "+H(x.value)+" "+H(x.unit||""); }).join(" · ");
+    if(rr || ex) h+='<div class="xsec"><h4>Robot steps</h4>'+(rr? '<table class="xt"><tr><th>Step</th><th>Name</th>'+FORMS.ROBOT_AX.map(function(a){ return '<th style="text-align:center">'+(a==="T"? "Time" : a)+'</th>'; }).join("")+'</tr>'+rr+'</table>' : "")+(ex? '<div style="margin-top:4px"><b>Other robot parameters:</b> '+ex+'</div>' : "")+'</div>'; }
+  var nt=eff(j, "msnotes", opt);
+  h+='<div class="pnotes"><b>Notes</b><div class="nl'+(nt.m? " "+nt.m : "")+'">'+H(nt.v||"")+'</div></div>';
+  var lg=[]; if(!D.isOwner() && opt.draft) lg.push('<span><i style="background:#fff1a8"></i>My changes, not sent yet</span>'); if(opt.pending) lg.push('<span><i style="background:#ffd9b0"></i>Waiting for Allen</span>');
+  if(lg.length) h+='<div class="plegend">'+lg.join("")+'</div>';
+  return h+'</div>';
+}
+function pdfTab(j){
+  var own=D.isOwner();
+  return '<div class="card"><div class="card-bd"><b>Machine settings only</b><div class="hint">The same two-table sheet Allen prints, plus the sheet sections, robot steps and notes. No photos.</div><div class="qchips">'
+    +(own? "" : '<button class="'+(S.pdf.draft?"on":"")+'" data-act="pdfOpt" data-k="draft">🟨 Show my unsent changes</button>')+'<button class="'+(S.pdf.pending?"on":"")+'" data-act="pdfOpt" data-k="pending">🟧 Show waiting entries</button></div>'
+    +'<div class="btnrow" style="margin-top:10px"><button class="btn primary" data-act="pdfShare">Share</button><button class="btn ghost" data-act="pdfPrint">Print</button><button class="btn ghost" data-act="pdfSave">Save PDF</button></div><div class="hint" style="margin-top:6px">Share opens your phone’s share sheet (email, Drive, OneDrive…). Nothing is sent until you pick where it goes.</div></div></div>'
+    +'<div class="pv-wrap" id="pvWrap"><div class="pv-scale" id="pvScale">'+sheetHtml(j, S.pdf)+'</div></div>';
+}
+function pdfPreview(){ var w=$("#pvWrap"), s=$("#pvScale"); if(!w || !s) return; var k=(w.clientWidth-16)/816; s.style.transform="scale("+k+")"; w.style.height=(s.firstChild.offsetHeight*k+16)+"px"; }
+window.addEventListener("resize", function(){ if(S.route.tab==="pdf") pdfPreview(); });
+function pdfName(j){ return (j.toolNumber+" "+j.partName+" machine settings").replace(/[\\\/:*?"<>|,]+/g, " ").replace(/\s+/g, " ").trim()+".pdf"; }
+function makePdf(j){
+  if(!window.jspdf || !window.html2canvas) return Promise.reject(new Error("PDF tools didn’t load"));
+  var host=document.createElement("div"); host.style.cssText="position:fixed;left:-10000px;top:0;width:816px;background:#fff"; host.innerHTML=sheetHtml(j, S.pdf); document.body.appendChild(host);
+  return (document.fonts && document.fonts.ready? document.fonts.ready : Promise.resolve()).then(function(){ return window.html2canvas(host.firstChild, {scale:2, backgroundColor:"#ffffff", windowWidth:900, logging:false}); }).then(function(cv){
+    host.remove(); var pdf=new window.jspdf.jsPDF({unit:"pt", format:"letter", orientation:"portrait"}), pw=612, ph=792, ratio=pw/cv.width, sliceH=Math.floor(ph/ratio), y=0, first=true;
+    while(y<cv.height){ var h=Math.min(sliceH, cv.height-y), c=document.createElement("canvas"); c.width=cv.width; c.height=h; var g=c.getContext("2d"); g.fillStyle="#fff"; g.fillRect(0,0,c.width,h); g.drawImage(cv, 0, y, cv.width, h, 0, 0, cv.width, h);
+      if(!first) pdf.addPage(); pdf.addImage(c.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, pw, h*ratio); first=false; y+=h; if(cv.height-y<40) break; }
+    return pdf.output("blob"); }, function(e){ host.remove(); throw e; });
+}
+function saveBlob(b, name){ var a=document.createElement("a"), u=URL.createObjectURL(b); a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(u); }, 4000); }
+function pdfDo(kind){
+  var j=job(); if(kind==="print"){ var pa=$("#printArea"); pa.innerHTML=sheetHtml(j, S.pdf); document.body.classList.add("printing"); var done=function(){ document.body.classList.remove("printing"); pa.innerHTML=""; window.removeEventListener("afterprint", done); }; window.addEventListener("afterprint", done); setTimeout(function(){ window.print(); }, 60); return; }
+  busy(true, "Making the PDF…", "", 40);
+  makePdf(j).then(function(b){ busy(false); var name=pdfName(j);
+    if(kind==="share"){ var f; try{ f=new File([b], name, {type:"application/pdf"}); }catch(e){}
+      if(f && navigator.canShare && navigator.canShare({files:[f]})) return navigator.share({files:[f], title:name}).catch(function(e){ if(e && e.name!=="AbortError") toast("Couldn’t share: "+e.message); });
+      saveBlob(b, name); toast("Sharing isn’t available here, so the PDF was saved instead."); return; }
+    saveBlob(b, name); toast("Saved "+name);
+  }, function(e){ busy(false); toast("Couldn’t make the PDF: "+(e && e.message || e), 4000); });
+}
+
+/* ---------- Allen's inbox: everything new across jobs ---------- */
+function kindOf(e){ return e.kind==="value"? "settings" : e.kind==="robotExtra"? "robot" : e.kind; }
+function inbox(){
+  var f=S.filt, h='<div class="filters"><select class="inp" data-in="filt" data-k="job"><option value="">All jobs</option>'+D.visibleJobs().map(function(j){ return '<option value="'+j.id+'"'+(f.job===j.id?" selected":"")+'>'+H(j.toolNumber+" "+j.partName)+'</option>'; }).join("")+'</select>'
+    +'<select class="inp" data-in="filt" data-k="by"><option value="">Everyone</option>'+["ortiz","sam"].map(function(u){ return '<option value="'+u+'"'+(f.by===u?" selected":"")+'>'+H(D.USERS[u].full)+'</option>'; }).join("")+'</select>'
+    +'<select class="inp" data-in="filt" data-k="kind" style="grid-column:1 / -1"><option value="">Every kind</option>'+[["settings","Settings changes"],["robot","Robot"],["photo","Photos"],["note","Notes"],["file","Files"],["job","New jobs"]].map(function(k){ return '<option value="'+k[0]+'"'+(f.kind===k[0]?" selected":"")+'>'+k[1]+'</option>'; }).join("")+'</select></div>';
+  var base=D.db.entries.filter(function(e){ return e.status!=="deleted" && (!f.job || e.jobId===f.job) && (!f.by || e.by===f.by) && (!f.kind || kindOf(e)===f.kind); });
+  var cnt={pending:0, accepted:0, rejected:0, all:base.length}; base.forEach(function(e){ if(cnt[e.status]!=null) cnt[e.status]++; });
+  var nj=D.db.jobs.filter(function(j){ return (f.status==="all" || (f.status==="pending" && j.status==="new") || (f.status==="accepted" && j.status==="official" && j.createdBy!=="allen") || (f.status==="rejected" && j.status==="rejected")) && (!f.job || j.id===f.job) && (!f.by || j.createdBy===f.by) && (!f.kind || f.kind==="job") && j.createdBy!=="allen"; });
+  cnt.pending+=D.db.jobs.filter(function(j){ return j.status==="new" && (!f.job || j.id===f.job) && (!f.by || j.createdBy===f.by) && (!f.kind || f.kind==="job"); }).length;
+  h+='<div class="stchips">'+[["pending","Waiting"],["accepted","Accepted"],["rejected","Rejected"],["all","All"]].map(function(s){ return '<button data-act="stat" data-s="'+s[0]+'" class="'+(f.status===s[0]?"on":"")+'">'+s[1]+(s[0]!=="all"? " "+cnt[s[0]] : "")+'</button>'; }).join("")+'</div>';
+  var L=f.kind==="job"? [] : base.filter(function(e){ return f.status==="all" || e.status===f.status; }).sort(function(a,b){ return f.status==="pending"? a.at-b.at : b.at-a.at; });
+  var pend=L.filter(function(e){ return e.status==="pending"; });
+  if(pend.length>1) h+='<div class="btnrow" style="margin-top:8px"><button class="btn good" data-act="acceptAll">✓ Accept all '+pend.length+' shown</button></div>';
+  nj.forEach(function(j){ h+=newJobCard(j); });
+  L.forEach(function(e){ h+=entryCard(e, true); });
+  if(!L.length && !nj.length) h+='<div class="empty">'+(f.status==="pending"? "All caught up — nothing waiting." : "Nothing here.")+'</div>';
+  return h;
+}
+function dupMatchesHtml(dc){
+  if(!dc.matches.length) return "";
+  return '<div class="dupbox'+(dc.block?" block":"")+'"><b>'+(dc.block? "⛔ Same tooling number as an existing job" : "⚠️ Possible duplicate")+'</b>'+dc.matches.map(function(m){ return '<div class="m"><div style="flex:1;min-width:0"><b>'+H(m.job.toolNumber)+'</b> · '+H(m.job.partName)+'<div class="hint">'+H(m.why.join(" · "))+'</div></div><button class="btn ghost sm" data-act="openJob" data-id="'+m.job.id+'">Open</button></div>'; }).join("")+'</div>';
+}
+function newJobCard(j){
+  var dc=D.dupCheck(j, j.id);
+  return '<div class="ecard '+(j.status==="new"? "pending" : j.status==="rejected"? "rejected" : "accepted")+'"><div class="eh">'+av(j.createdBy)+'<div style="flex:1"><div class="who">'+H(uname(j.createdBy))+'</div><div class="meta">'+H(D.fmtWhen(j.createdAt))+'</div></div>'+(j.status==="new"? '<span class="chip acc">New job</span>' : j.status==="rejected"? stChip("rejected") : stChip("accepted"))+'</div>'
+    +'<div class="et">'+H(j.toolNumber)+' · '+H(j.partName)+'</div><div class="hint">'+H([j.partNumbers.join(", "), j.customer, "machine "+j.machineNumber].filter(Boolean).join(" · "))+' '+mtype(j)+'</div>'+dupMatchesHtml(dc)
+    +'<div class="eacts">'+(j.status==="new"? '<button class="btn good sm" data-act="acceptJob" data-id="'+j.id+'">✓ Add to my jobs</button><button class="btn dsoft sm" data-act="rejectJob" data-id="'+j.id+'">✕ Reject</button>' : "")+'<button class="btn ghost sm" data-act="openJob" data-id="'+j.id+'">Open</button></div></div>';
+}
+function auditView(){
+  var a=S.audit, h='<div class="filters"><select class="inp" data-in="audit" data-k="job"><option value="">All jobs</option>'+D.db.jobs.map(function(j){ return '<option value="'+j.id+'"'+(a.job===j.id?" selected":"")+'>'+H(j.toolNumber+" "+j.partName)+'</option>'; }).join("")+'</select><select class="inp" data-in="audit" data-k="by"><option value="">Everyone</option>'+Object.keys(D.USERS).map(function(u){ return '<option value="'+u+'"'+(a.by===u?" selected":"")+'>'+H(D.USERS[u].full)+'</option>'; }).join("")+'</select></div>';
+  h+='<div class="hint" style="margin-top:8px">Every entry, accept, reject, edit and delete — who, when and what changed. Nothing here can be edited.</div>';
+  return h+auditList(D.db.audit.filter(function(x){ return (!a.job || x.jobId===a.job) && (!a.by || x.by===a.by); }));
+}
+function listsView(){
+  var h='<div class="hint" style="margin-top:8px">These lists drive the suggestions the crew sees when they type. They learn from jobs and from what people type; add or remove items here.</div>';
+  Object.keys(D.SUG_FIELDS).forEach(function(f){ var L=D.sugList(f);
+    h+='<div class="card"><div class="sec-hd"><h2>'+H(D.SUG_FIELDS[f])+'</h2><span class="meta">'+L.length+'</span></div><div class="card-bd"><div class="qchips">'+L.map(function(x){ return '<button data-act="sugDel" data-f="'+f+'" data-v="'+H(x.v)+'">'+H(x.v)+' ✕</button>'; }).join("")+'</div><div style="display:flex;gap:6px;margin-top:8px"><input class="inp" id="sug-'+f+'" placeholder="Add to '+H(D.SUG_FIELDS[f].toLowerCase())+'…"><button class="btn primary sm" data-act="sugAdd" data-f="'+f+'">Add</button></div>'
+      +((D.db.sug.hidden[f]||[]).length? '<div class="hint" style="margin-top:6px">Removed: '+D.db.sug.hidden[f].map(function(v){ return '<button class="x4" data-act="sugBack" data-f="'+f+'" data-v="'+H(v)+'">'+H(v)+' ↺</button>'; }).join(" ")+'</div>' : "")+'</div></div>'; });
+  return h;
+}
+function draftsView(){
+  var ds=D.myDrafts(), ob=D.myOutbox(), h='<div class="hint" style="margin-top:8px">Drafts stay on this phone until you log them. With no signal, logged entries wait in your outbox and send themselves when the signal is back.</div>';
+  h+='<div class="fl">Drafts</div>'; if(!ds.length) h+='<div class="empty">No drafts.</div>';
+  ds.forEach(function(d){ var j=D.job(d.jobId); h+='<button class="jobcard" data-act="openJob" data-id="'+j.id+'" data-t="settings"><div class="jm"><div class="tool">'+H(j.toolNumber)+'</div><div class="part">'+H(j.partName)+'</div><div class="sub">'+D.draftCount(j, d)+' unsent change(s) · saved '+H(D.fmtWhen(d.at))+'</div></div><span class="chip pri">Continue ›</span></button>'; });
+  h+='<div class="fl">Outbox</div>'; if(!ob.length) h+='<div class="empty">Nothing waiting to send.</div>';
+  else { if(D.online()) h+='<button class="btn primary w" data-act="flush">Send '+ob.length+' now</button>'; ob.forEach(function(e){ h+=entryCard(e, true); }); }
+  return h;
+}
+function accountView(){
+  return '<div class="card"><div class="card-bd"><b>This is a sample of the crew app.</b><div class="hint" style="margin-top:6px">All jobs, names, numbers and photos here are made up. They live only in this browser (a separate demo storage). The demo never opens your real jobs or photos, never signs in and never sends anything.</div>'
+    +'<div class="fl">Try this</div><div class="hint">1. Open <b>T-1042</b> as Ortiz — Sam Lee has it open, so you’ll get the active-job warning.<br>2. Tap <b>+ New job</b> and type tooling <b>t-01042</b> — it’s blocked as a duplicate of T-1042. Try part number <b>cap 28 1</b> or name <b>28mm cap</b> for the “possible match” warning.<br>3. In a job, open <b>Settings log</b>, change a value, then <b>Log</b> it. Switch to <b>Allen</b> at the top to accept, reject or edit it.<br>4. Tap <b>📶 Signal</b> to go offline; logged entries wait in the outbox.</div>'
+    +'<div class="fl">Demo version</div><div class="hint">Crew demo '+H(D.VERSION)+'</div><button class="btn dsoft w" style="margin-top:12px" data-act="reset">↺ Start the demo over</button></div></div>';
+}
+
+/* ---------- new job with live duplicate check ---------- */
+function newJobView(){
+  var f=S.nj||(S.nj={toolNumber:"", partName:"", partNumber:"", customer:"", machineNumber:"", machineType:"TMC", hasRobot:false});
+  function fld(k, label, ph, req){ return '<span class="fl">'+label+(req? " *" : "")+'</span><input class="inp" data-in="nj" data-k="'+k+'"'+dl(k)+' autocomplete="off" placeholder="'+ph+'" value="'+H(f[k])+'">'; }
+  return '<div class="card"><div class="card-bd">'+fld("toolNumber", "Tooling number", "e.g. T-1234", 1)+fld("partName", "Part name", "e.g. Cap, 28mm", 1)+fld("partNumber", "Part number", "e.g. CAP-28-01", 1)+fld("customer", "Customer", "e.g. Acme Closures")+fld("machineNumber", "Machine number", "e.g. 7", 1)
+    +'<span class="fl">Machine type *</span><div class="seg2"><button data-act="njType" data-t="TMC" class="'+(f.machineType==="TMC"?"on":"")+'"><span class="dot r"></span> TMC</button><button data-act="njType" data-t="Yizumi" class="'+(f.machineType==="Yizumi"?"on":"")+'"><span class="dot b"></span> Yizumi</button></div>'
+    +'<span class="fl">Robot on this job?</span><div class="seg2"><button data-act="njRobot" data-on="1" class="'+(f.hasRobot?"on":"")+'">Yes</button><button data-act="njRobot" data-on="0" class="'+(!f.hasRobot?"on":"")+'">No</button></div>'
+    +'<div id="dupLive"></div><div class="btnrow" style="margin-top:14px"><button class="btn primary" data-act="njCreate" id="njGo">Start job</button></div>'
+    +'<div class="hint" style="margin-top:8px">Before a job is made it’s checked against every job for the same tooling number, part number or a similar name (ignoring case, spaces, dashes and leading zeros).'+(D.isOwner()? "" : " Allen gets it in his inbox to add to his list.")+'</div></div></div>';
+}
+function dupLive(){
+  var f=S.nj, box=$("#dupLive"); if(!box || !f) return; var dc=D.dupCheck(f);
+  box.innerHTML=dupMatchesHtml(dc); var b=$("#njGo"); var miss=!f.toolNumber.trim() || !f.partName.trim() || !f.partNumber.trim() || !f.machineNumber.trim();
+  b.disabled=!!dc.block || miss; b.textContent=dc.block? "Can’t start — tooling number exists" : "Start job";
+}
+
+/* ---------- scanner: fills the crew form from photos of the machine / robot screen (phone OCR only — no AI, no key) ---------- */
+function applyScan(j, res){
+  var M=res.model, d=D.draftEnsure(j.id), got=[], skipped=[], unsure=[], MIN=0.35;   // below 0.35 the reader was right only about half the time on the test photos, so those are listed but not filled in
+  if(M){
+    (M.rows||[]).forEach(function(r){ if(!/^(read|text|check)$/.test(r.state||"")) return; var P=R.MS_P[r.id]; if(!P) return; var key="ms:"+r.id;
+      if((r.conf||0)<MIN && !P.check){ unsure.push({label:P.label, text:R.msRowText({vals:r.vals, extra:r.extra, same:r.same}, P)}); return; }
+      var cur=D.draftVal(j, key)||{vals:P.staged? ["","",""] : [""], extra:"", same:false}, nv=D.clone(cur), any=false; nv.vals=(nv.vals||[]).slice(); while(nv.vals.length<(P.staged?3:1)) nv.vals.push("");
+      if(P.check){ nv.vals=[/^(y|yes|x|✓|✔|on|true|1)$/i.test(String(r.vals[0]||"").trim())? "Y" : ""]; any=true; }
+      else { (r.vals||[]).forEach(function(x, i){ x=String(x==null? "" : x).trim(); if(x && i<nv.vals.length){ nv.vals[i]=x; any=true; } }); if(String(r.extra||"").trim()){ nv.extra=String(r.extra).trim(); any=true; } if(r.same && any) nv.same=true; }
+      if(!any) return;   // an unread box stays as it was — never guessed
+      d.vals[key]=nv; d.read[key]={conf:r.conf||0, from:r.stitle||(M.kind==="screen"? "machine screen" : "settings sheet")};
+      got.push({sec:P.sec.title, label:P.label, text:R.msRowText(nv, P), lo:(r.conf||0)<0.6}); });
+    if(M.robot && M.robot.steps) M.robot.steps.forEach(function(s){ if(FORMS.ROBOT_STEPS.indexOf(s.n)<0){ skipped.push(s.n); return; }
+      var key="rb:"+s.n, cur=D.draftVal(j, key)||{t:"", v:{}}, nv={t:cur.t||s.t||"", v:D.clone(cur.v||{})}, any=false;
+      if(!cur.t && s.t) nv.t=s.t;
+      Object.keys(s.vals||{}).forEach(function(a){ var x=String(s.vals[a]||"").trim(); if(x){ nv.v[a]=x; any=true; } });
+      if(!any) return; if((s.c||0)<MIN){ unsure.push({label:"Robot step "+s.n, text:D.keyText(j, key, nv)}); return; } d.vals[key]=nv; d.read[key]={conf:s.c||0, from:"robot screen"}; if(!D.draftVal(j, "job:hasRobot")) d.vals["job:hasRobot"]=true;
+      got.push({sec:"Robot", label:"Step "+s.n+(nv.t? " "+nv.t : ""), text:D.keyText(j, key, nv), lo:(s.c||0)<0.6}); });
+    if(M.screenNotes && String(M.screenNotes.value||"").trim()){ var cn=D.draftVal(j, "msnotes")||"", add=String(M.screenNotes.value).trim();
+      if(cn.indexOf(add)<0){ d.vals.msnotes=(cn? cn+"\n" : "")+add; d.read.msnotes={conf:M.screenNotes.conf||0.5, from:"screen"}; got.push({sec:"Notes", label:"Screen values with no box in Machine settings", text:add.split("\n").length+" line(s) added to notes", lo:false}); } }
+  }
+  d.at=Date.now(); D.save(); D.presenceSet(j.id, "editing");
+  return {got:got, skipped:skipped, unsure:unsure, unknown:res.unknown, screen:M && M.screen};
+}
+function scanSummary(r, robotTab){
+  var h='<h3>'+(r.got.length? "📷 Read "+r.got.length+" value"+(r.got.length>1?"s":"") : "📷 Nothing read")+'</h3>';
+  if(r.screen) h+='<div class="hint">From: '+H(r.screen)+'</div>';
+  if(r.got.length){ var lo=r.got.filter(function(x){ return x.lo; }).length;
+    h+='<div class="banner info"><span class="bi">ℹ️</span><div>Read values are now in your draft, <b style="color:var(--read)">blue</b>'+(lo? ', and <b style="color:#b85c00">'+lo+' orange</b> — the reader wasn’t sure, check those against the screen' : "")+'. Always compare with the screen — a misread can look confident. Fields it couldn’t read stay blank — type them in. Nothing is sent until you tap Log.</div></div>';
+    var by={}; r.got.forEach(function(x){ (by[x.sec]=by[x.sec]||[]).push(x); });
+    h+='<div class="card"><div class="card-bd">'+Object.keys(by).map(function(sname){ return '<div class="fl">'+H(sname)+'</div>'+by[sname].map(function(x){ return '<div class="kv"><span class="l">'+H(x.label)+'</span><span class="v" style="color:'+(x.lo?"#b85c00":"var(--read)")+'">'+H(x.text||"(blank)")+'</span></div>'; }).join(""); }).join("")+'</div></div>'; }
+  if(r.unsure && r.unsure.length) h+='<div class="banner warn"><span class="bi">❔</span><div><b>Not filled in — the reader wasn’t sure ('+r.unsure.length+'):</b> '+r.unsure.slice(0,12).map(function(x){ return H(x.label)+" “"+H(x.text||"?")+"”"; }).join("; ")+(r.unsure.length>12? "…" : "")+'. Type these in from the screen.</div></div>';
+  if(r.skipped.length) h+='<div class="hint" style="margin-top:8px">Skipped robot step'+(r.skipped.length>1?"s":"")+' '+H(r.skipped.join(", "))+' — only 01–03 and 08–13 are logged.</div>';
+  if(r.unknown.length) h+='<div class="banner warn"><span class="bi">⚠️</span><div>Couldn’t read: '+H(r.unknown.join(", "))+'. Try again straight-on, close enough that the screen fills the photo, with no glare — or type the values in.</div></div>';
+  if(!r.got.length && !r.unknown.length && !(r.unsure && r.unsure.length)) h+='<div class="banner warn"><span class="bi">⚠️</span><div>No values found in '+(robotTab? "a robot step list" : "a TMC or Yizumi screen or the settings sheet")+'. Type the values in by hand.</div></div>';
+  return h+'<button class="btn primary w" style="margin-top:12px" data-act="closeModal">'+(r.got.length? "Check them" : "OK")+'</button>';
+}
+function runScan(files){
+  var j=D.job(S.scanJob); if(!j || !files.length) return; var robotTab=S.route.tab==="robot";
+  busy(true, "Reading "+(files.length>1? files.length+" photos" : "the photo")+"…", "The first scan downloads the reader (needs signal). It runs on this phone — the photo isn’t sent anywhere.", 5);
+  R.scan(files, {settingsLog:[], machineSettings:null}, function(t, pc){ busy(true, null, t, pc==null? null : pc); }).then(function(res){
+    busy(false); var r=applyScan(j, res); render(); openModal(scanSummary(r, robotTab));
+  }, function(e){ busy(false); openModal('<h3>Couldn’t scan</h3><div class="banner bad"><div>'+H(e && e.message || e)+'</div></div><p class="hint">You can always type the values in.</p><button class="btn primary w" data-act="closeModal">OK</button>'); });
+}
+
+/* ---------- photos ---------- */
+function resizeImg(file){
+  return new Promise(function(res, rej){ var u=URL.createObjectURL(file), im=new Image();
+    im.onload=function(){ var w=im.naturalWidth, h=im.naturalHeight, s=Math.min(1, 1600/Math.max(w, h)), c=document.createElement("canvas"); c.width=Math.round(w*s); c.height=Math.round(h*s); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); c.toBlob(function(b){ b? res(b) : rej(new Error("Couldn’t shrink the photo")); }, "image/jpeg", 0.8); };
+    im.onerror=function(){ URL.revokeObjectURL(u); rej(new Error("That file isn’t a picture this phone can open.")); }; im.src=u; });
+}
+function catOptions(sel){ return FORMS.PHOTO_CATS.map(function(c){ return '<option value="'+c.id+'"'+(c.id===sel?" selected":"")+'>'+c.icon+' '+H(c.label)+'</option>'; }).join(""); }
+function photoForm(){
+  var p=S.ph, c=FORMS.PHOTO_CATS.filter(function(x){ return x.id===p.cat; })[0];
+  if(!p.url) return '<h3>'+c.icon+' '+H(c.label)+'</h3><div class="hint">'+H(c.hint)+'</div><div class="btnrow" style="margin-top:12px"><button class="btn primary" data-act="phTake">📷 Take photo</button><button class="btn ghost" data-act="phPick">🖼 Choose</button></div><button class="btn ghost w" style="margin-top:8px" data-act="closeModal">Cancel</button>';
+  return '<h3>Add photo</h3><img src="'+p.url+'" style="width:100%;max-height:42vh;object-fit:contain;border-radius:10px;background:#111" alt="">'
+    +'<span class="fl">Category</span><select class="inp" id="phCat" data-in="phCat">'+catOptions(p.cat)+'</select>'
+    +'<div id="phOtherBox"'+(p.cat==="other"? "" : " hidden")+'><span class="fl">Name this category *</span><input class="inp" id="phOther" placeholder="e.g. Controller screen, Gate, Conveyor" value="'+H(p.catLabel||"")+'"></div>'
+    +'<span class="fl">Caption — what does it show? *</span><textarea class="inp" id="phCap" placeholder="e.g. Water in on A side, tagged 1–4 in plug-in order">'+H(p.caption||"")+'</textarea>'
+    +'<span class="fl">Date</span><input type="date" class="inp" id="phDate" value="'+H(p.date||D.today())+'">'
+    +'<div class="btnrow" style="margin-top:12px"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn primary" data-act="phPost">'+(D.isOwner()? "Add photo" : "Send to Allen")+'</button></div>';
+}
+function viewer(e){
+  var own=D.isOwner(), j=D.job(e.jobId);
+  return '<div class="viewer"><div class="vt"><button data-act="closeModal">✕ Close</button><span style="flex:1"></span>'+(own && e.status!=="deleted"? '<button data-act="edit" data-id="'+e.id+'">✎ Edit</button>' : "")+(own && e.status==="pending"? '<button data-act="accept" data-id="'+e.id+'" style="background:#1f8a4d;border-color:#1f8a4d">✓ Accept</button>' : "")+'</div>'
+    +'<div class="vi"><img data-blob="'+e.blob+'" alt="'+H(e.caption)+'"></div><div class="vc"><b>'+H(D.catLabel(e))+'</b> · '+H(j? j.toolNumber : "")+'<div style="margin-top:4px">'+H(e.caption)+'</div><div style="font-size:12.5px;color:#9fb0c0;margin-top:6px">'+H(uname(e.by))+' · '+H(e.at? D.fmtWhen(e.at) : "waiting to send")+' · '+H(e.status)+(e.edits? " · edited" : "")+'</div></div></div>';
+}
+
+/* ---------- Allen: reject / edit / history ---------- */
+function rejectForm(e){
+  return '<h3>Reject</h3><div class="hint">'+H(D.entryTitle(e))+' from '+H(uname(e.by))+'. Your reason goes back to them.</div><div class="qchips" id="rjChips">'+["Already set that way","Talk to me first","Wrong job","Value looks wrong","Photo isn’t clear"].map(function(x){ return '<button data-act="rjChip">'+H(x)+'</button>'; }).join("")+'</div>'
+    +'<span class="fl">Reason</span><textarea class="inp" id="rjText" placeholder="Why not?"></textarea><div class="btnrow" style="margin-top:12px"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn danger" data-act="rejGo" data-id="'+e.id+'">Reject</button></div>';
+}
+function editForm(e){
+  var j=D.job(e.jobId), h='<h3>Edit '+(e.status==="accepted"? "(already accepted)" : "")+'</h3><div class="hint">'+H(D.entryTitle(e))+' from '+H(uname(e.by))+'. '+(e.status==="accepted"? "Saving also updates the job and its Settings log." : "")+' Every edit is written to the audit trail.</div>';
+  if(e.kind==="value" || e.kind==="robot"){ var key=D.entryKey(e); h+='<div class="fl">Was: '+H(D.entryOldText(e)||"blank")+'</div><div id="edRow" class="ms-sec open"><div class="ms-bd" style="display:block">'+rowHtml(j, key, D.clone(e["new"]), {})+'</div></div>'; }
+  if(e.kind==="robotExtra") h+='<span class="fl">Name</span><input class="inp" id="edName" value="'+H(e.name)+'"><span class="fl">Value</span><input class="inp" id="edValue" value="'+H(e.value)+'"><span class="fl">Unit</span><input class="inp" id="edUnit" value="'+H(e.unit||"")+'">';
+  if(e.kind==="note") h+='<span class="fl">Note</span><textarea class="inp" id="edText" style="min-height:120px">'+H(e.text)+'</textarea>';
+  if(e.kind==="photo") h+='<img id="edImg" data-blob="'+e.blob+'" style="width:100%;max-height:36vh;object-fit:contain;border-radius:10px;background:#111;margin-top:8px" alt=""><div class="btnrow" style="margin-top:8px"><button class="btn ghost sm" data-act="edReplace">↻ Replace photo</button><button class="btn dsoft sm" data-act="edDel" data-id="'+e.id+'">🗑 Delete photo</button></div>'
+    +'<span class="fl">Category</span><select class="inp" id="edCat" data-in="edCat">'+catOptions(e.cat)+'</select><div id="edOtherBox"'+(e.cat==="other"? "" : " hidden")+'><span class="fl">Category name</span><input class="inp" id="edOther" value="'+H(e.catLabel||"")+'"></div>'
+    +'<span class="fl">Caption</span><textarea class="inp" id="edCap">'+H(e.caption)+'</textarea>';
+  if(e.kind==="file") h+='<span class="fl">Caption</span><textarea class="inp" id="edCap">'+H(e.caption||"")+'</textarea>';
+  if(e.kind!=="note" && e.kind!=="photo" && e.kind!=="file") h+='<span class="fl">Why</span><input class="inp" id="edWhy" value="'+H(e.why||"")+'">';
+  h+='<span class="fl">Date of change</span><input type="date" class="inp" id="edDate" value="'+H(e.changeDate||"")+'"><span class="fl">Your note for the audit trail (optional)</span><input class="inp" id="edNote" placeholder="e.g. Fixed a typo — 60.0 not 600">';
+  return h+'<div class="btnrow" style="margin-top:12px"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn primary" data-act="edGo" data-id="'+e.id+'">Save</button></div>';
+}
+function histForm(e){ var L=D.db.audit.filter(function(a){ return a.entryId===e.id; }); return '<h3>History</h3><div class="hint">'+H(D.entryTitle(e))+'</div>'+auditList(L)+'<button class="btn primary w" style="margin-top:12px" data-act="closeModal">Close</button>'; }
+function staleForm(list){
+  return '<h3>⚠️ The job changed</h3><div class="hint">These were sent before the job changed. Accepting overwrites what the job says now.</div>'+list.map(function(e){ var st=D.stale(e); return '<div class="ecard pending"><div class="et">'+H(D.entryTitle(e))+'</div><div class="hint">'+H(uname(e.by))+' saw <b>'+H(D.entryOldText(e)||"blank")+'</b> and changed it to <b>'+H(D.entryNewText(e))+'</b>. The job now says <b>'+H(st? st.now : "")+'</b>.</div></div>'; }).join("")
+    +'<div class="btnrow" style="margin-top:12px"><button class="btn ghost" data-act="closeModal">Leave for later</button><button class="btn good" data-act="staleGo">Accept anyway</button></div>';
+}
+function confirmForm(title, body, act, label, danger){ return '<h3>'+H(title)+'</h3><div class="hint">'+body+'</div><div class="btnrow" style="margin-top:14px"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn '+(danger? "danger" : "primary")+'" data-act="'+act+'">'+H(label)+'</button></div>'; }
+
+/* ---------- actions ---------- */
+function E(t){ return D.entry(t.getAttribute("data-id")) || D.myOutbox().filter(function(x){ return x.id===t.getAttribute("data-id"); })[0]; }
+function shownPending(){ if(S.route.v==="job") return D.pending(S.route.jobId);
+  var f=S.filt; return D.db.entries.filter(function(e){ return e.status==="pending" && (!f.job || e.jobId===f.job) && (!f.by || e.by===f.by) && (!f.kind || kindOf(e)===f.kind); }); }
+function acceptMany(list){ var stale=[], n=0; list.forEach(function(e){ var r=D.accept(e); if(r.ok) n++; else if(r.stale) stale.push(e); });
+  render(); if(stale.length){ S.staleList=stale.map(function(e){ return e.id; }); openModal(staleForm(stale)); } if(n) toast("Accepted "+n+(stale.length? " · "+stale.length+" need a look" : "")); }
+function saveRow(el){ var j=job(), key=el.getAttribute("data-k"), v=readRow(el, j, key, D.draftVal(j, key)); D.draftSet(j.id, key, v); var d=D.draft(j.id); if(d) delete d.read[key]; D.presenceSet(j.id, "editing"); refreshRow(el, j, key); }
+var A={
+  viewAs:function(t){ viewAs(t.getAttribute("data-u")); },
+  signal:function(){ D.db.ui.online=!D.online(); D.save(); var n=D.online()? D.flushOutbox() : 0; render(); toast(D.online()? "Signal back"+(n? " — sent "+n+" waiting entr"+(n>1?"ies":"y") : "") : "No signal (pretend). What you log waits in your outbox.", 3500); },
+  reset:function(){ openModal(confirmForm("Start the demo over?", "Puts back the made-up jobs and entries and clears everything you did in the demo. Your real jobs aren’t touched — the demo never sees them.", "resetGo", "Start over", true)); },
+  resetGo:function(){ closeModal(function(){ busy(true, "Resetting…", "", 50); D.clearAll().then(function(){ D.db=null; return D.load(); }).then(function(){ busy(false); S.warned={}; S.nj=null; S.q=""; S.open={}; go({v:"home"}, true); toast("Demo reset"); }); }); },
+  go:function(t){ var v=t.getAttribute("data-v"); go({v:v}); },
+  back:function(){ if(S.depth>0) history.back(); else { var r={v:D.isOwner()? "jobs" : "home"}; leaving(r); S.route=r; history.replaceState({r:r, d:0}, ""); render(); window.scrollTo(0,0); } },
+  newJob:function(){ S.nj=null; go({v:"new"}); },
+  openJob:function(t){ var id=t.getAttribute("data-id"), tab=t.getAttribute("data-t"); closeModal(function(){ go({v:"job", jobId:id, tab:tab||(D.isOwner()? "overview" : "feed")}); }); },
+  tab:function(t){ var r={v:"job", jobId:S.route.jobId, tab:t.getAttribute("data-t")}; S.route=r; history.replaceState({r:r, d:S.depth}, ""); render(); },
+  closeModal:function(){ closeModal(); },
+  warnBack:function(){ closeModal(function(){ go({v:D.isOwner()? "jobs" : "home"}); }); },
+  addSheet:function(){ addSheet(); },
+  addPick:function(t){ var k=t.getAttribute("data-k"); closeModal(function(){
+    if(k==="settings" || k==="robot"){ A.tab({getAttribute:function(){ return k; }}); }
+    else if(k==="scan"){ A.tab({getAttribute:function(){ return "settings"; }}); A.scan(); }
+    else if(k==="photo"){ A.tab({getAttribute:function(){ return "photos"; }}); }
+    else if(k==="note"){ A.tab({getAttribute:function(){ return "notes"; }}); setTimeout(function(){ var n=$("#noteText"); if(n) n.focus(); }, 50); }
+    else if(k==="file"){ S.fileJob=job().id; $("#fFile").value=""; $("#fFile").click(); } }); },
+  sec:function(t){ var id=t.getAttribute("data-s"), el=t.closest(".ms-sec"); S.open[id]=!el.classList.contains("open"); render(); var n=$('[data-sec="'+id+'"]')||$('[data-s="'+id+'"]'); },
+  x4:function(t){ var row=t.closest(".ms-row"), key=row.getAttribute("data-k"); S.x4[key]=1; t.remove(); var info=row.querySelector(".info"); var x=document.createElement("div"); x.className="ms-x"; x.innerHTML='<span>4th value</span><input type="text" inputmode="decimal" autocomplete="off" class="msv" data-i="x" value="">'; row.insertBefore(x, info); x.querySelector("input").focus(); },
+  same:function(t){ var row=t.closest(".ms-row"); row.classList.toggle("same"); t.classList.toggle("on"); if(row.closest("#main")) saveRow(row); },
+  hasRobot:function(t){ var j=job(); D.draftSet(j.id, "job:hasRobot", t.getAttribute("data-on")==="1"); D.presenceSet(j.id, "editing"); render(); },
+  xAdd:function(){ var d=D.draftEnsure(job().id); d.extras.push({name:"", value:"", unit:""}); D.save(); render(); var L=$$(".xrow input[data-f=name]"); if(L.length) L[L.length-1].focus(); },
+  xDel:function(t){ var d=D.draftEnsure(job().id); d.extras.splice(+t.getAttribute("data-i"), 1); D.save(); render(); },
+  scan:function(){ S.scanJob=job().id; var f=$("#fScan"); f.value=""; f.click(); },
+  discard:function(){ var j=job(); openModal(confirmForm("Discard your draft?", "Throws away the "+D.draftCount(j)+" unsent change(s) on this phone for "+H(j.toolNumber)+". Nothing was sent, so Allen won’t see them.", "discardGo", "Discard", true)); },
+  discardGo:function(){ var j=job(); D.draftClear(j.id); closeModal(function(){ render(); toast("Draft discarded"); }); },
+  logIt:function(){ var j=job(), ch=D.draftChanges(j);
+    openModal('<h3>Log '+ch.length+' change'+(ch.length>1?"s":"")+'</h3><div class="card" style="margin-top:4px"><div class="card-bd">'+ch.map(function(c){ var lbl=c.key.indexOf("rbx:")===0? "Robot parameter “"+c.extra.name+"”" : D.keyLabel(j, c.key), o=c.key.indexOf("rbx:")===0? "new" : D.keyText(j, c.key, c.old), n=c.key.indexOf("rbx:")===0? c.extra.value+" "+(c.extra.unit||"") : D.keyText(j, c.key, c["new"]);
+      return '<div class="kv"><span class="l">'+H(lbl)+'</span><span class="v"><span style="color:var(--danger);text-decoration:line-through">'+H(o||"blank")+'</span> → <span style="color:var(--good)">'+H(n||"blank")+'</span></span></div>'; }).join("")+'</div></div>'
+      +'<span class="fl">Why? *</span><textarea class="inp" id="logWhy" placeholder="e.g. Sink mark on cavity 4"></textarea><span class="fl">Date of the change</span><input type="date" class="inp" id="logDate" value="'+D.today()+'">'
+      +(D.online()? "" : '<div class="banner warn"><span class="bi">🚫</span><div>No signal. These wait in your outbox and send themselves when the signal is back.</div></div>')
+      +'<div class="btnrow" style="margin-top:12px"><button class="btn ghost" data-act="closeModal">Back</button><button class="btn primary" data-act="logGo">'+(D.online()? "Send to Allen" : "Save to outbox")+'</button></div>'); },
+  logGo:function(){ var why=$("#logWhy").value.trim(), dt=$("#logDate").value||D.today(); if(!why){ $("#logWhy").focus(); toast("Say why — Allen needs the reason."); return; }
+    var j=job(), on=D.online(), n=D.logDraft(j, why, dt); D.presenceSet(j.id, "viewing");
+    closeModal(function(){ var r={v:"job", jobId:j.id, tab:"feed"}; S.route=r; history.replaceState({r:r, d:S.depth}, ""); render(); toast(on? "Sent "+n+" change"+(n>1?"s":"")+" to Allen" : "Saved "+n+" to your outbox"); }); },
+  photoCat:function(t){ S.ph={jobId:job().id, cat:t.getAttribute("data-c"), date:D.today()}; openModal(photoForm()); },
+  phTake:function(){ var f=$("#fPhotoCam"); f.value=""; f.click(); },
+  phPick:function(){ var f=$("#fPhoto"); f.value=""; f.click(); },
+  phPost:function(){ var p=S.ph, cap=$("#phCap").value.trim(), cat=$("#phCat").value, other=cat==="other"? $("#phOther").value.trim() : "";
+    if(!cap){ $("#phCap").focus(); toast("Add a caption — what does the photo show?"); return; } if(cat==="other" && !other){ $("#phOther").focus(); toast("Name the category"); return; }
+    var id=D.uid("b"); D.blobPut(id, p.blob).then(function(){ var o=D.post({jobId:p.jobId, kind:"photo", cat:cat, catLabel:other, caption:cap, blob:id, changeDate:$("#phDate").value||D.today()}); if(D.isOwner()) D.accept(o, true);
+      if(other) D.rememberTyped("photoOther", other); URL.revokeObjectURL(p.url); S.ph=null; closeModal(function(){ render(); toast(D.isOwner()? "Photo added" : D.online()? "Photo sent to Allen" : "Photo saved to your outbox"); }); }); },
+  viewPhoto:function(t){ var e=E(t); if(!e || !e.blob) return; openModal(viewer(e), "full"); },
+  openFile:function(t){ var e=E(t); D.blobUrl(e.blob).then(function(u){ if(u) window.open(u, "_blank"); }); },
+  chipTog:function(t){ t.classList.toggle("on"); },
+  postNote:function(){ var tx=$("#noteText").value.trim(); if(!tx){ $("#noteText").focus(); return; }
+    var o=D.post({jobId:job().id, kind:"note", text:tx, about:$$("#noteAbout button.on").map(function(b){ return b.getAttribute("data-v"); }), changeDate:$("#noteDate").value||D.today()}); if(D.isOwner()) D.accept(o, true);
+    render(); toast(D.isOwner()? "Note added" : D.online()? "Note sent to Allen" : "Note saved to your outbox"); },
+  accept:function(t){ var e=E(t), r=D.accept(e); if(r.stale){ S.staleList=[e.id]; openModal(staleForm([e])); return; }
+    var go2=function(){ render(); toast("Accepted"+(r.run? " · Settings log Run "+r.run.n+(r.run.crew? " (From crew)" : "") : "")); }; if(S.modal) closeModal(go2); else go2(); },
+  staleGo:function(){ var L=(S.staleList||[]).map(D.entry).filter(Boolean); L.forEach(function(e){ D.accept(e, true); }); S.staleList=null; closeModal(function(){ render(); toast("Accepted "+L.length); }); },
+  acceptAll:function(){ acceptMany(shownPending()); },
+  reject:function(t){ openModal(rejectForm(E(t))); },
+  rjChip:function(t){ var x=$("#rjText"); x.value=t.textContent; $$("#rjChips button").forEach(function(b){ b.classList.toggle("on", b===t); }); },
+  rejGo:function(t){ var e=E(t); D.reject(e, $("#rjText").value.trim()); closeModal(function(){ render(); toast("Rejected — "+uname(e.by)+" will see your reason"); }); },
+  withdraw:function(t){ var e=E(t); D.withdraw(e); render(); toast("Withdrawn"); },
+  entryHist:function(t){ openModal(histForm(E(t))); },
+  edit:function(t){ var e=E(t); S.ed={id:e.id, blob:null}; openModal(editForm(e)); },
+  edReplace:function(){ S.edReplacing=true; var f=$("#fPhoto"); f.value=""; f.click(); },
+  edDel:function(t){ var e=E(t); openModal('<h3>Delete this photo?</h3><div class="hint">“'+H(e.caption)+'” from '+H(uname(e.by))+'. It’s removed from the job; the audit trail keeps a record that it existed and who deleted it.</div><span class="fl">Reason (optional)</span><input class="inp" id="delWhy" placeholder="e.g. Blurry, retaken"><div class="btnrow" style="margin-top:12px"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn danger" data-act="delGo" data-id="'+e.id+'">Delete</button></div>'); },
+  delGo:function(t){ var e=E(t); D.removePhoto(e, $("#delWhy").value.trim()); closeModal(function(){ render(); toast("Photo deleted · logged"); }); },
+  edGo:function(t){ var e=E(t), j=D.job(e.jobId), patch={}, v=function(id){ var x=$("#"+id); return x? x.value : null; };
+    if(e.kind==="value" || e.kind==="robot"){ var row=$("#edRow [data-k]"); patch["new"]=readRow(row, j, D.entryKey(e), e["new"]); }
+    if(e.kind==="robotExtra"){ patch.name=v("edName").trim()||e.name; patch.value=v("edValue").trim(); patch.unit=v("edUnit").trim(); }
+    if(e.kind==="note") patch.text=v("edText");
+    if(e.kind==="photo"){ patch.cat=v("edCat"); patch.catLabel=patch.cat==="other"? (v("edOther")||"").trim() : ""; patch.caption=v("edCap").trim(); if(S.ed && S.ed.blob) patch.blob=S.ed.blob; }
+    if(e.kind==="file") patch.caption=v("edCap").trim();
+    if(v("edWhy")!=null) patch.why=v("edWhy").trim(); patch.changeDate=v("edDate")||e.changeDate;
+    var oldBlob=e.blob, ch=D.edit(e, patch, (v("edNote")||"").trim()); if(ch && patch.blob && oldBlob && oldBlob!==patch.blob) D.blobDel(oldBlob);
+    S.ed=null; closeModal(function(){ render(); toast(ch? "Saved · written to the audit trail" : "No changes"); }); },
+  acceptJob:function(t){ var j=D.job(t.getAttribute("data-id")); D.acceptJob(j); render(); toast(j.toolNumber+" added to your jobs"); },
+  rejectJob:function(t){ var j=D.job(t.getAttribute("data-id")), dc=D.dupCheck(j, j.id); openModal('<h3>Reject job '+H(j.toolNumber)+'?</h3><div class="qchips" id="rjChips">'+(dc.matches.length? ['Duplicate of '+dc.matches[0].job.toolNumber] : []).concat(["Not our job","Wrong tooling number"]).map(function(x){ return '<button data-act="rjChip">'+H(x)+'</button>'; }).join("")+'</div><span class="fl">Reason</span><textarea class="inp" id="rjText"></textarea><div class="btnrow" style="margin-top:12px"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn danger" data-act="rjJobGo" data-id="'+j.id+'">Reject job</button></div>'); },
+  rjJobGo:function(t){ var j=D.job(t.getAttribute("data-id")); D.rejectJob(j, $("#rjText").value.trim()); closeModal(function(){ render(); toast("Job rejected"); }); },
+  stat:function(t){ S.filt.status=t.getAttribute("data-s"); render(); },
+  pdfOpt:function(t){ var k=t.getAttribute("data-k"); S.pdf[k]=!S.pdf[k]; render(); },
+  pdfShare:function(){ pdfDo("share"); }, pdfPrint:function(){ pdfDo("print"); }, pdfSave:function(){ pdfDo("save"); },
+  sugDel:function(t){ var f=t.getAttribute("data-f"), val=t.getAttribute("data-v"), L=D.db.sug.hidden[f]||(D.db.sug.hidden[f]=[]); if(L.indexOf(val)<0) L.push(val); D.db.sug.add[f]=(D.db.sug.add[f]||[]).filter(function(x){ return x!==val; }); D.audit("allen", "", "", "list", "Removed “"+val+"” from the "+D.SUG_FIELDS[f]+" list"); D.save(); render(); },
+  sugBack:function(t){ var f=t.getAttribute("data-f"), val=t.getAttribute("data-v"); D.db.sug.hidden[f]=(D.db.sug.hidden[f]||[]).filter(function(x){ return x!==val; }); D.save(); render(); },
+  sugAdd:function(t){ var f=t.getAttribute("data-f"), x=$("#sug-"+f), val=x.value.trim(); if(!val) return; (D.db.sug.add[f]||(D.db.sug.add[f]=[])).push(val); D.db.sug.hidden[f]=(D.db.sug.hidden[f]||[]).filter(function(y){ return y.toLowerCase()!==val.toLowerCase(); }); D.audit("allen", "", "", "list", "Added “"+val+"” to the "+D.SUG_FIELDS[f]+" list"); D.save(); render(); toast("Added"); },
+  flush:function(){ var n=D.flushOutbox(); render(); toast("Sent "+n); },
+  njType:function(t){ S.nj.machineType=t.getAttribute("data-t"); $$('[data-act="njType"]').forEach(function(b){ b.classList.toggle("on", b===t); }); },
+  njRobot:function(t){ S.nj.hasRobot=t.getAttribute("data-on")==="1"; $$('[data-act="njRobot"]').forEach(function(b){ b.classList.toggle("on", b===t); }); },
+  njCreate:function(){ var f=S.nj, dc=D.dupCheck(f); if(dc.block) return;
+    if(dc.matches.length) return openModal('<h3>⚠️ Is this one of these jobs?</h3><div class="hint">Possible matches for '+H(f.toolNumber)+' · '+H(f.partName)+':</div>'+dc.matches.map(function(m){ return '<div class="ecard"><div class="et">'+H(m.job.toolNumber)+' · '+H(m.job.partName)+'</div><div class="hint">'+H(m.job.partNumbers.join(", "))+' · '+H(m.job.customer)+' · machine '+H(m.job.machineNumber)+'</div><div class="hint" style="color:#8a4200">'+H(m.why.join(" · "))+'</div><div class="eacts"><button class="btn primary sm" data-act="openJob" data-id="'+m.job.id+'">Open existing job</button></div></div>'; }).join("")
+      +'<div class="btnrow" style="margin-top:12px"><button class="btn ghost" data-act="closeModal">Back</button><button class="btn dsoft" data-act="njAnyway">Create anyway</button></div><div class="hint" style="margin-top:6px">“Create anyway” tells Allen you saw these matches.</div>');
+    makeJob(false); },
+  njAnyway:function(){ closeModal(function(){ makeJob(true); }); },
+  busyHide:function(){ busy(false); }
+};
+function makeJob(overrode){ var f=S.nj, j=D.createJob({toolNumber:f.toolNumber, partName:f.partName, partNumber:f.partNumber, customer:f.customer, machineNumber:f.machineNumber, machineType:f.machineType, hasRobot:f.hasRobot, overrode:overrode});
+  S.nj=null; go({v:"job", jobId:j.id, tab:D.isOwner()? "overview" : "settings"}, true); toast(D.isOwner()? "Job started" : "Job started — Allen will see it in his inbox"); }
+
+document.addEventListener("click", function(ev){ var t=ev.target.closest("[data-act]"); if(!t) return; var f=A[t.getAttribute("data-act")]; if(!f) return; ev.preventDefault(); try{ f(t, ev); }catch(e){ console.error(e); toast("Something went wrong: "+e.message, 4000); } });
+document.addEventListener("input", function(ev){ var t=ev.target, k=t.getAttribute("data-in");
+  if(k==="q"){ S.q=t.value; $("#jobList").innerHTML=jobCards(); hydrate($("#jobList")); return; }
+  if(k==="filt"){ S.filt[t.getAttribute("data-k")]=t.value; render(); return; }
+  if(k==="audit"){ S.audit[t.getAttribute("data-k")]=t.value; render(); return; }
+  if(k==="nj"){ S.nj[t.getAttribute("data-k")]=t.value; dupLive(); return; }
+  if(k==="phCat"){ S.ph.cat=t.value; $("#phOtherBox").hidden=t.value!=="other"; return; }
+  if(k==="edCat"){ $("#edOtherBox").hidden=t.value!=="other"; return; }
+  if(t.hasAttribute("data-x")){ var d=D.draftEnsure(job().id), x=d.extras[+t.getAttribute("data-x")]; if(x){ x[t.getAttribute("data-f")]=t.value; d.at=Date.now(); D.save(); D.presenceSet(job().id, "editing"); var ab=$("#actbar"); if(ab) ab.outerHTML=actBar(job()); } return; }
+  var row=t.closest("[data-k]"); if(row && row.closest("#main") && S.route.v==="job" && !D.isOwner()) saveRow(row);
+});
+$("#fScan").addEventListener("change", function(){ var L=Array.prototype.slice.call(this.files||[]); if(L.length) runScan(L); });
+function gotPhoto(file){ if(!file) return; busy(true, "Getting the photo ready…", "", 50);
+  resizeImg(file).then(function(b){ busy(false);
+    if(S.edReplacing){ S.edReplacing=false; var id=D.uid("b"); return D.blobPut(id, b).then(function(){ S.ed.blob=id; D.blobUrl(id).then(function(u){ var im=$("#edImg"); if(im) im.src=u; }); toast("New photo ready — tap Save"); }); }
+    S.ph.blob=b; S.ph.url=URL.createObjectURL(b); openModal(photoForm());
+  }).catch(function(e){ busy(false); toast(e.message, 4000); }); }
+$("#fPhotoCam").addEventListener("change", function(){ gotPhoto(this.files && this.files[0]); });
+$("#fPhoto").addEventListener("change", function(){ gotPhoto(this.files && this.files[0]); });
+$("#fFile").addEventListener("change", function(){ var f=this.files && this.files[0]; if(!f) return; if(f.size>15*1048576){ toast("That file is over 15 MB"); return; }
+  S.file=f; openModal('<h3>📎 '+H(f.name)+'</h3><div class="hint">'+H(fmtSize(f.size))+'</div><span class="fl">What is it? *</span><textarea class="inp" id="fCap" placeholder="e.g. Mold drawing from the customer"></textarea><div class="btnrow" style="margin-top:12px"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn primary" data-act="fileGo">'+(D.isOwner()? "Add file" : "Send to Allen")+'</button></div>'); });
+A.fileGo=function(){ var f=S.file, cap=$("#fCap").value.trim(); if(!cap){ $("#fCap").focus(); return; } var id=D.uid("b");
+  D.blobPut(id, f).then(function(){ var o=D.post({jobId:S.fileJob||job().id, kind:"file", name:f.name, size:f.size, mime:f.type, caption:cap, blob:id}); if(D.isOwner()) D.accept(o, true); S.file=null; closeModal(function(){ render(); toast("File "+(D.isOwner()? "added" : D.online()? "sent to Allen" : "saved to your outbox")); }); }); };
+
+/* ---------- start ---------- */
+D.load().then(function(seeded){
+  var u=D.db.ui.user, r=(D.db.ui.routes||{})[u]||{v:D.isOwner()? "inbox" : "home"}; if(r.v==="job" && !D.job(r.jobId)) r={v:"home"}; if(r.v==="new") r={v:"home"};
+  S.route=r; history.replaceState({r:r, d:S.depth}, ""); render();
+  if(seeded) toast("Demo loaded with made-up jobs. Switch who you are at the top.", 4500);
+}).catch(function(e){ $("#boot").innerHTML='<b>Couldn’t start the demo</b>'+H(e && e.message || e); console.error(e); });
+if("serviceWorker" in navigator && location.protocol==="https:") navigator.serviceWorker.register("sw.js", {scope:"./"}).catch(function(){});
+document.addEventListener("visibilitychange", function(){ if(document.visibilityState==="hidden" && D.db) D.saveNow(); });
+})();

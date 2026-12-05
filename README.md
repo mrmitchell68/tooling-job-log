@@ -19,6 +19,16 @@ tests/                 Playwright end-to-end tests (test.py, test_refsheet.py, t
 
 All URLs are relative, so it runs from any path: `https://<user>.github.io/<repo>/`, a subfolder, or localhost.
 
+## What's new in 2.9.11 — Crew demo (sample only)
+
+A **sample** of the two-way crew app, with made-up jobs only: https://mrmitchell68.github.io/tooling-job-log/crew-demo/
+
+- Nothing in the demo touches your real jobs, photos or Firebase. It keeps its own demo data in this browser ("tjlCrewDemo") and can be reset from the top bar.
+- **View as** Ortiz, Sam Lee or Allen. Crew log dated entries (settings changes with old vs new, robot steps 01–03 and 08–13, photos with captions in 8 categories, notes, files, new jobs); Allen accepts, rejects or edits them. Accepted settings go into the job's Settings log marked "From crew". Every action is in the audit trail.
+- **Scan reader** in the crew Machine settings: the same on-phone reader as the main app (TMC, Yizumi, robot step list, paper sheet). No AI reader and no API key. Unread fields stay blank; read ones are highlighted for checking.
+- **Active-job warning** when someone else has the job open; **duplicate check** on tooling number, part number and name.
+- Main app: only the version and the service worker (it now leaves `/crew-demo/` alone). Update the main app to 2.9.11 before opening the demo link.
+
 ## What's new in 2.9.10 — Crew photos and drawings
 
 Needs the Firebase **Blaze** plan (Cloud Storage, bucket `tooling-job-log.firebasestorage.app`).
