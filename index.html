@@ -778,6 +778,61 @@ details.card>summary{list-style:none;cursor:pointer}details.card>summary::-webki
 .ps-ms{columns:1;padding:0 10px}
 .ps-ms .ms-sheet{padding:4px 0}
 
+/* ---- v2.9.9 Crew sharing (Option C: notes-first change feed) ---- */
+.crew-badge{display:inline-flex;align-items:center;gap:3px;background:var(--danger);color:#fff;font-size:11.5px;font-weight:800;border-radius:999px;padding:2px 8px;white-space:nowrap}
+.cf-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px}
+.cf-tabs .btn{min-height:46px}
+.crew-feed{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.cf-item{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:10px 12px;box-shadow:var(--shadow);display:block;width:100%;text-align:left}
+.cf-item.new{border-color:var(--primary);background:var(--primary-dim)}
+.cf-hd{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.cf-when{margin-left:auto;font-size:12px;color:var(--text-faint);white-space:nowrap}
+.cf-job{font-size:13px;color:var(--text-dim);margin-top:3px}
+.cf-set{font-family:'Barlow Condensed',sans-serif;font-size:20px;font-weight:700;margin-top:4px;line-height:1.1}
+.cf-val{font-weight:700;font-size:15.5px}
+.cf-why{font-size:14px;color:var(--text-dim);margin-top:3px;white-space:pre-wrap}
+.cf-ack{margin-top:7px;font-size:13px;border:1px dashed var(--border);border-radius:8px;padding:6px 9px;color:var(--text-dim);background:var(--surface-2)}
+.cchip{font-size:11px;font-weight:800;letter-spacing:.03em;padding:2px 8px;border-radius:999px;background:var(--surface-2);color:var(--text-dim);border:1px solid var(--border);white-space:nowrap}
+.cchip.warn{background:var(--warn-dim);color:var(--warn);border-color:transparent}
+.cchip.ok{background:var(--good-dim);color:var(--good);border-color:transparent}
+.crew-reply{margin-top:8px;min-height:44px;font-size:15px}
+.crew-acked summary{cursor:pointer;font-weight:700;color:var(--primary);padding:6px 2px;min-height:40px;display:flex;align-items:center}
+.crew-acked .cf-item{margin-top:8px}
+.crew-me{display:flex;align-items:center;gap:10px}
+.crew-me .grow,.crew-person .grow,.crew-step .grow,.crew-sync .grow,.crew-jobhd .grow{flex:1;min-width:0}
+.crew-av{width:40px;height:40px;border-radius:50%;background:var(--primary-dim);color:var(--primary);font-weight:800;font-size:13.5px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.crew-step{display:flex;align-items:center;gap:10px;border:1px solid var(--border);border-radius:12px;padding:10px;margin-top:8px}
+.crew-step .n{width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.crew-step.done .n{background:var(--good)}
+.crew-step .btn:disabled{opacity:.45}
+.crew-sync{display:flex;align-items:center;gap:10px;margin-top:12px}
+.crew-link{margin-top:12px;border:1px solid var(--border);border-radius:12px;padding:10px;background:var(--surface-2)}
+.crew-url{font-weight:700;color:var(--primary);overflow-wrap:anywhere;margin:2px 0 8px}
+.crew-row{display:grid;grid-template-columns:1fr;gap:8px}
+.crew-people{margin-top:6px}
+.crew-person{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--border)}
+.crew-person:first-child{border-top:0}
+.crew-person.wait{background:var(--warn-dim);margin:0 -12px;padding:10px 12px}
+.crew-person.off{opacity:.7}
+.crew-person .smallbtn+.smallbtn{margin-left:4px}
+.crew-orph{margin-top:10px;border:1px solid var(--warn);border-radius:12px;padding:10px;background:var(--warn-dim)}
+.crew-err{color:var(--danger);font-weight:700;margin:8px 2px}
+.crew-auth{max-width:440px;margin:0 auto;padding-top:5vh}
+.crew-auth .card{margin-top:16px}
+.crew-brand{text-align:center;margin:8px 0 18px}
+.crew-brand .eyebrow{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-faint);font-weight:700}
+.crew-brand .title{font-family:'Barlow Condensed',sans-serif;font-size:34px;font-weight:700;color:var(--primary);line-height:1;margin-top:4px}
+.crew-wait h3{margin:0 0 6px;font-size:22px}
+.crew-soon{text-align:center}.crew-soon .big{font-size:44px}.crew-soon h3{margin:4px 0 6px;font-size:22px}
+.crew-jobhd{display:flex;align-items:center;gap:10px}
+.crew-row3{display:flex;gap:8px;align-items:flex-end}
+.crew-row3 .field{flex:1;min-width:0}.crew-row3 .field.unit{flex:0 0 74px}
+.crew-row3 .arr{font-weight:800;color:var(--text-dim);padding-bottom:24px}
+.crew-sign{background:var(--surface-2);border:1px dashed var(--border);border-radius:10px;padding:8px 10px;font-size:13.5px;color:var(--text-dim)}
+.bottombar.crew-bb{grid-template-columns:repeat(3,1fr)}
+.bottombar.crew-bb button.on{background:var(--primary-dim);color:var(--primary)}
+body.crew-mode .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+
 </style>
 </head>
 <body>
@@ -802,7 +857,10 @@ details.card>summary{list-style:none;cursor:pointer}details.card>summary::-webki
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.9.8";
+var APP_VERSION = "2.9.9";
+// v2.9.9: the same code also runs the crew viewer (./crew/), view-only. CREW is set by crew/index.html before this script runs.
+var CREW = window.TJL_CREW===true;
+var ASSET = (typeof window.__TJL_ASSET_BASE==="string")? window.__TJL_ASSET_BASE : "";   // "../" in the crew viewer
 // Public OAuth client id (not a secret). Web client, authorized JavaScript origins:
 //   https://mrmitchell68.github.io   and   http://localhost:8766
 // Leave empty until that client exists — Save-to-Drive is hidden and the button uses the Android share sheet.
@@ -863,10 +921,10 @@ function debounce(fn, ms){ var t; return function(){ var a=arguments; clearTimeo
 /* ---------- storage ---------- */
 function lsGet(k, def){ try{ var r=localStorage.getItem(k); return r? JSON.parse(r) : def; }catch(e){ return def; } }
 function lsSet(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(e){ showToast("Couldn't save — phone storage may be full. Export a backup.", {err:true}); return false; } }
-function saveJobs(){ lsSet(K.jobs, state.jobs); }
+function saveJobs(){ if(CREW) return; lsSet(K.jobs, state.jobs); crewDirty(); }
 var saveJobsSoon = debounce(saveJobs, 250);
-function saveTemplates(){ lsSet(K.tpl, state.templates); }
-function saveMeta(){ return lsSet(K.meta, state.meta); }
+function saveTemplates(){ if(CREW) return; lsSet(K.tpl, state.templates); }
+function saveMeta(){ if(CREW) return true; return lsSet(K.meta, state.meta); }
 function getJob(id){ return state.jobs.find(function(j){ return j.id===id; }) || null; }
 function curJob(){ return state.route.id ? getJob(state.route.id) : null; }
 function touch(job){ job.updatedAt = nowIso(); if(job.example===true && !job._touched){ job._touched=true; } }
@@ -1247,7 +1305,7 @@ function duplicateJob(job){
 }
 
 /* ---------- Machine settings (setup sheet: Clamp, Ejection, Injection, Charging, Temperature, Production) ---------- */
-var MS_DIGITS_URL="vendor/digits.json";
+var MS_DIGITS_URL=ASSET+"vendor/digits.json";
 /* ---------- Machine Settings (machine setup sheet: Clamp / Ejection / Injection / Charging / Temperature / Production) ---------- */
 // staged sections: each parameter has up to 3 values (stage 1/2/3) + an optional 4th written after a slash ("0/70")
 var MS_DEFS = [
@@ -4180,7 +4238,7 @@ function loadScript(src, globalName){
   return libP[src];
 }
 // v2.3.12: pdf.js 3.11.174 is kept in vendor/ (same build as the CDN copy) so PDFs open even when the CDN is slow; CDN is the fallback
-var PDFJS_LOCAL = {lib:"vendor/pdf.min.js", worker:"vendor/pdf.worker.min.js"}, pdfFrom = "";
+var PDFJS_LOCAL = {lib:ASSET+"vendor/pdf.min.js", worker:ASSET+"vendor/pdf.worker.min.js"}, pdfFrom = "";
 function pdfLib(){
   return loadScript(PDFJS_LOCAL.lib, "pdfjsLib").then(function(l){ if(!pdfFrom) pdfFrom="local"; return l; }, function(){
     return loadScript(CDN.pdf, "pdfjsLib").then(function(l){ if(!pdfFrom) pdfFrom="cdn"; return l; });
@@ -4965,6 +5023,7 @@ function parseRoute(){
   if(p[0]==="templates" && p[1] && p[2]==="ms") return {view:"tplms", tid:decodeURIComponent(p[1])};
   if(p[0]==="templates") return {view:"templates"};
   if(p[0]==="settings") return {view:"settings"};
+  if(CREW && (p[0]==="jobs" || p[0]==="account")) return {view:p[0]};
   if(p[0]==="new") return {view:"list", openNew:true};
   return {view:"list"};
 }
@@ -4975,7 +5034,7 @@ function onRoute(){
   if(CE) ceClose(false, true); // navigating away (e.g. Android back) discards an open clean-up
   if(state.route.view==="arrange" && (r.view!=="arrange" || r.id!==state.route.id)) arrLeave();
   state.route = r; state.modal=null; state.editSec={};
-  if(r.id && !getJob(r.id)){ state.route={view:"list"}; history.replaceState(null,"","#/"); }
+  if(r.id && !getJob(r.id) && (!CREW || crew.jobsLoaded)){ state.route={view:"list"}; history.replaceState(null,"","#/"); }
   if(r.view==="tplms" && !state.templates.some(function(t){ return t.id===r.tid; })){ state.route={view:"templates"}; history.replaceState(null,"","#/templates"); }
   if(r.openNew){ state.route={view:"list"}; history.replaceState(null,"","#/"); state.modal={type:"newJob"}; }
   if(state.route.view==="setup") requestWake();
@@ -4987,6 +5046,7 @@ function render(){
   var v = state.route.view, html="";
   if(arrDrag) arrAbort();
   document.body.classList.toggle("setup", v==="setup");
+  if(CREW) html=crewView(); else
   if(v==="detail") html=viewDetail(); else if(v==="setup") html=viewSetup(); else if(v==="log") html=viewLog(); else if(v==="slog") html=viewSlog(); else if(v==="drawings") html=viewDrawings();
   else if(v==="print") html=viewPrint(); else if(v==="arrange") html=viewArrange(); else if(v==="templates") html=viewTemplates(); else if(v==="tplms") html=viewTplMs(); else if(v==="settings") html=viewSettings();
   else html=viewList();
@@ -4994,7 +5054,7 @@ function render(){
   $("app").querySelectorAll("textarea[data-auto]").forEach(autosize);
   hydratePhotos($("app"));
   if(v==="arrange") arrBind();
-  if(v==="detail" && curJob()) fillMissingBox(curJob());
+  if(v==="detail" && !CREW && curJob()) fillMissingBox(curJob());
   if(v==="print"){ fitSheet(); if(document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ if(state.route.view==="print") fitSheet(); }); }
   renderOverlay();
 }
@@ -5069,7 +5129,8 @@ function jobListHtml(jobs){
     h += '<div class="thumb">'+thumb+'</div><div class="jm"><div class="tool">'+esc(j.toolNumber||"No tool #")+(j.example?' <span class="exbadge">Example</span>':'')+'</div>';
     h += '<div class="part">'+esc(j.partName||"Untitled part")+'</div><div class="sub">'+esc(sub||"—")+'</div>';
     h += '<div class="sub">'+(j.status==="setup" && sp.total? '🔧 Setup '+sp.done+'/'+sp.total+' · ' : '')+'Updated '+esc(ago(j.updatedAt))+'</div></div>';
-    h += '<div class="jright">'+statusPill(j.status)+'<button class="star'+(j.pinned?' on':'')+'" data-act="pin" data-id="'+esc(j.id)+'" aria-label="'+(j.pinned?'Unpin':'Pin')+'">'+(j.pinned?'★':'☆')+'</button></div></div>';
+    var cn = CREW? 0 : openNotesFor(j.id).length;
+    h += '<div class="jright">'+statusPill(j.status)+(cn? '<span class="crew-badge" title="New crew notes">💬 '+cn+'</span>' : '')+'<button class="star'+(j.pinned?' on':'')+'" data-act="pin" data-id="'+esc(j.id)+'" aria-label="'+(j.pinned?'Unpin':'Pin')+'">'+(j.pinned?'★':'☆')+'</button></div></div>';
   });
   return h + '</div>';
 }
@@ -5089,7 +5150,7 @@ function viewDetail(){
   h += '<div class="full"><span class="fl">Status</span><div class="seg">'+STATUSES.map(function(s){ return '<button class="'+s.k+(j.status===s.k?' sel':'')+'" data-act="setStatus" data-v="'+s.k+'">'+esc(s.label)+'</button>'; }).join("")+'</div></div>';
   h += '</div></div></div>';
   h += datalists();
-  h += '<div id="pendingBox">'+pendingHtml(j)+'</div><div id="missingBox"></div>';
+  h += '<div id="pendingBox">'+pendingHtml(j)+'</div><div id="crewNotesBox">'+crewOwnerNotesHtml(j)+'</div><div id="missingBox"></div>';
   j.sections.forEach(function(s, si){ h += sectionHtml(j, s, si); });
   h += msCardHtml(j);
   h += photosHtml(j);
@@ -5598,17 +5659,19 @@ function processSheetHtml(j){
 function viewPrint(){
   var j = curJob(); if(!j) return viewList();
   var lay = printLayout(), n=(j.photos||[]).length, pages = lay==="reference" ? 1+Math.ceil(Math.max(0,n-rsP1Count())/rsPerCont())+(msHas(j.machineSettings)?1:0)+slPagesN(j)+dwPagesN(j) : 0;
-  var h = topbar(backBtn("#/job/"+j.id, j.toolNumber||"Job"), "Print / share", lay==="traveler"?"Manufacturing traveler":lay==="reference"?"Mold / job reference sheet":"Process sheet", "");
+  var h = topbar(backBtn(CREW? "#/jobs" : "#/job/"+j.id, CREW? "Jobs" : j.toolNumber||"Job"), CREW? (j.toolNumber||"Job")+" · Print" : "Print / share", lay==="traveler"?"Manufacturing traveler":lay==="reference"?"Mold / job reference sheet":"Process sheet", "");
+  if(CREW) h += crewTabs(j, "print");
   h += '<div class="seg no-print" style="grid-template-columns:1fr 1fr 1fr;margin-top:12px" role="tablist" aria-label="Sheet layout"><button class="active'+(lay==="traveler"?' sel':'')+'" data-act="setLayout" data-v="traveler" role="tab" aria-selected="'+(lay==="traveler")+'">🧾 Traveler</button><button class="active'+(lay==="reference"?' sel':'')+'" data-act="setLayout" data-v="reference" role="tab" aria-selected="'+(lay==="reference")+'">📋 Reference sheet</button><button class="active'+(lay==="process"?' sel':'')+'" data-act="setLayout" data-v="process" role="tab" aria-selected="'+(lay==="process")+'">⚙️ Process sheet</button></div>';
   if(lay==="reference") h += '<div class="no-print" style="margin-top:10px"><div class="faint" style="font-weight:700;margin:0 2px 4px">Photo layout</div><div class="seg" style="grid-template-columns:repeat(4,1fr)" role="tablist" aria-label="Photo layout">'+PHOTO_LAYOUTS.map(function(o){ var on=photoLayout()===o[0]; return '<button class="active'+(on?' sel':'')+'" data-act="setPhotoLayout" data-v="'+o[0]+'" role="tab" aria-selected="'+on+'">'+o[1]+'</button>'; }).join("")+'</div></div>';
   if(lay==="traveler") h += '<p class="faint no-print" style="margin:6px 2px 0">Part info, material &amp; process, supplies, instructions, QC, packaging, sign-off, machine settings, and photos as 2″ squares (3 per row, up to 12 per page) · Letter · '+'<span id="tvPageCount">…</span>. Branding: ⚙️ Settings.</p>'; else
   h += '<p class="faint no-print" style="margin:6px 2px 0">'+(lay==="reference"? 'Photos ('+n+'), part info, material &amp; process, supplies, packaging, instructions, QC &amp; any other specs · Letter · <span id="rsPageCount">'+pages+' page'+(pages>1?'s':'')+'</span>. Branding: ⚙️ Settings.' : 'Specs, temperatures, pressures, setup steps and recent runs.')+'</p>';
   h += pdfNameBoxHtml(j, lay);
   h += '<div class="btnrow no-print" style="margin-top:12px"><button class="btn primary tall" data-act="sharePdf" id="sharePdfBtn">📤 Share PDF</button><button class="btn ghost tall" data-act="print">🖨️ Print / Save PDF</button></div>';
-  if(n) h += '<button class="btn ghost block no-print" style="margin-top:8px" data-act="arrangeOpen">↕ Arrange photos ('+n+') — order, labels, pictures</button>';
-  h += '<button class="btn ghost block no-print" style="margin-top:8px" data-act="go" data-hash="#/job/'+esc(j.id)+'/drawings" id="dwPrintBtn">📐 Mold drawings'+(dwHas(j)? ' ('+dwPagesN(j)+' page'+(dwPagesN(j)>1?'s':'')+' after the reference page)' : ' — add a PDF or photo')+'</button>';
+  if(n && !CREW) h += '<button class="btn ghost block no-print" style="margin-top:8px" data-act="arrangeOpen">↕ Arrange photos ('+n+') — order, labels, pictures</button>';
+  if(!CREW) h += '<button class="btn ghost block no-print" style="margin-top:8px" data-act="go" data-hash="#/job/'+esc(j.id)+'/drawings" id="dwPrintBtn">📐 Mold drawings'+(dwHas(j)? ' ('+dwPagesN(j)+' page'+(dwPagesN(j)>1?'s':'')+' after the reference page)' : ' — add a PDF or photo')+'</button>';
   h += '<div class="btnrow no-print" style="margin-top:8px"><button class="btn ghost" data-act="shareText">📤 Share text</button><button class="btn ghost" data-act="copyText">📋 Copy summary</button></div>';
-  h += '<button class="btn ghost block no-print" style="margin-top:8px" data-act="exportJob">💾 Export job file</button>';
+  if(!CREW) h += '<button class="btn ghost block no-print" style="margin-top:8px" data-act="exportJob">💾 Export job file</button>';
+  if(CREW) h = h.replace(/ Branding: ⚙️ Settings\./g, "");
   h += '<p class="faint no-print" style="margin:8px 2px 0">Share PDF opens your phone’s share menu (Acrobat, Gmail, Drive and more). Print / Save PDF still works the same as before.</p>';
   h += '<div class="sheetwrap'+(lay!=="process"?' ref':'')+'" id="printArea">'+printSheetHtml(j, lay)+'</div>';
   return h;
@@ -5679,6 +5742,7 @@ function viewSettings(){
     ? 'Scans can be saved straight into <b>DCT / Building Material</b>. The first time, Google asks you to sign in. If this app cannot see that folder yet, choose <b>Building Material</b> once.'
     : 'Drive save needs a one-time Google setup. Until then, <b>Share to Google Drive</b> uses the Android share sheet so you can drop the scan in DCT / Building Material today.')+'</p>'+
     '<label class="prefrow"><input type="checkbox" id="prefDriveCopy" data-meta-bool="driveCopy"'+(state.meta.driveCopy===false?'':' checked')+'><span>Send a Drive copy after each scan<small>'+(GOOGLE_CLIENT_ID?'Uploads the original into DCT / Building Material':'Shows Share to Google Drive after each scan (tap it, then DCT → Building Material)')+'</small></span></label></div></div>';
+  h += crewCardHtml();
   h += '<div class="card"><div class="sec-hd"><h2>Backup</h2></div><div class="card-bd">';
   h += '<dl class="kvlist"><dt>Jobs</dt><dd>'+state.jobs.length+'</dd><dt>Templates</dt><dd>'+state.templates.length+'</dd><dt>Photos</dt><dd>'+photos+' ('+fmtBytes(bytes)+')</dd>'+(origN? '<dt>Kept originals</dt><dd>'+origN+' ('+fmtBytes(origB)+') <small class="faint">for Revert</small></dd>' : '')+'<dt>Last backup</dt><dd style="color:'+(lb && Date.now()-new Date(lb)<14*DAY?'var(--good)':'var(--danger)')+'">'+(lb? esc(fmtDate(lb))+' ('+esc(ago(lb))+')' : 'Never')+'</dd><dt>Storage</dt><dd id="storageInfo">…</dd></dl><div class="sp"></div>';
   h += '<div class="menu"><button data-act="backupShare"><span class="ic">📤</span><span>Share backup file<small>Send to Google Drive, Gmail, etc. (jobs + photos, one .json)</small></span></button>';
@@ -7324,7 +7388,7 @@ function loadHtml2Canvas(){
   if(window.html2canvas) return Promise.resolve(window.html2canvas);
   if(h2cReady) return h2cReady;
   h2cReady = new Promise(function(res, rej){
-    var s=document.createElement("script"); s.src="vendor/html2canvas.min.js"; s.async=true;
+    var s=document.createElement("script"); s.src=ASSET+"vendor/html2canvas.min.js"; s.async=true;
     s.onload=function(){ if(window.html2canvas) res(window.html2canvas); else rej(new Error("The page maker didn't load.")); };
     s.onerror=function(){ rej(new Error("The page maker didn't load. Open the app once with signal so it can save it.")); };
     document.head.appendChild(s);
@@ -8549,7 +8613,7 @@ function loadJsPdf(){
   if(window.jspdf && window.jspdf.jsPDF) return Promise.resolve(window.jspdf.jsPDF);
   if(jsPdfReady) return jsPdfReady;
   jsPdfReady = new Promise(function(res, rej){
-    var s=document.createElement("script"); s.src="vendor/jspdf.umd.min.js"; s.async=true;
+    var s=document.createElement("script"); s.src=ASSET+"vendor/jspdf.umd.min.js"; s.async=true;
     s.onload=function(){ if(window.jspdf && window.jspdf.jsPDF) res(window.jspdf.jsPDF); else rej(new Error("The PDF maker didn't load.")); };
     s.onerror=function(){ rej(new Error("The PDF maker didn't load. Open the app once with signal so it can save it.")); };
     document.head.appendChild(s);
@@ -9871,7 +9935,7 @@ function bgSegment(c, onProg){
     }
     canvasBlob(c, "image/jpeg", 0.92).then(function(blob){
       if(bgReq!==req) return;
-      if(!bgW) bgW = new Worker("bgworker.js");
+      if(!bgW) bgW = new Worker(ASSET+"bgworker.js");
       bgW.onmessage = function(e){ var m=e.data||{}; if(bgReq!==req) return;
         if(m.type==="progress"){ if(req.onProg) req.onProg(m); }
         else if(m.type==="mask"){ bgReq=null; res(m); }
@@ -10442,6 +10506,7 @@ function registerSW(){
 
 /* ---------- init ---------- */
 function init(){
+  if(CREW){ crewInit(); return; }
   applyTheme();
   var r=document.createElement("div"); r.innerHTML='<div id="ceRoot"></div><div id="modalRoot"></div><div id="busyRoot"></div><div id="toastRoot"></div>'; while(r.firstChild) $("overlay").appendChild(r.firstChild);
   state.jobs = (lsGet(K.jobs, [])||[]).map(normalizeJob);
@@ -10460,6 +10525,7 @@ function init(){
   saveMeta();
   onRoute();
   registerSW();
+  setTimeout(ownerBoot, 1200);   // v2.9.9 crew sharing: only if Allen turned it on
   if(canPickFolder()) loadAlbumHandle();
   setTimeout(function(){ flushDocQueue(false); flushPhotoQueue(false); }, 3000);
   window.addEventListener("online", function(){ flushDocQueue(false, true); flushPhotoQueue(false, true); });
@@ -10469,8 +10535,512 @@ function init(){
     if(!state.meta.ocrWarmAt && !c.saveData && c.type!=="cellular") warmOcr(false);
   }, 8000);
 }
+/* ---------- v2.9.9 Crew sharing (Allen's approved Option C: notes-first change feed) ----------
+   Firebase project tooling-job-log on the free Spark plan: Auth (email + password) and Firestore only. No Cloud Storage, so photos and
+   mold drawings are NOT uploaded (the crew Photos tab says "coming soon").
+   Allen's phone publishes jobs ONE WAY up; the crew viewer (./crew/, same code in view-only mode) reads them and can only CREATE change notes.
+   Who may do what is enforced by firestore.rules, not by this code.
+     config/app {ownerUid, ownerEmail, createdAt}   claimed once by Allen, never changed
+     config/brand {data}                              print branding (logo dropped if too big)
+     members/{uid} {email, name, role: viewer|revoked} · invites/{email} {email, name, invitedAt} · requests/{uid} {uid, email, name, at}
+     jobs/{jobId} {data: job JSON without photo/drawing blobs, toolNumber, partName, customer, press, status, example, updatedAt, publishedAt, size}
+     notes/{id} {jobId, authorUid, authorName, authorEmail, createdAt, setting, oldValue, newValue, unit, why, status: open|ack, ackAt, ackByUid, ackByName, ackReply}
+   Local: the owner's sync bookkeeping is kept in its own key (tjl2.crew) and the notes cache in tjl2.crewNotes. Sharing never changes tjl2.jobs,
+   photos or templates, and never deletes anything on the phone. */
+var FB_CONFIG = {apiKey:"AIzaSyAlq2gpHBKFWHbS2axqpQiuv5SR0qf5-aI", authDomain:"tooling-job-log.firebaseapp.com", projectId:"tooling-job-log",
+  storageBucket:"tooling-job-log.firebasestorage.app", messagingSenderId:"693994162168", appId:"1:693994162168:web:5c9c79f3871a254de6780d"};
+var CREW_KEY = "tjl2.crew", CREW_NOTES_KEY = "tjl2.crewNotes";
+var CREW_URL = "https://mrmitchell68.github.io/tooling-job-log/crew/";
+var CREW_DOC_MAX = 900000;   // Firestore documents max out at 1 MiB; stay well under it
+var FB = {ready:null, F:null, app:null, auth:null, db:null, user:null};
+var crew = {st: CREW? {} : (lsGet(CREW_KEY, {})||{}), role:null, roleErr:"", notes:[], members:[], requests:[], invites:[], unsub:[], dataUnsub:[],
+  sync:{busy:null, again:false, msg:"", err:"", fails:[]}, boot:"loading", bootErr:"", me:null, jobsLoaded:false, signup:false, signupName:"", authMsg:"", busy:false};
+if(!CREW){ try{ crew.notes = lsGet(CREW_NOTES_KEY, [])||[]; }catch(e){ crew.notes=[]; } }
+
+function fbLoad(){
+  if(FB.ready) return FB.ready;
+  FB.ready = new Promise(function(res, rej){
+    if(window.TJLFirebase) return res(window.TJLFirebase);
+    var s=document.createElement("script"); s.src=ASSET+"vendor/firebase-tjl.js"; s.async=true;
+    s.onload=function(){ if(window.TJLFirebase) res(window.TJLFirebase); else rej(new Error("Sharing didn’t load.")); };
+    s.onerror=function(){ rej(new Error("Sharing needs a signal the first time it opens.")); };
+    document.head.appendChild(s);
+  }).then(function(F){
+    var name = CREW? "tjl-crew" : "tjl-owner", cfg = window.__TJL_FB_CONFIG || FB_CONFIG;   // separate names: the crew login never signs Allen out on the same phone
+    FB.F = F;
+    FB.app = F.getApps().filter(function(a){ return a.name===name; })[0] || F.initializeApp(cfg, name);
+    FB.auth = F.initializeAuth(FB.app, {persistence:[F.indexedDBLocalPersistence, F.browserLocalPersistence]});
+    var cache; try{ cache = CREW? F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()}) : F.memoryLocalCache(); }catch(e){ cache = F.memoryLocalCache(); }
+    FB.db = F.initializeFirestore(FB.app, {localCache:cache, ignoreUndefinedProperties:true});
+    var emu = window.__TJL_FB_EMU;   // tests only: local Firebase emulators
+    if(emu){ F.connectAuthEmulator(FB.auth, "http://"+emu.host+":"+emu.auth, {disableWarnings:true}); F.connectFirestoreEmulator(FB.db, emu.host, emu.fs); }
+    return new Promise(function(res){
+      var first=true;
+      F.onAuthStateChanged(FB.auth, function(u){ FB.user=u||null; if(first){ first=false; res(F); } else crewAuthChanged(); });
+    });
+  });
+  FB.ready.catch(function(){ FB.ready=null; });
+  return FB.ready;
+}
+function fd(path){ return FB.F.doc(FB.db, path); }
+function fcol(path){ return FB.F.collection(FB.db, path); }
+function tsIso(v){ try{ if(!v) return ""; if(typeof v==="string") return v; if(v.toDate) return v.toDate().toISOString(); }catch(e){} return ""; }
+function crewErrText(e){
+  var c=(e && e.code)||"", m=(e && e.message)||String(e||"");
+  if(/invalid-credential|wrong-password|user-not-found|invalid-login/.test(c)) return "Email or password is wrong.";
+  if(/email-already-in-use/.test(c)) return "That email already has an account. Tap Sign in instead.";
+  if(/weak-password/.test(c)) return "Use a password with at least 6 characters.";
+  if(/invalid-email/.test(c)) return "That email address doesn’t look right.";
+  if(/too-many-requests/.test(c)) return "Too many tries. Wait a few minutes and try again.";
+  if(/network-request-failed|unavailable/.test(c)) return "No signal. Try again when the phone is online.";
+  if(/permission-denied/.test(c)) return "Not allowed. The sharing rules may not be set up yet, or this account has no access.";
+  return m.replace(/^Firebase:\s*/,"").replace(/\s*\(auth\/[^)]+\)\.?/,"") || "Something went wrong.";
+}
+function crewStop(list){ (list||crew.unsub).forEach(function(u){ try{ u(); }catch(e){} }); if(list) list.length=0; else crew.unsub=[]; }
+function crewAuthChanged(){ if(CREW) crewViewerStart(); else ownerStart(); }
+function crewInitials(n){ var p=String(n||"?").trim().split(/[\s@._-]+/).filter(Boolean); return ((p[0]||"?")[0]+((p[1]||"")[0]||"")).toUpperCase(); }
+function crewWhen(iso){ if(!iso) return "sending…"; var d=new Date(iso); if(isNaN(d)) return ""; var t=d.toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"});
+  var today=todayStr(), ds=todayStr(d), y=todayStr(new Date(Date.now()-DAY)); return ds===today? "Today · "+t : ds===y? "Yesterday · "+t : fmtDate(ds)+" · "+t; }
+function noteDoc(s){ var d=s.data()||{}; return {id:s.id, jobId:d.jobId||"", authorUid:d.authorUid||"", authorName:d.authorName||"", createdAt:tsIso(d.createdAt), setting:d.setting||"", oldValue:d.oldValue||"", newValue:d.newValue||"", unit:d.unit||"", why:d.why||"", status:d.status||"open", ackAt:tsIso(d.ackAt), ackByName:d.ackByName||"", ackReply:d.ackReply||"", pending:s.metadata && s.metadata.hasPendingWrites}; }
+function notesFor(jobId){ return crew.notes.filter(function(n){ return n.jobId===jobId; }); }
+function openNotesFor(jobId){ return notesFor(jobId).filter(function(n){ return n.status!=="ack"; }); }
+function noteChangeHtml(n){
+  var u=n.unit? ' <span class="faint">'+esc(n.unit)+'</span>' : '';
+  var v = n.oldValue||n.newValue ? '<div class="cf-val">'+(n.oldValue? esc(n.oldValue)+u : '—')+' &nbsp;→&nbsp; '+(n.newValue? esc(n.newValue)+u : '—')+'</div>' : '';
+  return '<div class="cf-set">'+esc(n.setting||"Setting")+'</div>'+v+(n.why? '<div class="cf-why">Why? '+esc(n.why)+'</div>' : '');
+}
+
+/* ===== owner side (Allen's app) ===== */
+function crewSave(){ if(!CREW) lsSet(CREW_KEY, crew.st); }
+function ownerName(){ var u=FB.user; return (u && (u.displayName || (u.email||"").split("@")[0])) || "Allen"; }
+function ownerBoot(){ if(CREW || FB.F || crew.connecting || !(crew.st.on || crew.st.email)) return; crew.connecting=true; fbLoad().then(ownerStart).catch(function(){}).then(function(){ crew.connecting=false; }); }
+function ownerStart(){
+  crewStop();
+  if(!FB.user){ crew.role=null; crewRefresh(); return Promise.resolve(); }
+  crew.st.email = FB.user.email||""; crewSave();
+  return FB.F.getDoc(fd("config/app")).then(function(s){
+    crew.roleErr="";
+    crew.role = !s.exists()? "unclaimed" : (s.data().ownerUid===FB.user.uid? "owner" : "notowner");
+    if(crew.role==="owner") ownerListen();
+    crewRefresh();
+    if(crew.role==="owner" && crew.st.on) crewSync(false);
+  }).catch(function(e){ crew.role="error"; crew.roleErr=crewErrText(e); crewRefresh(); });
+}
+function ownerListen(){
+  var F=FB.F; crewStop();   // never stack listeners if two connects race
+  crew.unsub.push(F.onSnapshot(F.query(fcol("notes"), F.orderBy("createdAt","desc"), F.limit(400)), function(qs){
+    crew.notes = qs.docs.map(noteDoc); try{ localStorage.setItem(CREW_NOTES_KEY, JSON.stringify(crew.notes.slice(0,400))); }catch(e){}
+    crewRefresh(true);
+  }, function(e){ crew.sync.err=crewErrText(e); crewRefresh(); }));
+  [["members","members"],["requests","requests"],["invites","invites"]].forEach(function(p){
+    crew.unsub.push(F.onSnapshot(fcol(p[0]), function(qs){ crew[p[1]] = qs.docs.map(function(d){ var o=d.data()||{}; o.id=d.id; o.at=tsIso(o.at||o.invitedAt||o.approvedAt); return o; }); crewRefresh(); }, function(){}));
+  });
+}
+// re-draw only the parts that show crew data, so a field Allen is typing in is never wiped
+function crewRefresh(notesOnly){
+  if(CREW){ crewRerender(); return; }
+  var v=state.route.view;
+  if(v==="list" && $("jobList")){ $("jobList").innerHTML=jobListHtml(filteredJobs()); hydratePhotos($("jobList")); }
+  if(v==="detail" && $("crewNotesBox")){ var j=curJob(); var ae=document.activeElement, box=$("crewNotesBox");
+    if(j && !(ae && box.contains(ae) && /INPUT|TEXTAREA/.test(ae.tagName))){
+      var keep={}; box.querySelectorAll(".crew-reply").forEach(function(x){ if(x.value) keep[x.id]=x.value; });   // a typed reply survives live updates
+      box.innerHTML=crewOwnerNotesHtml(j);
+      Object.keys(keep).forEach(function(id){ var x=$(id); if(x) x.value=keep[id]; });
+    } }
+  if(v==="settings" && $("crewBody") && !notesOnly){ var a=document.activeElement; if(!(a && $("crewBody").contains(a) && /INPUT|TEXTAREA/.test(a.tagName))) $("crewBody").innerHTML=crewBodyHtml(); }
+  if(v==="settings" && $("crewNotesLine")) $("crewNotesLine").innerHTML=crewNotesLineHtml();
+}
+function crewShareable(){ return state.jobs.filter(function(j){ return !j.example || crew.st.examples; }); }
+function crewPayload(j){
+  var c=clone(j); c.photos=[]; delete c.drawings; c.pendingChanges=[]; delete c._touched;
+  slRuns(c).forEach(function(r){ r.thumbs=[]; (r.robot||[]).forEach(function(b){ delete b.thumb; }); });
+  return JSON.stringify(c, function(k,v){ return (typeof v==="string" && v.length>2000 && v.slice(0,5)==="data:")? "" : v; });
+}
+function crewHash(s){ var h=0x811c9dc5; for(var i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,0x01000193)>>>0; } return h.toString(36)+"."+s.length; }
+function crewBrandPayload(){ var b=clone(state.meta.brand||{}); var s=JSON.stringify(b); if(s.length>CREW_DOC_MAX){ delete b.logo; s=JSON.stringify(b); } return s; }
+var crewSyncSoon = debounce(function(){ crewSync(false); }, 4000);
+function crewDirty(){ if(!CREW && crew && crew.st && crew.st.on && crew.role==="owner") crewSyncSoon(); }
+function crewSync(force){
+  if(CREW || crew.role!=="owner" || !crew.st.on) return Promise.resolve();
+  if(crew.sync.busy){ crew.sync.again=true; return crew.sync.busy; }
+  var F=FB.F, pub=crew.st.pub||{}, todo=[], fails=[];
+  crewShareable().forEach(function(j){ var s=crewPayload(j), h=crewHash(s); if(force || pub[j.id]!==h) todo.push({j:j, s:s, h:h}); });
+  var bs=crewBrandPayload(), bh=crewHash(bs), done=0;
+  crew.sync.err=""; crew.sync.msg = todo.length? "Sharing "+todo.length+" job"+(todo.length>1?"s":"")+"…" : "Up to date"; crewRefresh();
+  var p = Promise.resolve();
+  if(force || crew.st.brandHash!==bh) p = p.then(function(){ return F.setDoc(fd("config/brand"), {data:bs, updatedAt:F.serverTimestamp()}).then(function(){ crew.st.brandHash=bh; }); });
+  todo.forEach(function(t){ p = p.then(function(){
+    if(t.s.length>CREW_DOC_MAX){ fails.push((t.j.toolNumber||t.j.partName||"A job")+" is too big to share ("+fmtBytes(t.s.length)+")"); return; }
+    var j=t.j;
+    return F.setDoc(fd("jobs/"+j.id), {data:t.s, toolNumber:j.toolNumber||"", partName:j.partName||"", customer:j.customer||"", press:j.press||"", status:j.status||"active",
+      example:!!j.example, updatedAt:j.updatedAt||"", publishedAt:F.serverTimestamp(), size:t.s.length}).then(function(){ pub[j.id]=t.h; done++; });
+  }); });
+  crew.sync.busy = p.then(function(){
+    crew.st.pub=pub; crew.st.lastSyncAt=nowIso(); if(!crew.st.firstAt) crew.st.firstAt=crew.st.lastSyncAt; crewSave();
+    crew.sync.fails=fails; crew.sync.msg = fails.length? fails.join(" · ") : (done? "Shared "+done+" job"+(done>1?"s":"")+" ✓" : "Up to date ✓");
+  }).catch(function(e){ crew.st.pub=pub; crewSave(); crew.sync.err=crewErrText(e); })
+    .then(function(){ crew.sync.busy=null; crewRefresh(); if(crew.sync.again){ crew.sync.again=false; crewSyncSoon(); } });
+  return crew.sync.busy;
+}
+function crewOrphans(){ var ids={}; crewShareable().forEach(function(j){ ids[j.id]=1; }); return Object.keys(crew.st.pub||{}).filter(function(id){ return !ids[id]; }); }
+function crewBackupFresh(){ var lb=state.meta.lastBackupAt; return !!(lb && Date.now()-new Date(lb).getTime() < DAY); }
+function crewNotesLineHtml(){ var open=crew.notes.filter(function(n){ return n.status!=="ack"; }).length; return open? '<b style="color:var(--danger)">'+open+' new crew note'+(open>1?'s':'')+'</b> — open the job to read and acknowledge.' : (crew.notes.length? 'No new crew notes.' : ''); }
+function crewCardHtml(){
+  return '<div class="card" id="crewCard"><div class="sec-hd"><h2>Crew sharing</h2>'+(crew.role==="owner" && crew.st.on? '<span class="meta" style="color:var(--good)">On</span>' : '')+'</div><div class="card-bd" id="crewBody">'+crewBodyHtml()+'</div></div>';
+}
+function crewBodyHtml(){
+  var h='', u=FB.user;
+  if(!FB.F && (crew.st.on || crew.st.email)){
+    if(!crew.connecting){ crew.connecting=true; fbLoad().then(ownerStart).catch(function(e){ crew.roleErr=crewErrText(e); crew.role="error"; crewRefresh(); }).then(function(){ crew.connecting=false; }); }
+    return '<p class="muted" style="margin:0">Connecting…</p>'; }
+  if(!u){
+    h += '<p class="muted" style="margin-top:0">Let your crew <b>view</b> jobs, print the spec sheet and leave <b>change notes</b> from their own phones. They can’t edit anything. Photos and drawings stay on this phone for now.</p>';
+    h += (crew.signup? '<div class="field"><label class="fl" for="crName">Your name</label><input id="crName" class="inp" autocomplete="name" placeholder="Allen" value="'+esc(crew.signupName)+'"></div>' : '');
+    h += '<div class="field"><label class="fl" for="crEmail">Email</label><input id="crEmail" class="inp" type="email" autocomplete="email" autocapitalize="off" spellcheck="false" value="'+esc(crew.st.email||"")+'"></div>';
+    h += '<div class="field"><label class="fl" for="crPass">Password</label><input id="crPass" class="inp" type="password" autocomplete="'+(crew.signup?'new-password':'current-password')+'"></div>';
+    if(crew.authMsg) h += '<p class="crew-err" id="crewAuthMsg">'+esc(crew.authMsg)+'</p>';
+    h += crew.signup? '<button class="btn primary block" data-act="crewOwnerSignUp" id="crewSignUpBtn">Create my owner account</button><button class="linkbtn" data-act="crewToggleSignup">I already have an account — sign in</button>'
+                    : '<button class="btn primary block" data-act="crewOwnerSignIn" id="crewSignInBtn">Sign in</button><div style="display:flex;justify-content:space-between;flex-wrap:wrap"><button class="linkbtn" data-act="crewToggleSignup" id="crewToggleBtn">First time? Create your account</button><button class="linkbtn" data-act="crewForgot">Forgot password</button></div>';
+    return h;
+  }
+  h += '<div class="crew-me"><span class="crew-av">'+esc(crewInitials(ownerName()))+'</span><div class="grow"><b>'+esc(ownerName())+'</b><div class="faint">'+esc(u.email||"")+(crew.role==="owner"?' · Owner':'')+'</div></div><button class="smallbtn" data-act="crewSignOut">Sign out</button></div>';
+  if(crew.role==null) return h+'<p class="muted">Checking…</p>';
+  if(crew.role==="error") return h+'<p class="crew-err">'+esc(crew.roleErr||"Couldn’t reach sharing.")+'</p><button class="btn ghost block" data-act="crewRetry">Try again</button>';
+  if(crew.role==="notowner") return h+'<p class="crew-err">This account isn’t the owner of the shared jobs. Sign out and sign in with the owner account.</p>';
+  if(crew.role==="unclaimed" || !crew.st.on){
+    var fresh=crewBackupFresh();
+    h += '<p class="muted">Before sharing starts, back up the jobs on this phone. Sharing only copies jobs <b>up</b>; it never changes or deletes anything here.</p>';
+    h += '<div class="crew-step'+(fresh?' done':'')+'"><span class="n">1</span><div class="grow"><b>Back up this phone</b><div class="faint">'+(fresh? 'Backed up '+esc(ago(state.meta.lastBackupAt))+' ✓' : 'Needed within the last 24 hours')+'</div></div>'+(fresh?'':'<button class="btn primary" data-act="backupShare">💾 Back up</button>')+'</div>';
+    h += '<div class="crew-step"><span class="n">2</span><div class="grow"><b>'+(crew.role==="unclaimed"? 'Become the owner and share jobs' : 'Turn on sharing')+'</b><div class="faint">'+crewShareable().length+' job'+(crewShareable().length===1?'':'s')+' will be shared (text, settings, notes — no photos)</div></div><button class="btn primary" data-act="crewTurnOn" id="crewOnBtn"'+(fresh?'':' disabled')+'>Turn on</button></div>';
+    return h;
+  }
+  var s=crew.sync, n=Object.keys(crew.st.pub||{}).length;
+  h += '<div class="crew-sync"><div class="grow"><b id="crewSyncMsg">'+esc(s.busy? (s.msg||"Sharing…") : (s.err? "Not shared: "+s.err : (s.msg||"Up to date")))+'</b><div class="faint">'+n+' job'+(n===1?'':'s')+' shared'+(crew.st.lastSyncAt? ' · last '+esc(ago(crew.st.lastSyncAt)) : '')+'. Changes share by themselves when there’s a signal.</div></div><button class="smallbtn" data-act="crewSyncNow" id="crewSyncBtn">Sync now</button></div>';
+  h += '<label class="prefrow"><input type="checkbox" id="crewExamples" data-crew-examples="1"'+(crew.st.examples?' checked':'')+'><span>Share the example jobs too<small>Off: only your real jobs are shared</small></span></label>';
+  var orph=crewOrphans();
+  if(orph.length) h += '<div class="crew-orph"><b>'+orph.length+' shared job'+(orph.length>1?'s are':' is')+' no longer on this phone (or no longer shared).</b><div class="faint">They stay on the crew’s phones until you remove them.</div><button class="btn ghost block" data-act="crewRemoveOrphans" style="margin-top:6px">Remove '+(orph.length>1?'them':'it')+' from the crew app</button></div>';
+  h += '<div class="crew-link"><div class="fl">Crew app link</div><div class="crew-url">'+esc(CREW_URL)+'</div><div class="btnrow"><button class="btn ghost" data-act="crewCopyLink">📋 Copy link</button><button class="btn ghost" data-act="crewShareLink">📤 Share link</button></div></div>';
+  h += '<p id="crewNotesLine" class="muted">'+crewNotesLineHtml()+'</p>';
+  // people
+  h += '<div class="fl" style="margin-top:12px">Invite by email</div><div class="crew-row"><input id="crInvEmail" class="inp" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="name@example.com"><input id="crInvName" class="inp" placeholder="Name"><button class="btn primary" data-act="crewInvite" id="crewInviteBtn">Invite</button></div>';
+  h += '<p class="faint" style="margin:6px 2px 0">They install the crew app from the link, create a login with that email, and wait until you tap <b>Approve</b>.</p>';
+  h += '<div class="crew-people" id="crewPeople">';
+  crew.requests.slice().sort(function(a,b){ return String(a.at).localeCompare(String(b.at)); }).forEach(function(r){
+    h += '<div class="crew-person wait"><span class="crew-av">'+esc(crewInitials(r.name||r.email))+'</span><div class="grow"><b>'+esc(r.name||r.email)+'</b> <span class="cchip warn">Waiting</span><div class="faint">'+esc(r.email)+' · asked '+esc(crewWhen(r.at))+'</div><div class="btnrow" style="margin-top:6px"><button class="btn primary" data-act="crewApprove" data-id="'+esc(r.id)+'">Approve</button><button class="btn ghost" data-act="crewDecline" data-id="'+esc(r.id)+'">Decline</button></div></div></div>';
+  });
+  crew.members.slice().sort(function(a,b){ return String(a.name||a.email).localeCompare(String(b.name||b.email)); }).forEach(function(m){
+    var on=m.role==="viewer";
+    h += '<div class="crew-person'+(on?'':' off')+'"><span class="crew-av">'+esc(crewInitials(m.name||m.email))+'</span><div class="grow"><b>'+esc(m.name||m.email)+'</b> <span class="cchip '+(on?'ok':'')+'">'+(on?'Viewer':'Revoked')+'</span><div class="faint">'+esc(m.email||"")+'</div></div>'+(on? '<button class="smallbtn danger" data-act="crewRevoke" data-id="'+esc(m.id)+'">Revoke</button>' : '<button class="smallbtn" data-act="crewRestore" data-id="'+esc(m.id)+'">Restore</button>')+'</div>';
+  });
+  var known={}; crew.members.concat(crew.requests).forEach(function(m){ known[String(m.email||"").toLowerCase()]=1; });
+  crew.invites.filter(function(i){ return !known[i.id]; }).forEach(function(i){
+    h += '<div class="crew-person"><span class="crew-av">'+esc(crewInitials(i.name||i.email))+'</span><div class="grow"><b>'+esc(i.name||i.email)+'</b> <span class="cchip">Invited</span><div class="faint">'+esc(i.email)+' · hasn’t signed up yet</div></div><button class="smallbtn" data-act="crewInviteShare" data-id="'+esc(i.id)+'">Send link</button><button class="smallbtn danger" data-act="crewUninvite" data-id="'+esc(i.id)+'" aria-label="Cancel invite">✕</button></div>';
+  });
+  if(!crew.requests.length && !crew.members.length && !crew.invites.length) h += '<p class="faint" style="margin:8px 2px 0">No one invited yet.</p>';
+  h += '</div>';
+  h += '<label class="prefrow"><input type="checkbox" id="crewOn" data-crew-on="1" checked><span>Share jobs with the crew<small>Turn off to stop sending changes. What’s already shared stays until you remove it.</small></span></label>';
+  return h;
+}
+function crewOwnerNotesHtml(j){
+  var L=notesFor(j.id); if(!L.length) return "";
+  var open=L.filter(function(n){ return n.status!=="ack"; }), done=L.filter(function(n){ return n.status==="ack"; });
+  var h='<section class="card crew-notes"><div class="sec-hd"><h2>Crew notes</h2><span class="meta">'+(open.length? open.length+' new' : L.length)+'</span></div><div class="card-bd crew-feed" style="margin-top:0">';
+  open.forEach(function(n){
+    h+='<div class="cf-item new" data-note="'+esc(n.id)+'"><div class="cf-hd"><span class="cchip warn">New</span><b>'+esc(n.authorName||"Crew")+'</b><span class="cf-when">'+esc(crewWhen(n.createdAt))+'</span></div>'+noteChangeHtml(n)+
+      '<input class="inp crew-reply" id="crReply_'+esc(n.id)+'" placeholder="Reply (optional)" maxlength="300"><button class="btn primary block" style="margin-top:8px" data-act="crewAck" data-id="'+esc(n.id)+'">✓ Acknowledge</button></div>';
+  });
+  if(done.length) h+='<details class="crew-acked"'+(open.length?'':' open')+'><summary>'+done.length+' acknowledged</summary>'+done.slice(0,10).map(function(n){
+    return '<div class="cf-item"><div class="cf-hd"><span class="cchip ok">Acknowledged</span><b>'+esc(n.authorName||"Crew")+'</b><span class="cf-when">'+esc(crewWhen(n.createdAt))+'</span></div>'+noteChangeHtml(n)+'<div class="cf-ack">You acknowledged '+esc(crewWhen(n.ackAt))+(n.ackReply? ' — “'+esc(n.ackReply)+'”' : '')+'</div></div>';
+  }).join("")+'</details>';
+  h+='<p class="faint" style="margin:2px">Acknowledging doesn’t change the job. If the change should stay, update the setting on this sheet.</p></div></section>';
+  return h;
+}
+function crewNeedFb(){ return fbLoad().catch(function(e){ showToast(crewErrText(e), {err:true}); throw e; }); }
+function crewBusy(btn, on){ if(btn){ btn.disabled=!!on; } crew.busy=!!on; }
+function crewInviteText(i){ return "Hi "+(i.name||"")+", here’s the Tooling Job Log crew app:\n"+CREW_URL+"\nOpen it in Chrome, tap Install (or Add to Home screen), then create your login with this email: "+i.email+". I’ll approve you after you sign up."; }
+function crewShareInvite(i){
+  var txt=crewInviteText(i);
+  if(navigator.share) return navigator.share({title:"Tooling Job Log crew app", text:txt}).catch(function(e){ if(e && e.name==="AbortError") return; copyText(txt); });
+  copyText(txt); return Promise.resolve();
+}
+ACT.crewToggleSignup = function(){ crew.signup=!crew.signup; crew.authMsg=""; crewRefresh(); };
+ACT.crewOwnerSignIn = function(t){
+  var em=($("crEmail").value||"").trim(), pw=$("crPass").value||""; if(!em || !pw){ crew.authMsg="Type your email and password."; crewRefresh(); return; }
+  crew.st.email=em; crewSave(); crewBusy(t,true);
+  crewNeedFb().then(function(F){ return F.signInWithEmailAndPassword(FB.auth, em, pw); }).then(function(){ crew.authMsg=""; })
+    .catch(function(e){ crew.authMsg=crewErrText(e); crewRefresh(); }).then(function(){ crewBusy(t,false); });
+};
+ACT.crewOwnerSignUp = function(t){
+  var nm=($("crName").value||"").trim(), em=($("crEmail").value||"").trim(), pw=$("crPass").value||"";
+  crew.signupName=nm; if(!em || !pw){ crew.authMsg="Type your email and a password."; crewRefresh(); return; }
+  crew.st.email=em; crewSave(); crewBusy(t,true);
+  crewNeedFb().then(function(F){ return F.createUserWithEmailAndPassword(FB.auth, em, pw).then(function(c){ return nm? F.updateProfile(c.user, {displayName:nm}) : null; }); })
+    .then(function(){ crew.authMsg=""; crew.signup=false; crewRefresh(); })
+    .catch(function(e){ crew.authMsg=crewErrText(e); crewRefresh(); }).then(function(){ crewBusy(t,false); });
+};
+ACT.crewForgot = function(){
+  var em=($("crEmail")? $("crEmail").value : "").trim(); if(!em){ crew.authMsg="Type your email first, then tap Forgot password."; crewRefresh(); return; }
+  crewNeedFb().then(function(F){ return F.sendPasswordResetEmail(FB.auth, em); }).then(function(){ crew.authMsg="Password reset email sent to "+em+"."; crewRefresh(); }).catch(function(e){ crew.authMsg=crewErrText(e); crewRefresh(); });
+};
+ACT.crewSignOut = function(){
+  if(!FB.F) return; crewStop(); crewStop(crew.dataUnsub);
+  FB.F.signOut(FB.auth).then(function(){ if(CREW){ state.jobs=[]; crew.notes=[]; crew.me=null; crew.jobsLoaded=false; go("#/"); } else { crew.role=null; crew.members=[]; crew.requests=[]; crew.invites=[]; crewRefresh(); } });
+};
+ACT.crewRetry = function(){ crew.role=null; crewRefresh(); (FB.F? ownerStart() : fbLoad().then(ownerStart)).catch(function(e){ crew.role="error"; crew.roleErr=crewErrText(e); crewRefresh(); }); };
+ACT.crewTurnOn = function(t){
+  if(!crewBackupFresh()){ showToast("Back up first (step 1)", {err:true}); return; }
+  var F=FB.F; crewBusy(t,true);
+  var p = crew.role==="unclaimed"? F.setDoc(fd("config/app"), {ownerUid:FB.user.uid, ownerEmail:FB.user.email, createdAt:F.serverTimestamp()}).then(function(){ crew.role="owner"; ownerListen(); }) : Promise.resolve();
+  p.then(function(){ crew.st.on=true; crewSave(); crewRefresh(); return crewSync(true); }).then(function(){ showToast(crew.sync.err? "Sharing is on, but: "+crew.sync.err : "Sharing is on ✓", {err:!!crew.sync.err}); })
+   .catch(function(e){ showToast(crewErrText(e), {err:true}); return ownerStart(); }).then(function(){ crewBusy(t,false); crewRefresh(); });
+};
+ACT.crewSyncNow = function(){ crewSync(true).then(function(){ if(crew.sync.err) showToast(crew.sync.err, {err:true}); }); };
+ACT.crewRemoveOrphans = function(t){
+  var ids=crewOrphans(); if(!ids.length) return; if(!confirm("Remove "+ids.length+" job"+(ids.length>1?"s":"")+" from the crew app? Nothing on this phone is deleted.")) return;
+  crewBusy(t,true);
+  ids.reduce(function(p,id){ return p.then(function(){ return FB.F.deleteDoc(fd("jobs/"+id)).then(function(){ delete crew.st.pub[id]; crewSave(); }); }); }, Promise.resolve())
+    .then(function(){ showToast("Removed from the crew app"); }).catch(function(e){ showToast(crewErrText(e), {err:true}); }).then(function(){ crewBusy(t,false); crewRefresh(); });
+};
+ACT.crewCopyLink = function(){ copyText(CREW_URL); };
+ACT.crewShareLink = function(){ if(navigator.share) navigator.share({title:"Tooling Job Log crew app", url:CREW_URL}).catch(function(){}); else copyText(CREW_URL); };
+ACT.crewInvite = function(t){
+  var em=($("crInvEmail").value||"").trim().toLowerCase(), nm=($("crInvName").value||"").trim().slice(0,80);
+  if(!/^[^\s@\/]+@[^\s@\/]+\.[^\s@\/]+$/.test(em)){ showToast("Type their email address", {err:true}); return; }
+  var F=FB.F, inv={email:em, name:nm}; crewBusy(t,true);
+  F.setDoc(fd("invites/"+em), {email:em, name:nm, invitedAt:F.serverTimestamp(), by:FB.user.uid}).then(function(){
+    $("crInvEmail").value=""; $("crInvName").value=""; showToast("Invited "+(nm||em)+" — now send them the link");
+    return crewShareInvite(inv);
+  }).catch(function(e){ showToast(crewErrText(e), {err:true}); }).then(function(){ crewBusy(t,false); crewRefresh(); });
+};
+ACT.crewInviteShare = function(t){ var i=crew.invites.filter(function(x){ return x.id===t.getAttribute("data-id"); })[0]; if(i) crewShareInvite(i); };
+ACT.crewUninvite = function(t){ var id=t.getAttribute("data-id"); FB.F.deleteDoc(fd("invites/"+id)).then(function(){ showToast("Invite cancelled"); }).catch(function(e){ showToast(crewErrText(e), {err:true}); }); };
+ACT.crewApprove = function(t){
+  var r=crew.requests.filter(function(x){ return x.id===t.getAttribute("data-id"); })[0]; if(!r) return;
+  var F=FB.F, b=F.writeBatch(FB.db); crewBusy(t,true);
+  b.set(fd("members/"+r.id), {email:r.email, name:(r.name||r.email).slice(0,80), role:"viewer", approvedAt:F.serverTimestamp(), updatedAt:F.serverTimestamp()});
+  b.delete(fd("requests/"+r.id));
+  b.commit().then(function(){ showToast((r.name||r.email)+" can now view the jobs ✓"); }).catch(function(e){ showToast(crewErrText(e), {err:true}); crewBusy(t,false); });
+};
+ACT.crewDecline = function(t){ var id=t.getAttribute("data-id"); FB.F.deleteDoc(fd("requests/"+id)).catch(function(e){ showToast(crewErrText(e), {err:true}); }); };
+ACT.crewRevoke = function(t){
+  var m=crew.members.filter(function(x){ return x.id===t.getAttribute("data-id"); })[0]; if(!m) return;
+  if(!confirm("Revoke "+(m.name||m.email)+"? They can’t open the jobs anymore. You can restore them later.")) return;
+  FB.F.updateDoc(fd("members/"+m.id), {role:"revoked", updatedAt:FB.F.serverTimestamp()}).then(function(){ showToast("Access revoked"); }).catch(function(e){ showToast(crewErrText(e), {err:true}); });
+};
+ACT.crewRestore = function(t){ FB.F.updateDoc(fd("members/"+t.getAttribute("data-id")), {role:"viewer", updatedAt:FB.F.serverTimestamp()}).then(function(){ showToast("Access restored"); }).catch(function(e){ showToast(crewErrText(e), {err:true}); }); };
+ACT.crewAck = function(t){
+  var id=t.getAttribute("data-id"), rp=$("crReply_"+id), reply=rp? String(rp.value||"").trim().slice(0,300) : (t.__crewReply||""), F=FB.F;
+  t.__crewReply=reply;
+  if(!F || crew.role!=="owner"){
+    // just opened: the cached notes show before sharing has reconnected, so connect first, then acknowledge
+    if(!t.__crewWait && (crew.st.on || crew.st.email)){
+      t.__crewWait=true; crewBusy(t,true);
+      fbLoad().then(function(){ return (FB.user && crew.role!=="owner")? ownerStart() : null; }).catch(function(){}).then(function(){
+        crewBusy(t,false);
+        if(FB.F && crew.role==="owner") ACT.crewAck(t); else showToast("Sign in to Crew sharing (⚙️ Settings) to acknowledge", {err:true});
+        t.__crewWait=false;
+      });
+      return;
+    }
+    if(!t.__crewWait) showToast("Sign in to Crew sharing (⚙️ Settings) to acknowledge", {err:true}); return;
+  }
+  crewBusy(t,true);
+  F.updateDoc(fd("notes/"+id), {status:"ack", ackAt:F.serverTimestamp(), ackByUid:FB.user.uid, ackByName:ownerName(), ackReply:reply}).then(function(){ showToast("Acknowledged ✓"); crewBusy(t,false); crewRefresh(true); })
+    .catch(function(e){ showToast(crewErrText(e), {err:true}); crewBusy(t,false); });
+};
+document.addEventListener("change", function(e){
+  var t=e.target; if(!t || !t.hasAttribute) return;
+  if(t.hasAttribute("data-crew-examples")){ crew.st.examples=!!t.checked; crewSave(); crewRefresh(); crewSync(false); }
+  if(t.hasAttribute("data-crew-on") && !t.checked){ crew.st.on=false; crewSave(); crewRefresh(); showToast("Sharing is off. Already-shared jobs stay on the crew app."); }
+});
+
+/* ===== crew side (./crew/ viewer: same code, view-only) ===== */
+function crewViewerStart(){
+  crewStop(); crewStop(crew.dataUnsub); crew.jobsLoaded=false;
+  if(!FB.user){ crew.boot="signin"; crew.me=null; state.jobs=[]; crew.notes=[]; render(); return; }
+  crew.boot="checking"; render();
+  var F=FB.F, uid=FB.user.uid;
+  crew.unsub.push(F.onSnapshot(fd("members/"+uid), function(s){
+    var m=s.exists()? s.data() : null; crew.me=m;
+    if(m && m.role==="viewer"){ if(crew.boot!=="in"){ crew.boot="in"; crewStartData(); } render(); return; }
+    crewStop(crew.dataUnsub); state.jobs=[]; crew.notes=[]; crew.jobsLoaded=false;
+    if(m && m.role==="revoked"){ crew.boot="revoked"; render(); return; }
+    crewCheckRequest();
+  }, function(e){ crew.boot="error"; crew.bootErr=crewErrText(e); render(); }));
+}
+function crewCheckRequest(){
+  var F=FB.F, u=FB.user, em=String(u.email||"").toLowerCase();
+  return F.getDoc(fd("requests/"+u.uid)).then(function(s){
+    if(s.exists()){ crew.boot="pending"; render(); return; }
+    return F.getDoc(fd("invites/"+em)).then(function(iv){
+      if(!iv.exists()){ crew.boot="noinvite"; render(); return; }
+      var nm=(crew.signupName || u.displayName || (iv.data()||{}).name || em.split("@")[0]).slice(0,80);
+      return F.setDoc(fd("requests/"+u.uid), {uid:u.uid, email:em, name:nm, at:F.serverTimestamp()}).then(function(){ crew.boot="pending"; render(); });
+    });
+  }).catch(function(e){ crew.boot="error"; crew.bootErr=crewErrText(e); render(); });
+}
+function crewStartData(){
+  var F=FB.F;
+  crew.dataUnsub.push(F.onSnapshot(fcol("jobs"), function(qs){
+    state.jobs = qs.docs.map(function(d){ try{ var j=normalizeJob(JSON.parse(d.data().data)); j._pubAt=tsIso(d.data().publishedAt); return j; }catch(e){ return null; } }).filter(Boolean);
+    crew.jobsLoaded=true; crewRerender();
+  }, function(e){ crew.bootErr=crewErrText(e); crewRerender(); }));
+  crew.dataUnsub.push(F.onSnapshot(F.query(fcol("notes"), F.orderBy("createdAt","desc"), F.limit(400)), function(qs){ crew.notes=qs.docs.map(noteDoc); crewRerender(); }, function(){}));
+  F.getDoc(fd("config/brand")).then(function(s){ if(s.exists()){ try{ state.meta.brand=JSON.parse(s.data().data); }catch(e){} } }).catch(function(){});
+}
+// live data never re-draws a screen the person is typing on or printing from
+function crewRerender(){ var v=state.route.view; if(v==="note" || v==="print") return; if(v==="detail" && !curJob() && crew.jobsLoaded){ go("#/"); return; } render(); }
+function crewFeed(jobId){
+  var items=[];
+  crew.notes.forEach(function(n){ if(!jobId || n.jobId===jobId) items.push({k:"note", at:n.createdAt||new Date(Date.now()+60000).toISOString(), n:n}); });
+  state.jobs.forEach(function(j){
+    if(jobId && j.id!==jobId) return;
+    (j.runLog||[]).forEach(function(e){ items.push({k:"log", at:(e.date? e.date+"T12:00:00" : e.createdAt||""), e:e, j:j}); });
+    slRuns(j).forEach(function(r){ items.push({k:"set", at:r.at||"", r:r, j:j}); });
+  });
+  items.sort(function(a,b){ return String(b.at).localeCompare(String(a.at)); });
+  return items;
+}
+function crewJobLabel(id){ var j=getJob(id); return j? esc(j.toolNumber||"No tool #")+' · '+esc(j.partName||"")+(j.example?' <span class="exbadge">Example</span>':'') : 'A job that’s no longer shared'; }
+function crewFeedItemHtml(it, showJob){
+  if(it.k==="note"){
+    var n=it.n, mine=FB.user && n.authorUid===FB.user.uid, ack=n.status==="ack";
+    return '<div class="cf-item'+(ack?'':' new')+'"'+(showJob && getJob(n.jobId)? ' data-act="openJob" data-id="'+esc(n.jobId)+'" role="button"' : '')+'><div class="cf-hd">'+(ack? '<span class="cchip ok">Seen by Allen</span>' : '<span class="cchip warn">'+(n.pending? 'Sending' : 'New')+'</span>')+
+      '<b>'+(mine? 'You' : esc(n.authorName||"Crew"))+'</b><span class="cf-when">'+esc(crewWhen(n.createdAt))+'</span></div>'+(showJob? '<div class="cf-job">'+crewJobLabel(n.jobId)+'</div>' : '')+noteChangeHtml(n)+
+      (ack? '<div class="cf-ack">'+esc(n.ackByName||"Allen")+' acknowledged '+esc(crewWhen(n.ackAt))+(n.ackReply? ' — “'+esc(n.ackReply)+'”' : '')+'</div>' : '')+'</div>';
+  }
+  var j=it.j, open=showJob? ' data-act="openJob" data-id="'+esc(j.id)+'" role="button"' : '';
+  if(it.k==="log"){ var e=it.e;
+    return '<div class="cf-item"'+open+'><div class="cf-hd"><span class="cchip">Run log</span><b>'+esc(e.operator||"Allen")+'</b><span class="cf-when">'+esc(fmtDate(e.date||e.createdAt))+'</span></div>'+(showJob? '<div class="cf-job">'+crewJobLabel(j.id)+'</div>' : '')+
+      '<div class="cf-val" style="margin-top:4px">'+esc(e.change||"Run logged")+'</div>'+(e.cycle? '<div class="cf-why">Cycle '+esc(e.cycle)+' s</div>' : '')+(e.issues? '<div class="cf-why">Issues: '+esc(e.issues)+'</div>' : '')+'</div>';
+  }
+  var r=it.r;
+  return '<div class="cf-item"'+open+'><div class="cf-hd"><span class="cchip">Settings log</span><b>Run '+esc(r.n||"")+'</b><span class="cf-when">'+esc(crewWhen(r.at))+'</span></div>'+(showJob? '<div class="cf-job">'+crewJobLabel(j.id)+'</div>' : '')+
+    '<div class="cf-val" style="margin-top:4px">Machine settings saved'+(r.machine? ' · '+esc(r.machine) : '')+'</div>'+(r.note? '<div class="cf-why">Why? '+esc(r.note)+'</div>' : '')+'</div>';
+}
+function crewBottom(on){
+  return '<div class="bottombar crew-bb no-print"><button data-act="go" data-hash="#/" class="'+(on==="feed"?'on':'')+'"><span class="ic">🗒️</span>Feed<span class="badge"></span></button>'+
+    '<button data-act="go" data-hash="#/jobs" class="'+(on==="jobs"?'on':'')+'"><span class="ic">📋</span>Jobs<span class="badge">'+(state.jobs.length||'')+'</span></button>'+
+    '<button data-act="go" data-hash="#/account" class="'+(on==="account"?'on':'')+'"><span class="ic">👤</span>Account<span class="badge"></span></button></div>';
+}
+function crewTop(eyebrow, title, back){ return topbar(back? backBtn(back[0], back[1]) : "", title, eyebrow, ""); }
+function crewTabs(j, on){
+  var b=function(k,label,hash){ return '<button class="btn '+(on===k?'primary':'ghost')+'" data-act="go" data-hash="#/job/'+esc(j.id)+hash+'" aria-selected="'+(on===k)+'" role="tab">'+label+'</button>'; };
+  return '<div class="cf-tabs no-print" role="tablist">'+b("feed","Feed","")+b("photos","Photos","/photos")+b("print","Print","/print")+'</div>';
+}
+function crewView(){
+  var v=state.route.view, me=crew.me||{}, u=FB.user;
+  if(crew.boot==="loading" || crew.boot==="checking") return '<div class="crew-auth"><div class="crew-brand"><div class="eyebrow">Crew · view only</div><div class="title">Tooling Job Log</div></div><p class="muted" style="text-align:center">'+(crew.boot==="checking"? 'Checking your access…' : 'Loading…')+'</p></div>';
+  if(crew.boot==="error") return '<div class="crew-auth"><div class="crew-brand"><div class="title">Tooling Job Log</div></div><p class="crew-err">'+esc(crew.bootErr||"Couldn’t connect.")+'</p><button class="btn primary block" data-act="crewReload">Try again</button>'+(u? '<button class="btn ghost block" style="margin-top:8px" data-act="crewSignOut">Sign out</button>' : '')+'</div>';
+  if(crew.boot==="signin") return crewSigninHtml();
+  if(crew.boot==="pending" || crew.boot==="noinvite" || crew.boot==="revoked"){
+    var msg = crew.boot==="pending"? '<h3>Waiting for Allen</h3><p class="muted">You’re signed up as <b>'+esc((u&&u.email)||"")+'</b>. Allen gets your request in his app. As soon as he taps <b>Approve</b>, the jobs show up here by themselves.</p>'
+      : crew.boot==="revoked"? '<h3>Access turned off</h3><p class="muted">Allen turned off access for <b>'+esc((u&&u.email)||"")+'</b>. Ask him if you need it back.</p>'
+      : '<h3>No invite for this email yet</h3><p class="muted">Ask Allen to invite <b>'+esc((u&&u.email)||"")+'</b> in his Tooling Job Log (⚙️ Settings → Crew sharing), then tap Check again.</p><button class="btn primary block" data-act="crewCheckAgain">Check again</button>';
+    return '<div class="crew-auth"><div class="crew-brand"><div class="eyebrow">Crew · view only</div><div class="title">Tooling Job Log</div></div><div class="card"><div class="card-bd crew-wait">'+msg+'<button class="btn ghost block" style="margin-top:8px" data-act="crewSignOut">Sign out</button></div></div></div>';
+  }
+  var j=curJob();
+  if(v==="account"){
+    var h=crewTop("Crew · view only","Account")+'<div class="card"><div class="card-bd"><div class="crew-me"><span class="crew-av">'+esc(crewInitials(me.name||(u&&u.email)))+'</span><div class="grow"><b>'+esc(me.name||"")+'</b><div class="faint">'+esc((u&&u.email)||"")+' · Viewer</div></div></div>'+
+      '<p class="muted">You can view jobs, print or share the spec sheet, and post change notes. You can’t edit jobs. Your name and the time go on every note you post.</p><button class="btn ghost block" data-act="crewSignOut">Sign out</button></div></div>'+
+      '<div class="card"><div class="sec-hd"><h2>Install</h2></div><div class="card-bd"><p class="muted" style="margin:0">In Chrome, tap ⋮ → <b>Install app</b> or <b>Add to Home screen</b>. It then opens like any other app.</p><p class="faint" style="margin:8px 0 0">Tooling Job Log crew app · v'+esc(APP_VERSION)+'</p></div></div>';
+    return h+crewBottom("account");
+  }
+  if(!crew.jobsLoaded) return crewTop("Crew · signed in as "+(me.name||""), "Recent changes")+'<p class="muted" style="text-align:center;margin-top:30px">Loading jobs…</p>'+crewBottom("feed");
+  if(v==="jobs"){
+    var js=state.jobs.slice().sort(function(a,b){ var pa=(a.press||"~"), pb=(b.press||"~"); if(pa!==pb) return pa.localeCompare(pb, undefined, {numeric:true}); return (a.toolNumber||"").localeCompare(b.toolNumber||"", undefined, {numeric:true}); });
+    var h2=crewTop("Crew · view only","Jobs");
+    if(!js.length) h2+='<div class="empty"><div class="big">📋</div>Allen hasn’t shared any jobs yet.</div>';
+    else { h2+='<div class="jobs" style="margin-top:12px">'; js.forEach(function(x){ var on=openNotesFor(x.id).length;
+      h2+='<div class="jobcard card-tap" data-act="openJob" data-id="'+esc(x.id)+'" role="button" tabindex="0"><div class="thumb">🧩</div><div class="jm"><div class="tool">'+esc(x.toolNumber||"No tool #")+(x.example?' <span class="exbadge">Example</span>':'')+'</div><div class="part">'+esc(x.partName||"Untitled part")+'</div><div class="sub">'+esc([x.customer,x.press].filter(Boolean).join(" · ")||"—")+'</div></div><div class="jright">'+statusPill(x.status)+(on? '<span class="crew-badge" title="Notes waiting for Allen">'+on+'</span>' : '')+'</div></div>'; });
+      h2+='</div>'; }
+    return h2+crewBottom("jobs");
+  }
+  if(j && v==="photos") return crewTop((j.press||"Job")+" · view only", (j.toolNumber||"Job")+" · "+(j.partName||""), ["#/jobs","Jobs"])+crewTabs(j,"photos")+
+    '<div class="card"><div class="card-bd crew-soon"><div class="big">📷</div><h3>Photos coming soon</h3><p class="muted">Allen’s job photos and mold drawings stay on his phone for now. You can still print or share the spec sheet from the <b>Print</b> tab.</p><button class="btn ghost block" data-act="go" data-hash="#/job/'+esc(j.id)+'/print">🖨️ Open Print</button></div></div>';
+  if(j && v==="note") return crewNoteHtml(j);
+  if(j && v==="print") return viewPrint();
+  if(j){
+    var fe=crewFeed(j.id), h3=crewTop((j.press||"Job")+" · view only", (j.toolNumber||"Job")+" · "+(j.partName||""), ["#/jobs","Jobs"])+crewTabs(j,"feed");
+    h3+='<div class="card"><div class="card-bd crew-jobhd"><div class="grow"><b>'+esc(j.partName||"Untitled part")+'</b>'+(j.example?' <span class="exbadge">Example</span>':'')+'<div class="faint">'+esc([j.customer, fieldVal(j,"material")].filter(Boolean).join(" · ")||"—")+'</div></div>'+statusPill(j.status)+'</div></div>';
+    h3+='<button class="btn primary block tall" style="margin-top:12px" data-act="go" data-hash="#/job/'+esc(j.id)+'/note" id="crewNewNote">＋ Write a change note</button>';
+    h3+='<div class="crew-feed">'+(fe.length? fe.map(function(it){ return crewFeedItemHtml(it, false); }).join("") : '<div class="empty" style="padding:24px 8px">No changes on this job yet.</div>')+'</div>';
+    return h3;
+  }
+  var all=crewFeed(null).slice(0,80), h4=crewTop("Crew · signed in as "+(me.name||""), "Recent changes");
+  h4+='<div class="crew-feed">'+(all.length? all.map(function(it){ return crewFeedItemHtml(it, true); }).join("") : '<div class="empty"><div class="big">🗒️</div>No changes yet. Open a job from <b>Jobs</b> to read it or post a note.</div>')+'</div>';
+  return h4+crewBottom("feed");
+}
+function crewSigninHtml(){
+  var up=crew.signup;
+  return '<div class="crew-auth"><div class="crew-brand"><div class="eyebrow">Crew · change feed</div><div class="title">Tooling Job Log</div><p class="muted">'+(up? 'Create your login with the email Allen invited.' : 'Sign in with the email Allen invited.')+'</p></div>'+
+    (up? '<div class="field"><label class="fl" for="cwName">Your name</label><input id="cwName" class="inp" autocomplete="name" value="'+esc(crew.signupName)+'" placeholder="First and last name"></div>' : '')+
+    '<div class="field"><label class="fl" for="cwEmail">Email</label><input id="cwEmail" class="inp" type="email" autocomplete="email" autocapitalize="off" spellcheck="false"></div>'+
+    '<div class="field"><label class="fl" for="cwPass">Password</label><input id="cwPass" class="inp" type="password" autocomplete="'+(up?'new-password':'current-password')+'" placeholder="'+(up?'At least 6 characters':'')+'"></div>'+
+    (crew.authMsg? '<p class="crew-err" id="crewAuthMsg">'+esc(crew.authMsg)+'</p>' : '')+
+    (up? '<button class="btn primary block tall" data-act="crewSignUp" id="cwSignUpBtn">Create my login</button><button class="linkbtn" style="width:100%" data-act="crewToggleSignup">I already have a login — sign in</button>'
+       : '<button class="btn primary block tall" data-act="crewSignIn" id="cwSignInBtn">Sign in</button><div style="display:flex;justify-content:space-between;flex-wrap:wrap"><button class="linkbtn" data-act="crewToggleSignup" id="cwToggle">First time? Create your login</button><button class="linkbtn" data-act="crewForgotCrew">Forgot password</button></div>')+
+    '<div class="card"><div class="card-bd crew-me"><span style="font-size:26px">📲</span><div class="grow"><b>Add to Home screen</b><div class="faint">In Chrome, tap ⋮ → <b>Install app</b> or <b>Add to Home screen</b>.</div></div></div></div></div>';
+}
+function crewNoteHtml(j){
+  var me=crew.me||{}, labels={};
+  j.sections.forEach(function(s){ (s.fields||[]).forEach(function(f){ if(f.label) labels[f.label]=1; }); });
+  try{ msSummaryLines(j.machineSettings).forEach(function(x){ var l=String(x).split(":")[0].replace(/^[•\s]+/,"").trim(); if(l && l.length<50) labels[l]=1; }); }catch(e){}
+  var h=crewTop((j.toolNumber||"Job")+" · "+(j.partName||""), "New change note", ["#/job/"+j.id, "Cancel"]);
+  h+='<div class="card"><div class="card-bd">';
+  h+='<div class="field"><label class="fl" for="cnSetting">What changed — the setting</label><input id="cnSetting" class="inp" list="cnLabels" maxlength="80" placeholder="e.g. Hold pressure" autocomplete="off"></div>';
+  h+='<datalist id="cnLabels">'+Object.keys(labels).slice(0,200).map(function(l){ return '<option value="'+esc(l)+'">'; }).join("")+'</datalist>';
+  h+='<div class="crew-row3"><div class="field"><label class="fl" for="cnOld">From</label><input id="cnOld" class="inp" maxlength="40" inputmode="decimal" autocomplete="off"></div><div class="arr">→</div><div class="field"><label class="fl" for="cnNew">To</label><input id="cnNew" class="inp" maxlength="40" inputmode="decimal" autocomplete="off"></div>'+
+     '<div class="field unit"><label class="fl" for="cnUnit">Unit</label><input id="cnUnit" class="inp" list="cnUnits" maxlength="12" autocomplete="off"></div></div>';
+  h+='<datalist id="cnUnits">'+UNIT_OPTIONS.map(function(u){ return '<option value="'+esc(u)+'">'; }).join("")+'</datalist>';
+  h+='<div class="field"><label class="fl" for="cnWhy">Why?</label><textarea id="cnWhy" class="inp" maxlength="1000" placeholder="e.g. Sink mark on cavity 3"></textarea></div>';
+  h+='<div class="crew-sign">Signed automatically as <b>'+esc(me.name||"")+'</b> · '+esc(fmtDate(todayStr()))+' · time added when you post</div>';
+  h+='<p class="crew-err" id="cnErr" style="display:none"></p>';
+  h+='<button class="btn primary block tall" style="margin-top:12px" data-act="crewPostNote" id="cnPost">Post to this job’s feed</button>';
+  h+='<p class="faint" style="margin:10px 2px 0">Everyone with access sees your note. Only Allen can acknowledge it. This doesn’t change the job sheet.</p></div></div>';
+  return h;
+}
+ACT.crewReload = function(){ location.reload(); };
+ACT.crewCheckAgain = function(){ crew.boot="checking"; render(); crewCheckRequest(); };
+ACT.crewSignIn = function(t){
+  var em=($("cwEmail").value||"").trim(), pw=$("cwPass").value||""; if(!em||!pw){ crew.authMsg="Type your email and password."; render(); return; }
+  crewBusy(t,true); FB.F.signInWithEmailAndPassword(FB.auth, em, pw).then(function(){ crew.authMsg=""; }).catch(function(e){ crew.authMsg=crewErrText(e); crewBusy(t,false); render(); var x=$("cwEmail"); if(x) x.value=em; });
+};
+ACT.crewSignUp = function(t){
+  var nm=($("cwName").value||"").trim(), em=($("cwEmail").value||"").trim(), pw=$("cwPass").value||"";
+  crew.signupName=nm.slice(0,80);
+  if(!nm){ crew.authMsg="Type your name — it goes on your notes."; render(); return; }
+  if(!em||!pw){ crew.authMsg="Type your email and a password."; render(); var x=$("cwEmail"); if(x) x.value=em; return; }
+  crewBusy(t,true); var F=FB.F;
+  F.createUserWithEmailAndPassword(FB.auth, em, pw).then(function(c){ crew.authMsg=""; crew.signup=false; return F.updateProfile(c.user, {displayName:nm}).catch(function(){}); })
+    .catch(function(e){ crew.authMsg=crewErrText(e); crewBusy(t,false); render(); var x=$("cwEmail"); if(x) x.value=em; });
+};
+ACT.crewForgotCrew = function(){ var em=($("cwEmail").value||"").trim(); if(!em){ crew.authMsg="Type your email first, then tap Forgot password."; render(); return; }
+  FB.F.sendPasswordResetEmail(FB.auth, em).then(function(){ crew.authMsg="Password reset email sent to "+em+"."; render(); }).catch(function(e){ crew.authMsg=crewErrText(e); render(); }); };
+ACT.crewPostNote = function(t){
+  var j=curJob(), F=FB.F, me=crew.me||{}, v=function(id,n){ return String(($(id)||{}).value||"").trim().slice(0,n); };
+  var n={jobId:j.id, authorUid:FB.user.uid, authorName:me.name||"", authorEmail:FB.user.email||"", createdAt:F.serverTimestamp(),
+    setting:v("cnSetting",80), oldValue:v("cnOld",40), newValue:v("cnNew",40), unit:v("cnUnit",12), why:v("cnWhy",1000), status:"open"};
+  var err=!n.setting? "Type which setting you changed." : (!n.newValue && !n.why)? "Type the new value or why you changed it." : "";
+  if(err){ $("cnErr").textContent=err; $("cnErr").style.display=""; return; }
+  crewBusy(t,true);
+  var wrote=F.setDoc(F.doc(fcol("notes")), n), back=function(){ crewBusy(t,false); go("#/job/"+encodeURIComponent(j.id)); };
+  var slow=new Promise(function(r){ setTimeout(function(){ r("slow"); }, 5000); });
+  Promise.race([wrote, slow]).then(function(x){ showToast(x==="slow"? "Saved on this phone — it sends when you have a signal" : "Note posted ✓"); back(); })
+    .catch(function(e){ crewBusy(t,false); $("cnErr").textContent=crewErrText(e); $("cnErr").style.display=""; });
+};
+function crewInit(){
+  applyTheme();
+  var r=document.createElement("div"); r.innerHTML='<div id="ceRoot"></div><div id="modalRoot"></div><div id="busyRoot"></div><div id="toastRoot"></div>'; while(r.firstChild) $("overlay").appendChild(r.firstChild);
+  document.body.classList.add("crew-mode");
+  state.jobs=[]; state.templates=[]; state.meta={installedAt:nowIso(), seeded:true, cueSeeded:true};
+  onRoute();
+  if("serviceWorker" in navigator && location.protocol!=="file:") navigator.serviceWorker.register("./sw.js", {updateViaCache:"none"}).catch(function(){});
+  fbLoad().then(crewViewerStart).catch(function(e){ crew.boot="error"; crew.bootErr=crewErrText(e); render(); });
+}
+
 window.__tessW=function(){ return tessWorker(); }; window.__yzPrep=function(i){ return yzPrep(i); };
-window.__tjl = {state:state, pfield:function(j,k){ return pfield(j,k); }, secByRole:function(j,r){ return secByRole(j,r); }, saveJobs:function(){ saveJobs(); }, render:function(){ render(); }, googleClientId:GOOGLE_CLIENT_ID, ms:{screenRead:function(i,p){return mscrRead(i,p);}, reviewModel:function(r,j){ return msReviewModel(r,j); }, sectionItems:function(j,M,it){ return msSectionItems(j,M,it); }, newJob:function(o){ return newJob(o); }, bestField:function(j,k){ return bestField(j,k); }, reviewHtml:function(M){ return msReviewHtml(M); }, screenLooks:function(i){return mscrLooksLikeScreen(i);}, boxes:function(i){ var m=mscrMask(mscrLocate(i),MSCR_W); return {img:m.c.toDataURL('image/jpeg',0.85),W:m.W,H:m.H,yellow:m.yellow,dark:m.dark,boxes:mscrBoxes(m).map(function(b){return [Math.round(b.cx),Math.round(b.cy),Math.round(b.w),Math.round(b.h)];})}; }, yzRead:function(i,p){return yzRead(i,p);}, aiToResult:function(o){return aiToResult(o,null);}, aiSystem:function(){return aiSystem();}, aiSchema:function(){return aiSchema();}, aiReady:function(){return aiReady();}, yzReadPP:function(i,p){return yzReadPP(i,p);}, yzReadBest:function(i,p){return yzReadBest(i,p);}, yzMerge:function(a,b){return yzMerge(a,b);}, ppOcr:function(c){return ppOcr(c);}, yzLooks:function(i){return yzLooksLikeScreen(i);}, yzRectify:function(i){return yzRectify(i);}, yzPrep:function(i){return yzPrep(i);}, tess:function(){return tessWorker();}, yzDefs:YZ_DEFS, rbGeo:function(i){ return rbReadGeo(i); }, rbParse:function(l){ return rbParseLines(l); }, scan:msScanImage, extract:msExtract, orient:orientForOcr, normalize:msNormalize, defs:MS_DEFS, rowText:msRowText, isForm:msIsForm}, phone:{storeAlbumHandle:storeAlbumHandle, albumName:albumName, readPhoneSaved:readPhoneSaved},
+window.__tjl = {crew:{st:function(){ return crew.st; }, state:function(){ return crew; }, sync:function(f){ return crewSync(f); }, payload:function(j){ return crewPayload(j); }, fb:function(){ return FB; }}, state:state, pfield:function(j,k){ return pfield(j,k); }, secByRole:function(j,r){ return secByRole(j,r); }, saveJobs:function(){ saveJobs(); }, render:function(){ render(); }, googleClientId:GOOGLE_CLIENT_ID, ms:{screenRead:function(i,p){return mscrRead(i,p);}, reviewModel:function(r,j){ return msReviewModel(r,j); }, sectionItems:function(j,M,it){ return msSectionItems(j,M,it); }, newJob:function(o){ return newJob(o); }, bestField:function(j,k){ return bestField(j,k); }, reviewHtml:function(M){ return msReviewHtml(M); }, screenLooks:function(i){return mscrLooksLikeScreen(i);}, boxes:function(i){ var m=mscrMask(mscrLocate(i),MSCR_W); return {img:m.c.toDataURL('image/jpeg',0.85),W:m.W,H:m.H,yellow:m.yellow,dark:m.dark,boxes:mscrBoxes(m).map(function(b){return [Math.round(b.cx),Math.round(b.cy),Math.round(b.w),Math.round(b.h)];})}; }, yzRead:function(i,p){return yzRead(i,p);}, aiToResult:function(o){return aiToResult(o,null);}, aiSystem:function(){return aiSystem();}, aiSchema:function(){return aiSchema();}, aiReady:function(){return aiReady();}, yzReadPP:function(i,p){return yzReadPP(i,p);}, yzReadBest:function(i,p){return yzReadBest(i,p);}, yzMerge:function(a,b){return yzMerge(a,b);}, ppOcr:function(c){return ppOcr(c);}, yzLooks:function(i){return yzLooksLikeScreen(i);}, yzRectify:function(i){return yzRectify(i);}, yzPrep:function(i){return yzPrep(i);}, tess:function(){return tessWorker();}, yzDefs:YZ_DEFS, rbGeo:function(i){ return rbReadGeo(i); }, rbParse:function(l){ return rbParseLines(l); }, scan:msScanImage, extract:msExtract, orient:orientForOcr, normalize:msNormalize, defs:MS_DEFS, rowText:msRowText, isForm:msIsForm}, phone:{storeAlbumHandle:storeAlbumHandle, albumName:albumName, readPhoneSaved:readPhoneSaved},
   doc:{url:DOC_SCRIPT_URL, readQueue:readDocQueue, readUploaded:readDocUploaded, readSent:readDocSent, baseName:docBaseName, renameable:function(){ return renameableDocs().map(function(d){ return {sent:d.sentName, name:d.docName}; }); }, flush:flushDocQueue, docsForCtx:docsForCtx, buildDocPdf:buildDocPdf, buildDocParts:buildDocParts, exists:docExists, uploadAll:uploadAllDocs, limits:function(){ return {page:DOC_PAGE_MAX, part:DOC_PART_BYTES, asis:DOC_PDF_ASIS, side:DOC_MAX_SIDE}; }}, parseLines:parseLines, buildReview:buildReview, render:render, scan:{buildSynIndex:buildSynIndex, labelUnitHint:labelUnitHint, parseNumber:parseNumber, defForLabel:defForLabel, reconcileFields:reconcileFields},
   photo:{readQueue:readPhotoQueue, readUploaded:readPhotoUploaded, readOk:readPhotoOk, flush:flushPhotoQueue, name:photoDriveName, prep:photoUploadBlob, info:docServerInfo, items:function(){ return photoItemsFor(state.jobs, false).map(function(it){ return {job:it.job.id, id:it.photo.id, name:it.photo.driveName||""}; }); }, terms:jobSearchTerms, find:findDocs, missing:jobMissing},
   restore:{need:restoreNeed, run:runRestore, pick:restorePickFiles, stem:restoreStem, partOf:restorePartOf, fileId:driveFileId, getFile:getDriveFile, pages:restorePagesOf, last:function(){ return state.restoreLast||null; }},

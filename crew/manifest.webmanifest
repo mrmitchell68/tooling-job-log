@@ -1,0 +1,18 @@
+{
+  "id": "./",
+  "name": "Tooling Job Log Crew",
+  "short_name": "Job Log Crew",
+  "description": "View-only Tooling Job Log for the crew: shared jobs, print or share the spec sheet, and post machine-setting change notes.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0d3f7a",
+  "theme_color": "#0d3f7a",
+  "categories": ["productivity", "business", "utilities"],
+  "icons": [
+    { "src": "../icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "../icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "../icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
