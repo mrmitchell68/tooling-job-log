@@ -19,6 +19,12 @@ tests/                 Playwright end-to-end tests (test.py, test_refsheet.py, t
 
 All URLs are relative, so it runs from any path: `https://<user>.github.io/<repo>/`, a subfolder, or localhost.
 
+## What's new in 2.9.19 — Allen's job photos in the crew log
+
+- **/crew-log/ now shows Allen's job photos** (read-only) at the top of each job's **Photos** tab, with a thumbnail on the job card; tap one for full size. They come from the same Storage files the `/crew/` viewer shows (`jobs/{jobId}/…jpg`), so no new rules are needed. Before this, `/crew-log/` showed only the crew's own photos.
+- **No more silent blank pictures.** If Storage refuses or fails, both `/crew/` and `/crew-log/` say why ("not allowed — Allen needs to check the Storage rules"), and say when Allen's pictures simply haven't been shared yet.
+- Pictures reach the crew only after Allen's phone uploads them (open his app with a signal; Settings → Crew sharing → Sync now). That needs the Storage rules to be published and Storage's access to Firestore to be granted (Google Cloud console → IAM → tick "Include Google-provided role grants" → the account ending `@gcp-sa-firebasestorage.iam.gserviceaccount.com` must have **Firebase Rules Firestore Service Agent**).
+
 ## What's new in 2.9.18 — Crew log (the real crew app) + live Crew inbox
 
 **Crew log:** https://mrmitchell68.github.io/tooling-job-log/crew-log/

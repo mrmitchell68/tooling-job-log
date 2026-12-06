@@ -8,7 +8,7 @@
 "use strict";
 var D = window.CrewDemo = {};   // the shared screens (app-logic.js / ui.js) use this name
 var R = window.TJLReader, FORMS = window.CrewForms;
-D.VERSION = "2.9.18"; D.REAL = true;
+D.VERSION = "2.9.19"; D.REAL = true;
 D.USERS = {};
 var IDB_NAME = "tjlCrewLog";   // this phone's crew-log copy (drafts, my entries, photos waiting to send). Never the main app's "toolingJobLogPhotos" or tjl2.*
 var dbp = null;
@@ -26,7 +26,20 @@ D.kvGet = function(k){ return idb().then(function(d){ return new Promise(functio
 D.kvSet = function(k, v){ return tx("kv", "readwrite", function(s){ s.put(v, k); }); };
 D.blobPut = function(id, blob){ return tx("blobs", "readwrite", function(s){ s.put(blob, id); }); };
 D.blobDel = function(id){ urlCache[id] && URL.revokeObjectURL(urlCache[id]); delete urlCache[id]; return tx("blobs", "readwrite", function(s){ s.delete(id); }); };
-D.blobGet = function(id){ return idb().then(function(d){ return new Promise(function(res, rej){ var q=d.transaction("blobs").objectStore("blobs").get(id); q.onsuccess=function(){ res(q.result||null); }; q.onerror=function(){ rej(q.error); }; }); }); };
+/* Allen's job photos (read-only, the same Storage files the /crew/ viewer shows): ids look like "ow:t:<jobId>:<pictureId>:<version>" (thumb) or "ow:f:..." (full size) */
+D.photoErr = "";
+function ownerPhotoBlob(id){
+  var m=/^ow:([tf]):([^:]+):([^:]+):([^:]+)$/.exec(id); if(!m) return Promise.resolve(null);
+  var v=m[4]; if(!FB.F || !FB.st) return Promise.resolve(null);
+  var path="jobs/"+m[2]+"/"+m[3]+"."+v+(m[1]==="t"? "_t" : "")+".jpg", key=location.origin+"/__tjl-crewlog-media/"+path;
+  return (window.caches? caches.open("tjl-crewlog-media").catch(function(){ return null; }) : Promise.resolve(null)).then(function(ch){
+    return (ch? ch.match(key).catch(function(){ return null; }) : Promise.resolve(null)).then(function(r){
+      if(r) return r.blob();
+      return FB.F.getBlob(FB.F.sref(FB.st, path)).then(function(b){ if(ch) ch.put(key, new Response(b, {headers:{"Content-Type":"image/jpeg"}})).catch(function(){}); D.photoErr=""; return b; });
+    });
+  }).catch(function(e){ D.photoErr=(e && (e.code||e.message))||"error"; return null; });
+}
+D.blobGet = function(id){ if(id && id.slice(0,3)==="ow:") return ownerPhotoBlob(id); return idb().then(function(d){ return new Promise(function(res, rej){ var q=d.transaction("blobs").objectStore("blobs").get(id); q.onsuccess=function(){ res(q.result||null); }; q.onerror=function(){ rej(q.error); }; }); }); };
 D.clearAll = function(){ return tx("kv", "readwrite", function(s){ s.clear(); }).then(function(){ return tx("blobs", "readwrite", function(s){ s.clear(); }); }); };
 var urlCache = {};
 D.blobUrl = function(id){ if(urlCache[id]) return Promise.resolve(urlCache[id]); return D.blobGet(id).then(function(b){ if(!b) return ""; urlCache[id]=URL.createObjectURL(b); return urlCache[id]; }); };
@@ -248,6 +261,7 @@ D.mapJob = function(id, raw){
   var pns=splitParts(f.part_no), mt=raw.machineType==="TMC" || raw.machineType==="Yizumi"? raw.machineType : ((D.db && D.db.ui.mt || {})[id] || "");
   return {id:id, status:"official", mainStatus:raw.status||"active", toolNumber:raw.toolNumber||"", partName:raw.partName||f.description||"", description:f.description||"", partNumber:pns[0]||"", partNumbers:pns,
     customer:raw.customer||"", machineNumber:String(raw.press||""), machineType:mt, typeFromAllen:!!(raw.machineType==="TMC" || raw.machineType==="Yizumi"), createdBy:"allen", createdAt:tsMs(raw.createdAt),
+    media:(raw._media && typeof raw._media==="object")? raw._media : {}, ownerPhotos:(Array.isArray(raw.photos)? raw.photos : []).filter(function(p){ return p && p.id; }).map(function(p){ return {id:String(p.id), label:String(p.label||"Photo")}; }),
     ms:{rows:rows, notes:String(ms.notes||"")}, sheet:sheet, robot:{hasRobot:Object.keys(steps).length>0, steps:steps, extras:[]}, settingsLog:[], example:!!raw.example};
 };
 D.setMachineType = function(jobId, t){ D.db.ui.mt[jobId]=t; var j=D.job(jobId); if(j && !j.typeFromAllen) j.machineType=t; D.save(); };
