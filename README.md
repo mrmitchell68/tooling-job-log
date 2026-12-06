@@ -19,6 +19,15 @@ tests/                 Playwright end-to-end tests (test.py, test_refsheet.py, t
 
 All URLs are relative, so it runs from any path: `https://<user>.github.io/<repo>/`, a subfolder, or localhost.
 
+## What's new in 2.9.22 — A copy of accepted crew photos goes to Drive (DCT / Spec Photos / part name)
+
+- When you bring crew photos into a job (Crew inbox → Import), the app also copies each accepted photo to Google Drive: **DCT / Spec Photos / <part name>**. Skipped or "Not used" photos are never copied.
+- The part folder is found by the job's part name (capitals, spacing, quotes, dashes and dots don't matter, so `24" Locking Bar` = `24 locking bar`). `Dekko`, `Dekko 2` and `Dekko Face Plate` stay separate folders — a variant is its own folder, folders are never merged. No match: a new folder with the part name is created.
+- Files are named `<part name> - <caption or section> - <date>.jpg`; a name already in the folder gets `-2`, `-3` (nothing is overwritten, renamed, moved or deleted in Drive).
+- Each photo is copied once (the job photo remembers its Drive copy). A **Crew photos in Drive** card on the job (below Photos) shows the result, with **Try again** if it failed. The Crew inbox shows **Copy all to DCT / Spec Photos** for photos accepted earlier.
+- Sign-in is Allen's own Google account (Google's sign-in window; scope `https://www.googleapis.com/auth/drive`, the narrowest one that can find the existing folders and add to them). No API key and no server.
+- **One-time setup needed before it works:** an OAuth Web client id in the tooling-job-log Google Cloud project (authorized JavaScript origin `https://mrmitchell68.github.io`), the Drive API turned on, and the Drive scope on the consent screen with Allen as a test user. Until the client id is in the app (`GOOGLE_CLIENT_ID`), the card says copying needs the one-time setup.
+
 ## What's new in 2.9.21 — Pictures load with a normal image link (no hanging Storage download)
 
 - Allen’s job pictures in `/crew-log/` and `/crew/` now load with a normal image address (a download URL + `<img src>`), not the Storage SDK’s `getBlob` download. That download is authenticated and is checked against Storage rules that look up Firestore (`firestore.get` / `exists` on `config/app` and `members/{uid}`). If that lookup fails or never returns (for example the Firebase Rules Firestore Service Agent permission isn’t granted), the SDK can hang until it times out — in Chrome as well as Brave — which looked like “timed out — slow or no signal” on a phone with full Wi-Fi.
