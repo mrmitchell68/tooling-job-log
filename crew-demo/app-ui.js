@@ -566,8 +566,8 @@ function scanSummary(r, robotTab){
   return h+'<button class="btn primary w" style="margin-top:12px" data-act="closeModal">'+(r.got.length? "Check them" : "OK")+'</button>';
 }
 var TIP='<b>For a good photo:</b> stand straight in front of the screen, tilt it away from lights so there’s no glare, and get close enough that the screen fills the photo. On the robot pendant keep the whole step card in view, with its big step number.';
-function runScan(files){
-  var j=D.job(S.scanJob); if(!j || !files.length) return; var robotTab=S.route.tab==="robot";
+function runScan(files, type){
+  var j=D.job(S.scanJob); if(!j || !files.length) return; var robotTab= type? type==="pendant" : S.route.tab==="robot";   // v2.9.13: the type picked in the guided scan decides the route; no pick = the tab, as before
   busy(true, "Reading "+(files.length>1? files.length+" photos" : "the photo")+"…", "The first scan downloads the reader (needs signal). It runs on this phone — the photo isn’t sent anywhere.", 5);
   var prog=function(t, pc){ busy(true, null, t, pc==null? null : pc); }, P=window.TJLPendant;
   function pend(list){ return P && list.length? P.scan(list, prog) : Promise.resolve(null); }
@@ -664,7 +664,10 @@ var A={
   hasRobot:function(t){ var j=job(); D.draftSet(j.id, "job:hasRobot", t.getAttribute("data-on")==="1"); D.presenceSet(j.id, "editing"); render(); },
   xAdd:function(){ var d=D.draftEnsure(job().id); d.extras.push({name:"", value:"", unit:""}); D.save(); render(); var L=$$(".xrow input[data-f=name]"); if(L.length) L[L.length-1].focus(); },
   xDel:function(t){ var d=D.draftEnsure(job().id); d.extras.splice(+t.getAttribute("data-i"), 1); D.save(); render(); },
-  scan:function(){ S.scanJob=job().id; var f=$("#fScan"); f.value=""; f.click(); },
+  scan:function(){ S.scanJob=job().id; var j=job(), robot=S.route.tab==="robot", T=window.TJLProScan;
+    if(!T){ var f=$("#fScan"); f.value=""; f.click(); return; }   // guided scan didn't load: the plain picker still works
+    T.open({ defaultType: robot? "pendant" : (j && j.machineType==="Yizumi"? "yizumi" : "tmc"), context: j? (j.toolNumber||"")+" · "+(j.machineType||"")+" "+(j.machineNumber||"") : "",
+      onDone:function(files, type){ runScan(files, type); } }); },
   discard:function(){ var j=job(); openModal(confirmForm("Discard your draft?", "Throws away the "+D.draftCount(j)+" unsent change(s) on this phone for "+H(j.toolNumber)+". Nothing was sent, so Allen won’t see them.", "discardGo", "Discard", true)); },
   discardGo:function(){ var j=job(); D.draftClear(j.id); closeModal(function(){ render(); toast("Draft discarded"); }); },
   lookOk:function(t){ var j=job(), d=D.draft(j.id), xi=t.getAttribute("data-xi"); if(!d) return;
