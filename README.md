@@ -19,6 +19,15 @@ tests/                 Playwright end-to-end tests (test.py, test_refsheet.py, t
 
 All URLs are relative, so it runs from any path: `https://<user>.github.io/<repo>/`, a subfolder, or localhost.
 
+## What's new in 2.9.13 — Guided scan
+
+- **Scan to fill → 🎯 Guided scan** (also under + New job → Fill from a document). First pick what you are scanning: **Paper sheet, TMC screen, Yizumi screen or Robot pendant**. You get a matching frame and tips, then a live camera (or **Pick from gallery**).
+- **Photo check on the phone** before anything is read: blurry, glare (a bright patch), screen or page cut off at the edge, or too small in the photo. It asks for a **Retake**, but **Use it anyway** always sends the photo to the reader as it is. Several photos at once are checked one by one.
+- The reader is not changed: the original photo goes to the same TMC / Yizumi / robot / paper-sheet reader as before. The old options (camera, gallery, Drive, PDF, paste) are still in the menu.
+- Works fully offline (no library, no AI, no key) and the photo is not sent anywhere. The optional AI reader path is untouched.
+- Same guided scan in the crew demo (the type you pick chooses the reader; pendant goes to the pendant reader).
+- Not checked: the angle of the phone. Robot pendant photos are not flagged for being cut off at the sides, and a Yizumi screen is not flagged for a clipped top or bottom edge, because real shop photos do that and still read fine.
+
 ## What's new in 2.9.12 — Machine type and machine number
 
 - **Machine type** (TMC or Yizumi, same red/blue dots as the crew app) and **Machine number** on every job. The job's old **Press** box is now **Machine number** and keeps its data, suggestions and filter (it is still stored in `press`). The new type is stored in `machineType`.
