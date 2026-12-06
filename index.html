@@ -933,7 +933,7 @@ body.crew-mode .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.9.18";
+var APP_VERSION = "2.9.19";
 // v2.9.9: the same code also runs the crew viewer (./crew/), view-only. CREW is set by crew/index.html before this script runs.
 var CREW = window.TJL_CREW===true;
 var ASSET = (typeof window.__TJL_ASSET_BASE==="string")? window.__TJL_ASSET_BASE : "";   // "../" in the crew viewer
@@ -11365,9 +11365,11 @@ function crewGetPhoto(pid){
       if(r) return r.blob();
       return FB.F.getBlob(FB.F.sref(FB.st, path)).then(function(b){ if(c) c.put(key, new Response(b, {headers:{"Content-Type":"image/jpeg"}})).catch(function(){}); return b; });
     });
-  }).catch(function(){ delete crewBlobP[path]; return null; });
+  }).catch(function(e){ delete crewBlobP[path]; crew.photoErr=(e && (e.code||e.message))||"error"; crewPhotoErrShow(); return null; });   // v2.9.19: say why, don't just stay blank
   crewBlobP[path]=pr; return pr;
 }
+function crewPhotoErrText(){ var c=String(crew.photoErr||""); if(!c) return ""; return /unauthorized|permission|forbidden|403/i.test(c)? "Allen’s pictures can’t be opened (not allowed). Allen needs to check the Storage rules and that crew photos are switched on." : "Some of Allen’s pictures couldn’t load ("+c.replace(/^storage\//,"")+"). Check your signal and reopen."; }
+function crewPhotoErrShow(){ var e=document.getElementById("crewPhotoErr"); if(e) e.textContent=crewPhotoErrText(); }
 function crewMediaChanged(){
   var now={}; state.jobs.forEach(function(j){ var m=j._media||{}; Object.keys(m).forEach(function(id){ now[id]=m[id]; }); });
   var old=crew.mediaV||{}; Object.keys(old).forEach(function(id){ if(old[id]!==now[id]){ revokeUrl(id); revokeUrl("t:"+id); } });
@@ -11405,6 +11407,7 @@ function crewGalleryHtml(j){
     gr.items.forEach(function(it){ h+='<button class="ph" data-act="crewGal" data-i="'+n+'" aria-label="View '+esc(it.label)+'"><img data-pid="t:'+esc(it.id)+'" alt="'+esc(it.label)+'"><span class="cap">'+esc(it.label)+'</span></button>'; n++; });
     h+='</div></div></section>';
   });
+  h+='<p class="faint center" id="crewPhotoErr" style="color:var(--bad,#b3261e)">'+esc(crewPhotoErrText())+'</p>';
   if(g.missing) h+='<p class="faint center" id="cgMissing">'+g.missing+' more picture'+(g.missing>1? 's are' : ' is')+' still being shared.</p>';
   return h;
 }

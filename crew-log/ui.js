@@ -16,7 +16,7 @@ function mtype(j){ var t=j.machineType==="TMC"; return '<span class="mt"><span c
 function stChip(s){ return {pending:'<span class="chip warn">Waiting for Allen</span>', accepted:'<span class="chip good">Accepted</span>', rejected:'<span class="chip bad">Rejected</span>', withdrawn:'<span class="chip">Withdrawn</span>', queued:'<span class="chip">In outbox · no signal</span>', deleted:'<span class="chip bad">Deleted</span>'}[s]||""; }
 function job(){ return D.job(S.route.jobId); }
 function fmtSize(n){ return n>1048576? (n/1048576).toFixed(1)+" MB" : Math.max(1, Math.round(n/1024))+" KB"; }
-function hydrate(root){ $$("img[data-blob]", root||document).forEach(function(im){ var id=im.getAttribute("data-blob"); if(!id){ return; } var u=D.blobUrlNow(id); if(u){ im.src=u; return; } D.blobUrl(id).then(function(u){ if(u) im.src=u; }); }); }
+function hydrate(root){ $$("img[data-blob]", root||document).forEach(function(im){ var id=im.getAttribute("data-blob"); if(!id){ return; } var u=D.blobUrlNow(id); if(u){ im.src=u; return; } D.blobUrl(id).then(function(u){ if(u){ im.src=u; return; } if(id.slice(0,3)==="ow:"){ var e=$("#owPhotoErr")||im.closest(".vi"); if(e) e.textContent="Couldn’t open Allen’s picture"+(D.photoErr? " ("+(/permission|unauthor/i.test(D.photoErr)? "not allowed — Allen needs to check the Storage rules" : D.photoErr)+")" : "")+"."; } }); }); }
 function dl(field){ return D.SUG_FIELDS[field]? ' list="dl-'+field+'"' : ""; }
 function datalists(){ return Object.keys(D.SUG_FIELDS).map(function(f){ return '<datalist id="dl-'+f+'">'+D.sugList(f).map(function(x){ return '<option value="'+H(x.v)+'">'; }).join("")+'</datalist>'; }).join(""); }
 function badge(){ var n=D.isOwner()? D.inboxCount() : 0; try{ if(navigator.setAppBadge){ if(n) navigator.setAppBadge(n); else navigator.clearAppBadge(); } }catch(e){} }
@@ -148,7 +148,7 @@ function jobCard(j){
   if(pend) chips.push('<span class="chip warn">'+pend+' waiting</span>');
   if(dc) chips.push('<span class="chip pri">My draft · '+dc+'</span>');
   chips.push('<span class="chip'+(cl.done===cl.total? " good" : "")+'">📷 '+cl.done+'/'+cl.total+'</span>');
-  return '<button class="jobcard" data-act="openJob" data-id="'+j.id+'"'+(j.status==="rejected"? ' style="opacity:.6"' : "")+'><div class="thumb">'+(ph? '<img data-blob="'+ph.blob+'" alt="">' : "🧩")+'</div><div class="jm"><div class="tool">'+H(j.toolNumber)+'</div><div class="part">'+H(j.partName)+'</div><div class="sub">'+H([j.partNumbers.join(", "), j.customer].filter(Boolean).join(" · "))+'</div><div class="chips">'+chips.join("")+'</div></div><div class="jr">'+mtype(j)+'<span class="chip">M'+H(j.machineNumber)+'</span>'+(own && last? '<span class="meta faint" style="font-size:11px">'+H(D.fmtWhen(last.at))+'</span>' : "")+'</div></button>';
+  return '<button class="jobcard" data-act="openJob" data-id="'+j.id+'"'+(j.status==="rejected"? ' style="opacity:.6"' : "")+'><div class="thumb">'+(ph? '<img data-blob="'+ph.blob+'" alt="">' : (j.status==="official" && (j.ownerPhotos||[]).filter(function(p){ return j.media && j.media[p.id]; })[0]? '<img data-blob="ow:t:'+H(j.id)+':'+H((j.ownerPhotos||[]).filter(function(p){ return j.media && j.media[p.id]; })[0].id)+':'+H(j.media[(j.ownerPhotos||[]).filter(function(p){ return j.media && j.media[p.id]; })[0].id])+'" alt="">' : "🧩"))+'</div><div class="jm"><div class="tool">'+H(j.toolNumber)+'</div><div class="part">'+H(j.partName)+'</div><div class="sub">'+H([j.partNumbers.join(", "), j.customer].filter(Boolean).join(" · "))+'</div><div class="chips">'+chips.join("")+'</div></div><div class="jr">'+mtype(j)+'<span class="chip">M'+H(j.machineNumber)+'</span>'+(own && last? '<span class="meta faint" style="font-size:11px">'+H(D.fmtWhen(last.at))+'</span>' : "")+'</div></button>';
 }
 
 /* ---------- active-job warning ---------- */
@@ -383,8 +383,16 @@ function tiles(j, ro){
   var cl=D.checklist(j.id);
   return '<div class="tiles">'+FORMS.PHOTO_CATS.map(function(c){ var n=cl.have[c.id]||0; return '<button class="tile'+(c.id==="other"?" other":"")+'" data-act="'+(ro? "tab" : "photoCat")+'" data-t="photos" data-c="'+c.id+'"><span class="ic">'+c.icon+'</span>'+H(c.label)+(c.id==="other"? "" : '<span class="cn'+(n?"":" z")+'">'+(n? n : "0")+'</span>')+'</button>'; }).join("")+'</div>';
 }
+function ownerGallery(j){
+  var P=j.ownerPhotos||[]; if(j.status!=="official" || !P.length) return "";
+  var have=P.filter(function(p){ return j.media && j.media[p.id]; }), wait=P.length-have.length;
+  var h='<div class="card"><div class="card-bd"><b>📷 Allen’s photos for this job · '+P.length+'</b><div class="hint" style="margin-bottom:8px">Read-only. These are the pictures on his job sheet.</div>';
+  if(have.length) h+='<div class="gal">'+have.map(function(p){ return '<button data-act="viewOwnerPhoto" data-j="'+H(j.id)+'" data-p="'+H(p.id)+'"><img data-blob="ow:t:'+H(j.id)+':'+H(p.id)+':'+H(j.media[p.id])+'" alt="'+H(p.label)+'"><span class="cap">'+H(p.label)+'</span></button>'; }).join("")+'</div>';
+  if(wait) h+='<div class="hint" style="margin-top:6px">'+(have.length? wait+" more picture"+(wait>1? "s are" : " is")+" still being shared by Allen." : "Allen’s pictures for this job haven’t been shared to the crew yet. He needs to open his app with a signal so they upload.")+'</div>';
+  return h+'<div id="owPhotoErr" class="hint" style="color:var(--danger)"></div></div></div>';
+}
 function photosTab(j){
-  var own=D.isOwner(), cl=D.checklist(j.id), h='<div class="card"><div class="card-bd"><b>Photo checklist · '+cl.done+' of '+cl.total+'</b><div class="hint" style="margin-bottom:8px">Tap a category to add a photo. Every photo needs a caption.</div>'+tiles(j, false)+'</div></div>';
+  var own=D.isOwner(), cl=D.checklist(j.id), h=ownerGallery(j)+'<div class="card"><div class="card-bd"><b>Photo checklist · '+cl.done+' of '+cl.total+'</b><div class="hint" style="margin-bottom:8px">Tap a category to add a photo. Every photo needs a caption.</div>'+tiles(j, false)+'</div></div>';
   var L=D.db.entries.filter(function(e){ return e.kind==="photo" && e.jobId===j.id && e.status!=="deleted" && e.status!=="withdrawn" && (e.status!=="rejected" || own || e.by===D.db.ui.user); }).concat(D.myOutbox().filter(function(e){ return e.kind==="photo" && e.jobId===j.id; }));
   if(!L.length) return h+'<div class="empty">No photos yet.</div>';
   FORMS.PHOTO_CATS.forEach(function(c){ var P=L.filter(function(e){ return e.cat===c.id; }); if(!P.length) return;
@@ -774,6 +782,8 @@ var A={
     if(!cap){ $("#phCap").focus(); toast("Add a caption — what does the photo show?"); return; } if(cat==="other" && !other){ $("#phOther").focus(); toast("Name the category"); return; }
     var id=D.uid("b"); D.blobPut(id, p.blob).then(function(){ var o=D.post({jobId:p.jobId, kind:"photo", cat:cat, catLabel:other, caption:cap, blob:id, changeDate:$("#phDate").value||D.today()}); if(D.isOwner()) D.accept(o, true);
       if(other) D.rememberTyped("photoOther", other); URL.revokeObjectURL(p.url); S.ph=null; closeModal(function(){ render(); toast(D.isOwner()? "Photo added" : D.online()? "Photo sent to Allen" : "Photo saved to your outbox"); }); }); },
+  viewOwnerPhoto:function(t){ var jid=t.getAttribute("data-j"), pid=t.getAttribute("data-p"), j=D.job(jid), p=j && (j.ownerPhotos||[]).filter(function(x){ return x.id===pid; })[0]; if(!p) return;
+    openModal('<div class="viewer"><div class="vt"><button data-act="closeModal">✕ Close</button></div><div class="vi"><img data-blob="ow:f:'+H(jid)+':'+H(pid)+':'+H(j.media[pid]||"")+'" alt="'+H(p.label)+'"></div><div class="vc"><b>'+H(p.label)+'</b> · '+H(j.toolNumber)+'<div style="font-size:12.5px;color:#9fb0c0;margin-top:6px">Allen’s job photo</div></div></div>', "full"); },
   viewPhoto:function(t){ var e=E(t); if(!e || !e.blob) return; openModal(viewer(e), "full"); },
   openFile:function(t){ var e=E(t); D.blobUrl(e.blob).then(function(u){ if(u) window.open(u, "_blank"); }); },
   chipTog:function(t){ t.classList.toggle("on"); },
