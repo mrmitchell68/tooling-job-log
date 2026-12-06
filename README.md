@@ -19,6 +19,11 @@ tests/                 Playwright end-to-end tests (test.py, test_refsheet.py, t
 
 All URLs are relative, so it runs from any path: `https://<user>.github.io/<repo>/`, a subfolder, or localhost.
 
+## What's new in 2.9.17 — Crew file picker on Android
+- The Crew inbox, backup import and photo-recovery pickers no longer filter by file type. Android Chrome often labels a downloaded `.json` as a generic file and greys it out when the picker asks only for JSON. You can now pick any file; the app checks it afterwards.
+- A wrong file shows a clear message and nothing is changed.
+- The Crew inbox now says **Tap Open a crew file and pick it from Downloads**. The inbox does not find downloaded files by itself. If the file is in Drive, email or Messages, download it first, then pick it from Downloads.
+
 ## What's new in 2.9.16 — Crew inbox (bring in what the crew gathered)
 - **Crew app → "📤 Send to Allen":** packs the *accepted* values (latest per field), robot steps and setup photos into one `.json` crew file (`kind:"crew-bundle"`). Pending, rejected and deleted entries, notes and files are never included.
 - **Main app → 📥 Crew inbox** (jobs-list top bar, or Settings): open a crew file, pick the job it belongs to (matched by tooling number, part numbers with leading zeros ignored, and description — or start a new job), review every value, then Import.
