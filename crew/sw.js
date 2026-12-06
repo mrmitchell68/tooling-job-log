@@ -1,6 +1,6 @@
 /* Tooling Job Log crew viewer service worker (scope ./crew/). Network first for the app code so the crew always gets Allen's latest
    version, with the cached copy as the offline fallback. Firebase traffic (googleapis.com) is never touched. */
-const VERSION = "tjl-crew-v2.9.20";
+const VERSION = "tjl-crew-v2.9.21";
 const CACHE = VERSION;
 const SHELL = [
   "./", "./index.html", "./manifest.webmanifest",
@@ -24,6 +24,7 @@ self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
+  if (/firebasestorage\.googleapis\.com$|\.firebasestorage\.app$/.test(url.hostname)) return;   // v2.9.21: never intercept Storage (download URLs / getBlob)
   if (url.origin === self.location.origin) {
     if (url.pathname.endsWith("/sw.js")) return;
     if (req.mode === "navigate" || isCode(url)) {

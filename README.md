@@ -19,6 +19,12 @@ tests/                 Playwright end-to-end tests (test.py, test_refsheet.py, t
 
 All URLs are relative, so it runs from any path: `https://<user>.github.io/<repo>/`, a subfolder, or localhost.
 
+## What's new in 2.9.21 — Pictures load with a normal image link (no hanging Storage download)
+
+- Allen’s job pictures in `/crew-log/` and `/crew/` now load with a normal image address (a download URL + `<img src>`), not the Storage SDK’s `getBlob` download. That download is authenticated and is checked against Storage rules that look up Firestore (`firestore.get` / `exists` on `config/app` and `members/{uid}`). If that lookup fails or never returns (for example the Firebase Rules Firestore Service Agent permission isn’t granted), the SDK can hang until it times out — in Chrome as well as Brave — which looked like “timed out — slow or no signal” on a phone with full Wi-Fi.
+- A download URL with a token does not go through those rule lookups, so the picture can still appear. Allen’s next **Sync now** writes a small download token onto each shared job. Until then, the app will try a short metadata call to get a token, then fall back to the older download, and show the real reason (including an HTTP status such as **Storage error 412**) on the tile.
+- No Storage rules were changed in this version.
+
 ## What's new in 2.9.20 — Picture failures are visible, never a blank box
 
 - Allen's job pictures in `/crew-log/` and `/crew/` now say **on each picture** why one can't load, plus a red line above the gallery with a **Try again** button (crew log): *not allowed (Storage refused this account)*, *file not found in Storage*, *timed out — slow or no signal*, *the file in Storage isn't a picture*, and so on. A blank grey box with the alt text (which is what a picture that never loaded looks like) no longer happens silently.
