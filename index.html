@@ -921,9 +921,9 @@ body.crew-mode .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))
   <input type="file" id="inScanPdf" accept="application/pdf,.pdf">
   <input type="file" id="inPhotoFiles" accept="image/*,application/pdf,.jpg,.jpeg,.png,.webp,.gif" multiple>
   <input type="file" id="inScanFiles" accept="image/*,application/pdf,.pdf,.jpg,.jpeg,.png,.webp" multiple>
-  <input type="file" id="inImport" accept="application/json,.json">
-  <input type="file" id="inCrew" accept="application/json,.json,.tjlcrew">
-  <input type="file" id="inPhotoRecovery" accept="application/json,.json">
+  <input type="file" id="inImport">   <!-- v2.9.17: no accept — Android greys out .json downloads -->
+  <input type="file" id="inCrew">   <!-- v2.9.17: no accept — pick any file, then we check it -->
+  <input type="file" id="inPhotoRecovery">   <!-- v2.9.17: no accept — Android greys out .json downloads -->
   <input type="file" id="inLogo" accept="image/*">
   <input type="file" id="inSlRobot" accept="image/*">
   <input type="file" id="inDrawing" accept="application/pdf,.pdf,image/*" multiple>
@@ -933,7 +933,7 @@ body.crew-mode .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.9.16";
+var APP_VERSION = "2.9.17";
 // v2.9.9: the same code also runs the crew viewer (./crew/), view-only. CREW is set by crew/index.html before this script runs.
 var CREW = window.TJL_CREW===true;
 var ASSET = (typeof window.__TJL_ASSET_BASE==="string")? window.__TJL_ASSET_BASE : "";   // "../" in the crew viewer
@@ -7963,7 +7963,7 @@ async function prRecover(file){
   try{
     if(!confirm("Recovery is supported only with one copy of this app open. Close any other Tooling Job Log tabs or windows on this phone before continuing.\n\nHave you closed the other copies?"))return;
     if(file.size>256*1024*1024)throw prError("Recovery file exceeds the 256 MB limit.");
-    setBusy("Validating photo-only recovery file…");var snapshot=prJobs(),bundle=JSON.parse(await file.text());
+    setBusy("Validating photo-only recovery file…");var snapshot=prJobs(),txt=await file.text(),bundle; try{ bundle=JSON.parse(txt); }catch(e){ throw prError("That isn’t a photo-only recovery file. Pick the recovery file from Downloads."); }
     var entries=await prValidate(bundle,snapshot,function(i,n){setBusy("Verifying photo "+i+" of "+n+"…",{pct:Math.round(100*i/n)});});
     d=await prOpen();var preview=await prTransaction(d,entries,false,snapshot);
     setBusy(null);
@@ -7985,9 +7985,9 @@ ACT.importPick = function(){ $("inImport").click(); };
 function importFile(file){
   setBusy("Reading backup…");
   file.text().then(function(txt){
-    var o = JSON.parse(txt);
+    var o; try{ o=JSON.parse(txt); }catch(e){ throw new Error("That isn’t a Tooling Job Log backup. If it’s a crew file, open it in the Crew inbox: tap Open a crew file and pick it from Downloads."); }
     if(ciValid(o)){ var cn=ciAdd(o, "file"); return {crew:cn}; }   // v2.9.16: a crew file → Crew inbox, never merged as a backup
-    if(!o || o.app!=="tooling-job-log" || !Array.isArray(o.jobs)) throw new Error("That file isn't a Tooling Job Log backup.");
+    if(!o || o.app!=="tooling-job-log" || !Array.isArray(o.jobs)) throw new Error("That isn’t a Tooling Job Log backup. If it’s a crew file, open it in the Crew inbox.");
     return mergeBackup(o);
   }).then(function(r){
     if(r && r.crew!=null){ setBusy(null); go("#/crew-inbox"); showToast("That’s a crew file — it’s in the Crew inbox to review"); return; }
@@ -10794,9 +10794,11 @@ function viewCrewIn(){
   var sub=state.route.sub;
   if(sub!=="" && CI.items[+sub]) return viewCrewReview(CI.items[+sub], +sub);
   var h=topbar(backBtn("#/","Jobs"), "Crew inbox", "Bring in what the crew gathered", "");
-  h+='<div class="card"><div class="card-bd"><p style="margin:0 0 8px">The crew taps <b>Send to Allen</b> in the crew app and sends you the file (text, email or Drive). Open it here. Each job is matched to yours by tooling number, part number (leading zeros don’t matter) and description — or you start a new job. You see every value before it goes in.</p>'+
+  h+='<div class="card"><div class="card-bd"><p style="margin:0 0 8px">The crew taps <b>Send to Allen</b> in the crew app and sends you the file. This screen does not find downloads by itself.</p>'+
+    '<p style="margin:0 0 8px"><b>Tap Open a crew file and pick it from Downloads.</b> If it’s in Drive, email or Messages, download it first, then pick it from Downloads.</p>'+
+    '<p class="faint" style="margin:0 0 8px">Each job is matched to yours by tooling number, part number (leading zeros don’t matter) and description — or you start a new job. You see every value before it goes in.</p>'+
     '<button class="btn primary" data-act="ciPick">📥 Open a crew file</button><p class="faint" style="margin:8px 0 0">Empty boxes fill in by themselves. If your job already has a different value you choose; it keeps yours unless you pick the crew’s. Nothing is deleted. Back up first if you’re unsure.</p></div></div>';
-  if(!CI.items.length) h+='<div class="empty"><div style="font-size:34px">📭</div>Nothing waiting. Open a crew file to start.</div>';
+  if(!CI.items.length) h+='<div class="empty"><div style="font-size:34px">📭</div>Nothing waiting. Tap Open a crew file and pick it from Downloads.</div>';
   CI.items.forEach(function(it, i){ var cj=it.cj, rows=ciPlan(it), todo=rows.filter(function(r){ return r.st!=="same" && r.st!=="done"; }), lo=rows.filter(function(r){ return r.lo && r.st!=="same" && r.st!=="done"; }).length, cf=rows.filter(function(r){ return r.st==="conflict"; }).length;
     var tj=it.target==="new"? null : getJob(it.target), m=ciMatches(cj)[0];
     h+='<div class="card ci-card"><div class="card-bd"><div class="ci-hd"><b>'+esc(cj.toolNumber||"No tooling number")+'</b> · '+esc(cj.partName||cj.description||"")+'</div><div class="faint">'+esc([(cj.partNumbers||[]).join(", "), cj.customer, cj.machineType? cj.machineType+" "+(cj.machineNumber||"") : (cj.machineNumber? "Machine "+cj.machineNumber : "")].filter(Boolean).join(" · "))+'</div>'+
@@ -10828,9 +10830,14 @@ function ciChecksHtml(j){ var L=Array.isArray(j.crewChecks)? j.crewChecks : []; 
   return '<section class="card ci-chk"><div class="sec-hd"><h2>🟠 Crew values to check</h2><span class="meta">'+L.length+'</span></div><div class="card-bd"><p class="faint" style="margin:0 0 6px">The crew’s reader wasn’t sure about these. Compare with the machine, fix the value if needed, then tap Checked.</p>'+
     L.map(function(c){ return '<div class="ci-row"><div class="grow"><b>'+esc(c.label)+'</b> <span class="faint">· '+esc(c.where)+'</span><div class="ci-nv lo">'+esc(c.value)+'</div><small class="faint">'+esc([c.by? "From "+c.by : "", c.checked? "crew checked it" : "", fmtDate(c.at)].filter(Boolean).join(" · "))+'</small></div><button class="btn ghost" data-act="ciChecked" data-id="'+esc(c.id)+'">Checked ✓</button></div>'; }).join("")+'</div></section>'; }
 function ciOpenFile(file){
+  if(!file) return;
   setBusy("Reading crew file…");
-  file.text().then(function(t){ var o=JSON.parse(t); return ciAdd(o, "file"); }).then(function(n){ setBusy(null); if(state.route.view!=="crewin") go("#/crew-inbox"); else render(); showToast(n? n+" crew job"+(n>1?"s":"")+" ready to review" : "Those crew jobs are already in the inbox"); })
-    .catch(function(e){ setBusy(null); showToast("Couldn’t open: "+(e && e.message || e), {err:true}); });
+  file.text().then(function(t){
+    var o; try{ o=JSON.parse(t); }catch(e){ throw new Error("That isn’t a crew file. Tap Open a crew file and pick it from Downloads — the one you got from Send to Allen."); }
+    if(!ciValid(o)) throw new Error("That isn’t a crew file from the crew app. In the picker, open Downloads and pick the file from Send to Allen.");
+    return ciAdd(o, "file");
+  }).then(function(n){ setBusy(null); if(state.route.view!=="crewin") go("#/crew-inbox"); else render(); showToast(n? n+" crew job"+(n>1?"s":"")+" ready to review" : "Those crew jobs are already in the inbox"); })
+    .catch(function(e){ setBusy(null); showToast((e && e.message) || "Couldn’t open that file.", {err:true}); });
 }
 ACT.ciPick = function(){ $("inCrew").click(); };
 ACT.ciDrop = function(t){ CI.items.splice(+t.getAttribute("data-i"), 1); render(); };
