@@ -195,6 +195,9 @@ textarea.msv{min-height:64px;font-weight:500;text-align:left;padding:8px 10px}
 .gal img{width:100%;height:100%;object-fit:cover;display:block}
 .gal .cap{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(transparent,rgba(0,0,0,.75));color:#fff;font-size:12px;font-weight:700;padding:16px 7px 5px;text-align:left;line-height:1.2}
 .gal .st{position:absolute;top:6px;left:6px}
+.gal button.owload:not(.owfail){background:linear-gradient(100deg,#ccd3db 30%,#e3e8ee 50%,#ccd3db 70%);background-size:200% 100%;animation:owsh 1.2s linear infinite}
+@keyframes owsh{to{background-position:-200% 0}}
+.owfail{background:#fbeaea !important}.owerr{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px;font-size:12px;font-weight:700;color:#8a1c1c;z-index:2}.owfail img{visibility:hidden}.vi.owfail{color:#fff;position:relative;min-height:120px}.vi .owerr{color:#ffb4b4}
 .rbcard{border:1px solid var(--border);border-radius:10px;margin-top:8px;padding:8px 10px;background:var(--surface)}
 .rbcard .rh{display:flex;align-items:center;gap:8px}
 .rbcard .rn{font:700 22px 'Barlow Condensed';color:var(--primary);min-width:32px}

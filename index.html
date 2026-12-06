@@ -198,6 +198,7 @@ textarea.inp{resize:vertical;min-height:90px;line-height:1.4}
 .prog{height:8px;border-radius:99px;background:var(--surface-2);overflow:hidden;border:1px solid var(--border)}
 .prog>i{display:block;height:100%;background:var(--good);border-radius:99px;transition:width .2s}
 .notes{width:100%;border:0;background:var(--surface-2);border-radius:10px;padding:12px;min-height:110px;font-size:16px;line-height:1.4;resize:vertical}
+.ph.picfail{background:#fbeaea}.ph.picfail img{visibility:hidden}.picerr{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px;font-size:12px;font-weight:700;color:#8a1c1c;z-index:2}
 .photogrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 .ph{position:relative;border-radius:10px;overflow:hidden;background:var(--surface-2);border:1px solid var(--border);padding:0;text-align:left}
 .ph img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}
@@ -933,7 +934,7 @@ body.crew-mode .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.9.19";
+var APP_VERSION = "2.9.20";
 // v2.9.9: the same code also runs the crew viewer (./crew/), view-only. CREW is set by crew/index.html before this script runs.
 var CREW = window.TJL_CREW===true;
 var ASSET = (typeof window.__TJL_ASSET_BASE==="string")? window.__TJL_ASSET_BASE : "";   // "../" in the crew viewer
@@ -1050,7 +1051,7 @@ function hydratePhotos(root){
   (root||document).querySelectorAll("img[data-pid]").forEach(function(img){
     photoUrl(img.getAttribute("data-pid")).then(function(u){
       if(u){ img.classList.remove("noblob"); img.src=u; }
-      else { img.removeAttribute("src"); img.classList.add("noblob"); if(!img.alt) img.alt="Missing from phone storage"; }
+      else { img.removeAttribute("src"); img.classList.add("noblob"); if(CREW){ crewPicFail(img, img.getAttribute("data-pid")); } else if(!img.alt) img.alt="Missing from phone storage"; }
     });
   });
 }
@@ -11132,7 +11133,7 @@ var CREW_URL = "https://mrmitchell68.github.io/tooling-job-log/crew/";
 var CREW_LOG_URL = "https://mrmitchell68.github.io/tooling-job-log/crew-log/";   // v2.9.18: where the crew logs settings, robot steps and photos
 var CREW_DOC_MAX = 900000;   // Firestore documents max out at 1 MiB; stay well under it
 var FB = {ready:null, F:null, app:null, auth:null, db:null, user:null};
-var crew = {st: CREW? {} : (lsGet(CREW_KEY, {})||{}), role:null, roleErr:"", notes:[], members:[], requests:[], invites:[], unsub:[], dataUnsub:[],
+var crew = {picFail:{}, st: CREW? {} : (lsGet(CREW_KEY, {})||{}), role:null, roleErr:"", notes:[], members:[], requests:[], invites:[], unsub:[], dataUnsub:[],
   sync:{busy:null, again:false, msg:"", err:"", fails:[]}, boot:"loading", bootErr:"", me:null, jobsLoaded:false, signup:false, signupName:"", authMsg:"", busy:false};
 if(!CREW){ try{ crew.notes = lsGet(CREW_NOTES_KEY, [])||[]; }catch(e){ crew.notes=[]; } }
 
@@ -11363,12 +11364,34 @@ function crewGetPhoto(pid){
   var pr = open.then(function(c){
     return (c? c.match(key).catch(function(){ return null; }) : Promise.resolve(null)).then(function(r){
       if(r) return r.blob();
-      return FB.F.getBlob(FB.F.sref(FB.st, path)).then(function(b){ if(c) c.put(key, new Response(b, {headers:{"Content-Type":"image/jpeg"}})).catch(function(){}); return b; });
+      return crewTimeout(FB.F.getBlob(FB.F.sref(FB.st, path)), 30000).then(crewCheckPicture).then(function(b){ if(c) c.put(key, new Response(b, {headers:{"Content-Type":"image/jpeg"}})).catch(function(){}); return b; });
     });
-  }).catch(function(e){ delete crewBlobP[path]; crew.photoErr=(e && (e.code||e.message))||"error"; crewPhotoErrShow(); return null; });   // v2.9.19: say why, don't just stay blank
+  }).then(function(b){ delete crew.picFail[pid]; return b; }).catch(function(e){ delete crewBlobP[path]; crew.photoErr=crewPicWhy(e); crew.picFail[pid]=crew.photoErr; crew.picFailAt=Date.now(); crewPhotoErrShow(); return null; });   // v2.9.19: say why, don't just stay blank
   crewBlobP[path]=pr; return pr;
 }
-function crewPhotoErrText(){ var c=String(crew.photoErr||""); if(!c) return ""; return /unauthorized|permission|forbidden|403/i.test(c)? "Allen’s pictures can’t be opened (not allowed). Allen needs to check the Storage rules and that crew photos are switched on." : "Some of Allen’s pictures couldn’t load ("+c.replace(/^storage\//,"")+"). Check your signal and reopen."; }
+function crewTimeout(p, ms){ return new Promise(function(res, rej){ var t=setTimeout(function(){ var e=new Error("timed out after "+Math.round(ms/1000)+" s"); e.code="timeout"; rej(e); }, ms); p.then(function(v){ clearTimeout(t); res(v); }, function(e){ clearTimeout(t); rej(e); }); }); }
+function crewCheckPicture(b){   // v2.9.20: a file that isn't a real picture is reported, not shown as a broken box
+  if(!b || !b.size){ var e0=new Error("the file in Storage is empty"); e0.code="not-a-picture"; return Promise.reject(e0); }
+  return new Promise(function(res, rej){ var u=URL.createObjectURL(b), im=new Image();
+    im.onload=function(){ URL.revokeObjectURL(u); res(b); };
+    im.onerror=function(){ URL.revokeObjectURL(u); var e=new Error("the file in Storage isn’t a picture ("+(b.type||"unknown type")+", "+b.size+" bytes)"); e.code="not-a-picture"; rej(e); };
+    im.src=u; });
+}
+function crewPicWhy(e){
+  var code=String((e && (e.code||e.name))||""), msg=String((e && e.message)||e||"");
+  if(/unauthorized|permission|403|forbidden/i.test(code+" "+msg)) return "not allowed (Storage refused this account)";
+  if(/object-not-found|404/i.test(code+" "+msg)) return "file not found in Storage";
+  if(/timeout/i.test(code+" "+msg)) return "timed out — slow or no signal";
+  if(/retry-limit|network|unavailable|failed to fetch/i.test(code+" "+msg)) return "no signal / network error";
+  if(/not-a-picture/i.test(code)) return msg;
+  return (code? code.replace(/^storage\//,"")+": " : "")+msg.replace(/^Firebase Storage:\s*/,"").slice(0,110);
+}
+function crewPicFail(img, pid){   // say why on the picture itself
+  var why=(crew.picFail||{})[pid]||crew.photoErr||"it didn’t load"; var b=img.closest(".ph, .thumb, figure, .vimg"); if(!b){ crewPhotoErrShow(); return; }
+  b.classList.add("picfail"); var s=b.querySelector(".picerr"); if(!s){ s=document.createElement("span"); s.className="picerr"; b.appendChild(s); } s.textContent="⚠ Can’t load — "+why;
+  crewPhotoErrShow();
+}
+function crewPhotoErrText(){ var c=String(crew.photoErr||""); if(!c) return ""; return "⚠ Allen’s pictures can’t be opened: "+c+"."+(/not allowed/.test(c)? " Allen needs to check the Storage rules." : ""); }
 function crewPhotoErrShow(){ var e=document.getElementById("crewPhotoErr"); if(e) e.textContent=crewPhotoErrText(); }
 function crewMediaChanged(){
   var now={}; state.jobs.forEach(function(j){ var m=j._media||{}; Object.keys(m).forEach(function(id){ now[id]=m[id]; }); });
@@ -11402,12 +11425,12 @@ function crewGalleryItems(j){
 function crewGalleryHtml(j){
   var g=crewGalleryItems(j), n=0, h='';
   if(!g.groups.length) return '<div class="card"><div class="card-bd crew-soon"><div class="big">📷</div><h3>No photos here yet</h3><p class="muted">'+(g.missing? 'Allen’s photos for this job are still being shared. Check back in a bit.' : 'Allen hasn’t added photos or drawings to this job.')+'</p><button class="btn ghost block" data-act="go" data-hash="#/job/'+esc(j.id)+'/print">🖨️ Open Print</button></div></div>';
+  h+='<p class="faint center" id="crewPhotoErr" style="color:#b3261e;font-weight:700">'+esc(crewPhotoErrText())+'</p>';
   g.groups.forEach(function(gr){
     h+='<section class="card cg-sec" data-group="'+esc(gr.title)+'"><div class="sec-hd"><h2>'+esc(gr.title)+'</h2><span class="meta">'+gr.items.length+'</span></div><div class="card-bd"><div class="photogrid'+(gr.title==="Drawings"? ' cg-dw' : '')+'">';
     gr.items.forEach(function(it){ h+='<button class="ph" data-act="crewGal" data-i="'+n+'" aria-label="View '+esc(it.label)+'"><img data-pid="t:'+esc(it.id)+'" alt="'+esc(it.label)+'"><span class="cap">'+esc(it.label)+'</span></button>'; n++; });
     h+='</div></div></section>';
   });
-  h+='<p class="faint center" id="crewPhotoErr" style="color:var(--bad,#b3261e)">'+esc(crewPhotoErrText())+'</p>';
   if(g.missing) h+='<p class="faint center" id="cgMissing">'+g.missing+' more picture'+(g.missing>1? 's are' : ' is')+' still being shared.</p>';
   return h;
 }

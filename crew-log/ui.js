@@ -16,7 +16,21 @@ function mtype(j){ var t=j.machineType==="TMC"; return '<span class="mt"><span c
 function stChip(s){ return {pending:'<span class="chip warn">Waiting for Allen</span>', accepted:'<span class="chip good">Accepted</span>', rejected:'<span class="chip bad">Rejected</span>', withdrawn:'<span class="chip">Withdrawn</span>', queued:'<span class="chip">In outbox · no signal</span>', deleted:'<span class="chip bad">Deleted</span>'}[s]||""; }
 function job(){ return D.job(S.route.jobId); }
 function fmtSize(n){ return n>1048576? (n/1048576).toFixed(1)+" MB" : Math.max(1, Math.round(n/1024))+" KB"; }
-function hydrate(root){ $$("img[data-blob]", root||document).forEach(function(im){ var id=im.getAttribute("data-blob"); if(!id){ return; } var u=D.blobUrlNow(id); if(u){ im.src=u; return; } D.blobUrl(id).then(function(u){ if(u){ im.src=u; return; } if(id.slice(0,3)==="ow:"){ var e=$("#owPhotoErr")||im.closest(".vi"); if(e) e.textContent="Couldn’t open Allen’s picture"+(D.photoErr? " ("+(/permission|unauthor/i.test(D.photoErr)? "not allowed — Allen needs to check the Storage rules" : D.photoErr)+")" : "")+"."; } }); }); }
+function owTile(im, why){   // v2.9.20: say it on the picture itself
+  var btn=im.closest("button, .vi"); if(!btn) return; btn.classList.add("owfail"); im.removeAttribute("src");
+  var s=btn.querySelector(".owerr"); if(!s){ s=document.createElement("span"); s.className="owerr"; btn.appendChild(s); } s.textContent="⚠ Can’t load — "+why;
+  var t=$("#owPhotoErr"); if(t) t.innerHTML='<b>⚠ Allen’s pictures can’t be opened:</b> '+H(why)+' <button class="btn ghost" data-act="owRetry" style="margin-top:6px">Try again</button>';
+}
+function owShow(im, u, id){
+  im.onerror=function(){ im.onerror=null; delete D.owFail[id]; D.owFail[id]="the picture file is damaged"; owTile(im, D.owFail[id]); };
+  im.onload=function(){ var b=im.closest("button, .vi"); if(b){ b.classList.remove("owload"); } };
+  im.src=u;
+}
+function hydrate(root){ $$("img[data-blob]", root||document).forEach(function(im){ var id=im.getAttribute("data-blob"); if(!id){ return; }
+  var ow=id.slice(0,3)==="ow:";
+  if(ow){ var b0=im.closest("button, .vi"); if(b0 && !b0.classList.contains("owfail")) b0.classList.add("owload"); if(D.owFail[id] && Date.now()-(D.owFailAt||0)<20000){ owTile(im, D.owFail[id]); return; } }
+  var u=D.blobUrlNow(id); if(u){ if(ow) owShow(im, u, id); else im.src=u; return; }
+  D.blobUrl(id).then(function(u){ if(u){ if(ow) owShow(im, u, id); else im.src=u; return; } if(ow) owTile(im, D.owFail[id]||D.photoErr||"it didn’t load"); }); }); }
 function dl(field){ return D.SUG_FIELDS[field]? ' list="dl-'+field+'"' : ""; }
 function datalists(){ return Object.keys(D.SUG_FIELDS).map(function(f){ return '<datalist id="dl-'+f+'">'+D.sugList(f).map(function(x){ return '<option value="'+H(x.v)+'">'; }).join("")+'</datalist>'; }).join(""); }
 function badge(){ var n=D.isOwner()? D.inboxCount() : 0; try{ if(navigator.setAppBadge){ if(n) navigator.setAppBadge(n); else navigator.clearAppBadge(); } }catch(e){} }
@@ -386,10 +400,10 @@ function tiles(j, ro){
 function ownerGallery(j){
   var P=j.ownerPhotos||[]; if(j.status!=="official" || !P.length) return "";
   var have=P.filter(function(p){ return j.media && j.media[p.id]; }), wait=P.length-have.length;
-  var h='<div class="card"><div class="card-bd"><b>📷 Allen’s photos for this job · '+P.length+'</b><div class="hint" style="margin-bottom:8px">Read-only. These are the pictures on his job sheet.</div>';
+  var h='<div class="card"><div class="card-bd"><b>📷 Allen’s photos for this job · '+P.length+'</b><div class="hint" style="margin-bottom:8px">Read-only. These are the pictures on his job sheet.</div><div id="owPhotoErr" class="hint" style="color:var(--danger);margin-bottom:6px"></div>';
   if(have.length) h+='<div class="gal">'+have.map(function(p){ return '<button data-act="viewOwnerPhoto" data-j="'+H(j.id)+'" data-p="'+H(p.id)+'"><img data-blob="ow:t:'+H(j.id)+':'+H(p.id)+':'+H(j.media[p.id])+'" alt="'+H(p.label)+'"><span class="cap">'+H(p.label)+'</span></button>'; }).join("")+'</div>';
   if(wait) h+='<div class="hint" style="margin-top:6px">'+(have.length? wait+" more picture"+(wait>1? "s are" : " is")+" still being shared by Allen." : "Allen’s pictures for this job haven’t been shared to the crew yet. He needs to open his app with a signal so they upload.")+'</div>';
-  return h+'<div id="owPhotoErr" class="hint" style="color:var(--danger)"></div></div></div>';
+  return h+'</div></div>';
 }
 function photosTab(j){
   var own=D.isOwner(), cl=D.checklist(j.id), h=ownerGallery(j)+'<div class="card"><div class="card-bd"><b>Photo checklist · '+cl.done+' of '+cl.total+'</b><div class="hint" style="margin-bottom:8px">Tap a category to add a photo. Every photo needs a caption.</div>'+tiles(j, false)+'</div></div>';
@@ -782,6 +796,7 @@ var A={
     if(!cap){ $("#phCap").focus(); toast("Add a caption — what does the photo show?"); return; } if(cat==="other" && !other){ $("#phOther").focus(); toast("Name the category"); return; }
     var id=D.uid("b"); D.blobPut(id, p.blob).then(function(){ var o=D.post({jobId:p.jobId, kind:"photo", cat:cat, catLabel:other, caption:cap, blob:id, changeDate:$("#phDate").value||D.today()}); if(D.isOwner()) D.accept(o, true);
       if(other) D.rememberTyped("photoOther", other); URL.revokeObjectURL(p.url); S.ph=null; closeModal(function(){ render(); toast(D.isOwner()? "Photo added" : D.online()? "Photo sent to Allen" : "Photo saved to your outbox"); }); }); },
+  owRetry:function(){ D.owFail={}; D.owFailAt=0; render(); },
   viewOwnerPhoto:function(t){ var jid=t.getAttribute("data-j"), pid=t.getAttribute("data-p"), j=D.job(jid), p=j && (j.ownerPhotos||[]).filter(function(x){ return x.id===pid; })[0]; if(!p) return;
     openModal('<div class="viewer"><div class="vt"><button data-act="closeModal">✕ Close</button></div><div class="vi"><img data-blob="ow:f:'+H(jid)+':'+H(pid)+':'+H(j.media[pid]||"")+'" alt="'+H(p.label)+'"></div><div class="vc"><b>'+H(p.label)+'</b> · '+H(j.toolNumber)+'<div style="font-size:12.5px;color:#9fb0c0;margin-top:6px">Allen’s job photo</div></div></div>', "full"); },
   viewPhoto:function(t){ var e=E(t); if(!e || !e.blob) return; openModal(viewer(e), "full"); },
