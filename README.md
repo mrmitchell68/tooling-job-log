@@ -19,6 +19,13 @@ tests/                 Playwright end-to-end tests (test.py, test_refsheet.py, t
 
 All URLs are relative, so it runs from any path: `https://<user>.github.io/<repo>/`, a subfolder, or localhost.
 
+## What's new in 2.9.16 — Crew inbox (bring in what the crew gathered)
+- **Crew app → "📤 Send to Allen":** packs the *accepted* values (latest per field), robot steps and setup photos into one `.json` crew file (`kind:"crew-bundle"`). Pending, rejected and deleted entries, notes and files are never included.
+- **Main app → 📥 Crew inbox** (jobs-list top bar, or Settings): open a crew file, pick the job it belongs to (matched by tooling number, part numbers with leading zeros ignored, and description — or start a new job), review every value, then Import.
+- **Rules:** empty boxes fill by themselves; a box that already has a different value shows yours next to the crew's and **keeps yours** unless you tap "Use crew's"; nothing is ever deleted; part numbers are only added. Machine settings and robot steps go through the normal settings paths (one settings-log run); setup photos land in their section (clamps, nozzle tip, …). The crew's unsure reads stay flagged on the job in "🟠 Crew values to check" until you tap Checked.
+- **Storage:** unchanged (`tjl2.jobs` + IndexedDB `toolingJobLogPhotos`); `SCHEMA` stays 4. Jobs gain optional `crewImported` / `crewChecks` (and photos `crewEntry`); older backups simply lack them and restore as before. A crew file opened through "Import a backup" is sent to the Crew inbox, never merged as a backup.
+- **Firebase later:** the inbox is one list fed by `ciAdd(bundle)`; a future Firebase pull calls the same function. Not wired yet (needs new Firestore/Storage rules published by the owner).
+
 ## What's new in 2.9.15 — Simpler job sheet
 
 - **Removed from the job screen and every printed sheet / Share PDF / share text:** Notes / comments, Quality checks, Packaging description, Setup steps, Pressures & speeds, Temperatures and Specs. New jobs are created without them (Mold / part information, supplies, Carton / packaging and Operator work instructions remain).
