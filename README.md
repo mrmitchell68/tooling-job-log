@@ -19,6 +19,15 @@ tests/                 Playwright end-to-end tests (test.py, test_refsheet.py, t
 
 All URLs are relative, so it runs from any path: `https://<user>.github.io/<repo>/`, a subfolder, or localhost.
 
+## What's new in 2.9.12 — Machine type and machine number
+
+- **Machine type** (TMC or Yizumi, same red/blue dots as the crew app) and **Machine number** on every job. The job's old **Press** box is now **Machine number** and keeps its data, suggestions and filter (it is still stored in `press`). The new type is stored in `machineType`.
+- **+ New job → Blank process sheet** now opens a short "Start a job" form (tool, part, customer, type, number; everything optional). A **recent machines** list fills type and number in one tap.
+- On an existing job the same type toggle, number and recent list sit under Customer. Older jobs stay blank for type until you edit them; they show a yellow **Type?** chip on the list.
+- Job list: a type chip (● TMC / ● Yizumi) and an M7-style number chip; the machine filter row lists "● TMC 12" style chips; search finds a job by type or number.
+- Backups and restore keep both fields. Older backups restore fine (type stays blank).
+- Not touched: the sheet's own **Machine** row, the scan readers (paper sheet, TMC / Yizumi / robot screens) and the printed sheets.
+
 ## What's new in 2.9.11 — Crew demo (sample only)
 
 A **sample** of the two-way crew app, with made-up jobs only: https://mrmitchell68.github.io/tooling-job-log/crew-demo/
