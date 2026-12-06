@@ -19,6 +19,29 @@ tests/                 Playwright end-to-end tests (test.py, test_refsheet.py, t
 
 All URLs are relative, so it runs from any path: `https://<user>.github.io/<repo>/`, a subfolder, or localhost.
 
+## What's new in 2.9.18 — Crew log (the real crew app) + live Crew inbox
+
+**Crew log:** https://mrmitchell68.github.io/tooling-job-log/crew-log/
+
+- **Why a new address:** `/crew/` stays the view-only sheets viewer (it is the main app in view-only mode). `/crew-log/` is the entry app the crew uses to log, built from the crew demo's Option C screens. Both use the **same crew login**, so one account and one approval from Allen cover both. A job in `/crew/` has a **✍️ Log settings, robot steps or photos** button that opens that job in the crew log, and the crew log has a **📄 Sheets** link back. `/crew-demo/` stays as practice with made-up data.
+- **What the crew does:**
+  - sees Allen's shared jobs;
+  - gets the "this job is active" warning when someone else has the job open;
+  - can't create a duplicate job (tooling and part numbers match even with leading zeros, plus the description);
+  - logs machine settings (TMC, Yizumi and pendant readers on the phone, with orange "unsure" values and Looks right), robot steps, typed values, setup photos by section and notes;
+  - can start a new job when it isn't in the list.
+- **Offline:** entries save on the phone first and send by themselves when there's a signal. The top strip shows "⏳ N to send" or "✓ Sent". The crew sees **Accepted** or **Rejected** with Allen's reason.
+- **What Allen does:** 📥 **Crew inbox** fills in by itself while he's signed in to Crew sharing (☁ crew log items). Tap **Review**, then Import, the same review as crew files. Each entry is then marked accepted or rejected for the crew. **Not used…** rejects an item with a reason the crew sees. Nothing is ever deleted. Crew files (📥 Open a crew file) still work.
+- **New Firebase rules (one-time, added to the old ones).** `firestore.rules` adds `crewEntries` (approved crew create their own pending entries and read only their own; only Allen reads all of them and marks them accepted or rejected; nobody deletes) and `crewPresence` (who has which job open). `storage.rules` adds `crew/{uid}/...` (crew upload their own JPEG photos under 8 MB; only that person and Allen can open them). Until they're published, the crew log keeps entries on the phone and says so, and the inbox shows a 🔒 note.
+  - **Publish on Android Chrome:**
+    1. Open console.firebase.google.com and pick **tooling-job-log**.
+    2. ☰ → **Firestore Database** → **Rules**. Replace everything with this repo's `firestore.rules`, then **Publish**.
+    3. ☰ → **Storage** → **Rules**. Replace everything with `storage.rules`, then **Publish**. If it asks to let Storage read Firestore, allow it.
+- **Photos:** if crew photos don't show in the inbox ("Some crew photos didn't download"), set CORS on the bucket once:
+  - make `cors.json` containing `[{"origin":["https://mrmitchell68.github.io"],"method":["GET"],"maxAgeSeconds":3600}]`
+  - run `gcloud storage buckets update gs://tooling-job-log.firebasestorage.app --cors-file=cors.json`
+- No AI reader in the crew log and no API keys beyond the app's existing public web config. Back up before updating.
+
 ## What's new in 2.9.17 — Crew file picker on Android
 - The Crew inbox, backup import and photo-recovery pickers no longer filter by file type. Android Chrome often labels a downloaded `.json` as a generic file and greys it out when the picker asks only for JSON. You can now pick any file; the app checks it afterwards.
 - A wrong file shows a clear message and nothing is changed.
