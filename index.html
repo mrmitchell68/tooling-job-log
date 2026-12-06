@@ -934,7 +934,7 @@ body.crew-mode .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.9.21";
+var APP_VERSION = "2.9.22";
 // v2.9.9: the same code also runs the crew viewer (./crew/), view-only. CREW is set by crew/index.html before this script runs.
 var CREW = window.TJL_CREW===true;
 var ASSET = (typeof window.__TJL_ASSET_BASE==="string")? window.__TJL_ASSET_BASE : "";   // "../" in the crew viewer
@@ -5345,6 +5345,7 @@ function viewDetail(){
   visSecs(j).forEach(function(s, si){ h += sectionHtml(j, s, si); });
   h += msCardHtml(j);
   h += photosHtml(j);
+  h += drvCardHtml(j);
   h += spCardHtml(j);
   h += dwSecHtml(j);
   h += '<div class="btnrow" style="margin-top:14px"><button class="btn ghost" data-act="addSection">＋ Add section</button><button class="btn ghost" data-act="saveTemplate">📑 Save as template</button></div>';
@@ -10805,6 +10806,7 @@ function viewCrewIn(){
   if(sub!=="" && CI.items[+sub]) return viewCrewReview(CI.items[+sub], +sub);
   var h=topbar(backBtn("#/","Jobs"), "Crew inbox", "Bring in what the crew gathered", "");
   h+=ciFbCard();
+  h+=drvInboxCard();
   h+='<div class="card"><div class="card-bd"><p style="margin:0 0 8px">From a crew file: the crew taps <b>Send to Allen</b> in the crew app and sends you the file. This screen does not find downloads by itself.</p>'+
     '<p style="margin:0 0 8px"><b>Tap Open a crew file and pick it from Downloads.</b> If it’s in Drive, email or Messages, download it first, then pick it from Downloads.</p>'+
     '<p class="faint" style="margin:0 0 8px">Each job is matched to yours by tooling number, part number (leading zeros don’t matter) and description — or you start a new job. You see every value before it goes in.</p>'+
@@ -10858,10 +10860,146 @@ ACT.ciDec = function(t){ var it=CI.items[+state.route.sub]; if(!it) return; var 
   it.dec[k]=t.hasAttribute("data-v")? t.getAttribute("data-v")==="1" : !ciUse(it, r); var y=window.scrollY; render(); window.scrollTo(0, y); };
 ACT.ciImport = function(t){ var it=CI.items[+t.getAttribute("data-i")]; if(!it || it.done) return; setBusy("Bringing it in…");
   var fbDec=it.src==="firebase"? ciFbDecisions(it) : null;
+  // v2.9.22: when photos are coming in, ask Google for Drive access right now (inside this tap, so the sign-in window can open); the copy runs after the import
+  var drvTok=null; if(drvOn() && ciPlan(it).some(function(r){ return r.photo && ciUse(it, r) && r.st!=="done"; })){ drvTok=drvToken(); drvTok.catch(function(){}); }
   ciApply(it).then(function(d){ setBusy(null); askPersist(); showToast((d.isNew? "New job created · " : "")+d.n+" value"+(d.n===1?"":"s")+" and "+d.photos+" photo"+(d.photos===1?"":"s")+" brought in"); go("#/job/"+d.jobId);
-      if(fbDec){ ciFbFinish(it, fbDec, d); it.fbDec=fbDec; ciFbWrite(it, fbDec); } })
+      if(fbDec){ ciFbFinish(it, fbDec, d); it.fbDec=fbDec; ciFbWrite(it, fbDec); }
+      var J=getJob(d.jobId); if(drvTok && d.photos && J) drvCopyJob(J, drvTok); })
     .catch(function(e){ setBusy(null); saveJobs(); showToast("Import stopped: "+(e && e.message || e), {err:true}); render(); }); };
 ACT.ciChecked = function(t){ var j=curJob(); if(!j) return; var id=t.getAttribute("data-id"); j.crewChecks=(j.crewChecks||[]).filter(function(c){ return c.id!==id; }); touch(j); saveJobs(); render(); };
+
+/* ---------- v2.9.22 crew photos → a copy in Google Drive: DCT / Spec Photos / <part name> ----------
+   Only photos Allen ACCEPTED (they are job photos with from:"crew"). A rejected or skipped photo never becomes a job photo, so it is never copied.
+   Each photo is copied once: the job photo gets p.drive = {id,name,folder,folderId,at}. The part folder is found by part name (case, spacing, quotes,
+   dashes and dots don't matter; "Dekko" and "Dekko 2" stay two folders), otherwise a new folder with the part name is created.
+   Nothing in Drive is ever renamed, moved, deleted or overwritten (a taken file name gets -2, -3). Scope: Drive (full) — drive.file cannot see folders
+   Allen already made, and drive.readonly cannot write. Needs a Google OAuth client id (GOOGLE_CLIENT_ID); no API key. */
+var DRIVE_SPEC_HINT = "1WylUJaW5K0Pv9eEB_1OgB0gNRGMbimbi";   // DCT / Spec Photos in Allen's Drive (looked up by name if this id isn't reachable)
+var DRV = {tok:null, exp:0, jobs:{}, all:null};
+function drvOn(){ return !!(GOOGLE_CLIENT_ID || typeof window.__tjlDriveToken==="function"); }
+function drvKey(s){ return String(s||"").toLowerCase().replace(/[\u201c\u201d\u2033"'\u2018\u2019\u2032]/g,"").replace(/[-_.,\/\\()\[\]:;]+/g," ").replace(/\s+/g," ").trim(); }
+function drvRootKey(s){ return String(s||"").toLowerCase().replace(/[^a-z0-9]/g,"").replace(/s$/,""); }
+function drvQ(s){ return "'"+String(s).replace(/\\/g,"\\\\").replace(/'/g,"\\'")+"'"; }
+function drvPartName(J){ return String((J && (J.partName || J.description)) || "").replace(/[\u0000-\u001f]/g," ").replace(/\//g,"-").replace(/\s+/g," ").trim().slice(0,120); }
+function drvCrewPhotos(j){ return (j && j.photos || []).filter(function(p){ return p && p.from==="crew"; }); }
+function drvPending(j){ return drvCrewPhotos(j).filter(function(p){ return !p.drive; }); }
+function drvToken(){
+  if(DRV.tok && Date.now()<DRV.exp) return Promise.resolve(DRV.tok);
+  if(!drvOn()){ var e=new Error("Copying to Drive needs a one-time Google setup first."); e.setup=true; return Promise.reject(e); }
+  return requestDriveToken(DRIVE_SCOPE_FULL).then(function(t){ DRV.tok=t; DRV.exp=Date.now()+50*60000; return t; });
+}
+function drvApi(tok, path, opt){
+  opt=opt||{}; opt.headers=Object.assign({Authorization:"Bearer "+tok}, opt.headers||{});
+  var ctl=window.AbortController? new AbortController() : null, to=null; if(ctl){ opt.signal=ctl.signal; to=setTimeout(function(){ ctl.abort(); }, window.__tjlDrvTimeoutMs||90000); }
+  return fetch("https://www.googleapis.com"+path, opt).then(function(r){
+    if(to) clearTimeout(to);
+    if(r.ok) return r.json();
+    if(r.status===401){ DRV.tok=null; throw new Error("Google sign-in ran out. Tap Copy to Drive to sign in again."); }
+    return r.text().then(function(t){ var m=""; try{ m=((JSON.parse(t).error||{}).message)||""; }catch(e){}
+      if(r.status===403 && /not been used|disabled|accessNotConfigured/i.test(t)) throw new Error("Google Drive isn’t switched on for this app’s Google project yet (Drive API).");
+      if(r.status===403) throw new Error("Google said no (403)"+(m? ": "+m : "")+". Make sure you signed in with the Google account that owns DCT.");
+      throw new Error("Google Drive error "+r.status+(m? ": "+m : "")); });
+  }, function(e){ if(to) clearTimeout(to); throw new Error(e && e.name==="AbortError"? "Google Drive took too long (slow or no signal). Try again." : "Couldn’t reach Google Drive. Check your connection and try again."); });
+}
+function drvList(tok, q){
+  var out=[];
+  function page(pt){ return drvApi(tok, "/drive/v3/files?q="+encodeURIComponent(q)+"&fields="+encodeURIComponent("nextPageToken,files(id,name)")+"&pageSize=1000&supportsAllDrives=true&includeItemsFromAllDrives=true"+(pt? "&pageToken="+encodeURIComponent(pt) : "")).then(function(j){
+    out=out.concat(j.files||[]); return j.nextPageToken? page(j.nextPageToken) : out; }); }
+  return page("");
+}
+function drvProbe(tok, id){
+  return drvApi(tok, "/drive/v3/files/"+encodeURIComponent(id)+"?fields="+encodeURIComponent("id,name,mimeType,trashed,capabilities")+"&supportsAllDrives=true").then(function(j){
+    if(!j || !j.id || j.trashed || (j.mimeType && j.mimeType!=="application/vnd.google-apps.folder")) return null;
+    if(j.capabilities && j.capabilities.canAddChildren===false) return null; return j; }, function(e){ if(e && /Google Drive error 404|Google said no/.test(e.message)) return null; throw e; });
+}
+function drvRoot(tok){
+  var mem=""; try{ mem=localStorage.getItem("tjl.specRoot")||""; }catch(e){}
+  return (mem? drvProbe(tok, mem) : Promise.resolve(null)).then(function(f){ return f || drvProbe(tok, DRIVE_SPEC_HINT); }).then(function(f){
+    if(f) return f;
+    return drvList(tok, "mimeType='application/vnd.google-apps.folder' and name='DCT' and trashed=false").then(function(dcts){
+      var found=null, p=Promise.resolve();
+      dcts.forEach(function(d){ p=p.then(function(){ if(found) return; return drvList(tok, "mimeType='application/vnd.google-apps.folder' and trashed=false and "+drvQ(d.id)+" in parents").then(function(ch){
+        found=ch.filter(function(c){ return /^spec(ification)?photo$/.test(drvRootKey(c.name)); })[0] || null; }); }); });
+      return p.then(function(){ return found; }); });
+  }).then(function(f){
+    if(!f) throw new Error("Couldn’t find DCT / Spec Photos in this Google account. Sign in with the account that owns DCT.");
+    try{ localStorage.setItem("tjl.specRoot", f.id); }catch(e){} return f; });
+}
+function drvFolderFor(tok, root, part, cache){
+  var key=drvKey(part); if(cache.folders[key]) return Promise.resolve(cache.folders[key]);
+  var have=cache.subs? Promise.resolve(cache.subs) : drvList(tok, "mimeType='application/vnd.google-apps.folder' and trashed=false and "+drvQ(root.id)+" in parents").then(function(L){ cache.subs=L; return L; });
+  return have.then(function(L){
+    var m=L.filter(function(f){ return f.name===part; })[0] || L.filter(function(f){ return drvKey(f.name)===key; }).sort(function(a,b){ return a.name<b.name? -1 : 1; })[0];
+    if(m){ cache.folders[key]={id:m.id, name:m.name, isNew:false}; return cache.folders[key]; }
+    return drvApi(tok, "/drive/v3/files?supportsAllDrives=true&fields=id,name", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({name:part, mimeType:"application/vnd.google-apps.folder", parents:[root.id]})}).then(function(c){
+      cache.subs.push({id:c.id, name:c.name||part}); cache.folders[key]={id:c.id, name:c.name||part, isNew:true}; return cache.folders[key]; });
+  });
+}
+function drvDay(at){ var d=new Date(at||Date.now()); if(isNaN(d)) d=new Date(); return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2); }
+function drvFileName(part, p, taken){
+  var what=String(p.label||"").trim() || (spCat(p)? spSecText(p) : "Photo");
+  var base=(part+" - "+what+" - "+drvDay(p.addedAt)).replace(/[\\\/:*?"<>|\u0000-\u001f]+/g,"-").replace(/\s+/g," ").trim().slice(0,150), n=1, nm=base+".jpg";
+  while(taken[nm.toLowerCase()]){ n++; nm=base+"-"+n+".jpg"; }
+  taken[nm.toLowerCase()]=1; return nm;
+}
+function drvUpload(tok, blob, name, folderId){
+  var b="tjl"+Date.now().toString(36)+Math.random().toString(36).slice(2), meta=JSON.stringify({name:name, parents:[folderId], mimeType:"image/jpeg"});
+  var body=new Blob(["--"+b+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+meta+"\r\n--"+b+"\r\nContent-Type: image/jpeg\r\n\r\n", blob, "\r\n--"+b+"--"]);
+  return drvApi(tok, "/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields="+encodeURIComponent("id,name"), {method:"POST", headers:{"Content-Type":"multipart/related; boundary="+b}, body:body});
+}
+function drvSay(S, msg){ S.msg=msg; var el=document.getElementById("drvMsg-"+S.id); if(el) el.textContent=msg; }
+// copies every not-yet-copied crew photo of one job; tokP is a token promise started inside a tap (so Google's window may open), or nothing
+function drvCopyJob(J, tokP, cache){
+  var S=DRV.jobs[J.id]={id:J.id, busy:true, msg:"Signing in to Google…", err:"", ok:null};
+  var pend=drvPending(J), part=drvPartName(J); cache=cache||{folders:{}, root:null, subs:null};
+  if(!pend.length){ S.busy=false; return Promise.resolve(S); }
+  if(!part){ S.busy=false; S.err="This job has no part name, so there’s no folder to put the photos in. Add the part name, then tap Copy to Drive."; render(); return Promise.resolve(S); }
+  render();
+  var tok, folder, taken={}, done=0;
+  return (tokP||drvToken()).then(function(t){ tok=t; DRV.tok=DRV.tok||t; if(!DRV.exp || DRV.exp<Date.now()) DRV.exp=Date.now()+50*60000; drvSay(S, "Finding DCT / Spec Photos…"); return cache.root || drvRoot(tok); }).then(function(root){
+    cache.root=root; drvSay(S, "Looking for the “"+part+"” folder…"); return drvFolderFor(tok, root, part, cache); }).then(function(f){
+    folder=f; if(cache.taken && cache.taken[f.id]) taken=cache.taken[f.id]; else return drvList(tok, "trashed=false and "+drvQ(f.id)+" in parents").then(function(L){ L.forEach(function(x){ taken[String(x.name).toLowerCase()]=1; }); cache.taken=cache.taken||{}; cache.taken[f.id]=taken; }); }).then(function(){
+    var q=Promise.resolve();
+    pend.forEach(function(p, i){ q=q.then(function(){ drvSay(S, "Copying photo "+(i+1)+" of "+pend.length+"…");
+      return getPhoto(p.id).then(function(blob){ if(!blob) throw new Error("A photo on this phone couldn’t be read, so it was skipped. Try again."); var nm=drvFileName(part, p, taken);
+        return drvUpload(tok, blob, nm, folder.id).then(function(r){ p.drive={id:r.id, name:r.name||nm, folder:folder.name, folderId:folder.id, at:nowIso()}; done++; saveJobs(); }); }); }); });
+    return q; }).then(function(){
+    S.busy=false; S.ok={n:done, folder:folder.name, isNew:folder.isNew}; render(); showToast("Copied "+done+" photo"+(done===1?"":"s")+" to Drive → Spec Photos/"+folder.name); return S;
+  }).catch(function(e){
+    S.busy=false; if(done){ saveJobs(); } if(e && e.cancelled) S.err="Google sign-in was cancelled. Tap Copy to Drive to try again."; else S.err=(e && e.message) || "Couldn’t copy to Drive."; S.partial=done; render(); showToast(S.err, {err:true}); return S; });
+}
+function drvJobsPending(){ return state.jobs.filter(function(j){ return drvPending(j).length; }); }
+function drvCardHtml(j){
+  if(CREW) return ""; var all=drvCrewPhotos(j); if(!all.length) return "";
+  var S=DRV.jobs[j.id]||{}, pend=drvPending(j), copied=all.length-pend.length, last=all.filter(function(p){ return p.drive; }).pop(), where=last? "Spec Photos / "+last.drive.folder : "Spec Photos / "+(drvPartName(j)||"part name");
+  var h='<section class="card" id="drvCard"><div class="sec-hd"><h2>☁ Crew photos in Drive</h2><span class="meta">'+copied+' of '+all.length+'</span></div><div class="card-bd">';
+  if(S.busy) return h+'<div class="faint" id="drvMsg-'+esc(j.id)+'">'+esc(S.msg||"Copying…")+'</div></div></section>';
+  if(S.err) h+='<div class="banner warn" style="margin:0 0 8px"><span>!</span><span class="grow">'+esc(S.err)+(S.partial? " ("+S.partial+" copied before it stopped.)" : "")+'</span></div>';
+  else if(S.ok && S.ok.n) h+='<div class="banner ci-ok" style="margin:0 0 8px"><span>✓</span><span class="grow">Copied '+S.ok.n+' photo'+(S.ok.n===1?'':'s')+' to Drive → '+esc("Spec Photos/"+S.ok.folder)+(S.ok.isNew? ' (new folder)' : '')+'</span></div>';
+  if(pend.length){
+    h+='<p class="faint" style="margin:0 0 8px">'+pend.length+' accepted crew photo'+(pend.length===1?' isn’t':'s aren’t')+' in Drive yet. A copy goes to <b>DCT / '+esc(where)+'</b>. Nothing in Drive is changed or deleted.</p>'+
+      (drvOn()? '' : '<p class="faint" style="margin:0 0 8px">Copying needs a one-time Google setup first (see the notes for this update).</p>')+
+      '<button class="btn primary" data-act="drvCopy" data-id="'+esc(j.id)+'"'+(drvOn()? '' : ' disabled')+'>☁ '+(S.err? 'Try again' : 'Copy to Drive')+' · '+pend.length+'</button>';
+  } else if(!S.ok) h+='<p class="faint" style="margin:0">✓ Every crew photo on this job is in Drive → <b>'+esc(where)+'</b>.</p>';
+  return h+'</div></section>';
+}
+function drvInboxCard(){
+  if(CREW) return ""; var L=drvJobsPending(), n=L.reduce(function(a,j){ return a+drvPending(j).length; }, 0), A=DRV.all||{};
+  if(A.busy) return '<div class="banner info"><span>☁</span><span class="grow" id="drvMsg-all">'+esc(A.msg||"Copying to Drive…")+'</span></div>';
+  if(A.err) var err='<div class="banner warn"><span>!</span><span class="grow">'+esc(A.err)+'</span></div>'; else err="";
+  if(!n) return err;
+  return err+'<div class="card"><div class="card-bd"><p style="margin:0 0 8px">☁ <b>'+n+' accepted crew photo'+(n===1?'':'s')+'</b> on '+L.length+' job'+(L.length===1?'':'s')+' '+(n===1?'isn’t':'aren’t')+' in Drive yet.</p>'+
+    (drvOn()? '<button class="btn primary" data-act="drvCopyAll">☁ Copy all to DCT / Spec Photos</button><p class="faint" style="margin:8px 0 0">Each photo goes in a folder named for the part (a new folder if there isn’t one). Nothing in Drive is changed or deleted.</p>'
+      : '<p class="faint" style="margin:0">Copying needs a one-time Google setup first (see the notes for this update).</p>')+'</div></div>';
+}
+ACT.drvCopy = function(t){ var j=getJob(t.getAttribute("data-id")); if(!j) return; drvCopyJob(j, drvToken().catch(function(e){ throw e; })); };
+ACT.drvCopyAll = function(){
+  var jobs=drvJobsPending(); if(!jobs.length) return; var A=DRV.all={busy:true, msg:"Signing in to Google…", err:""}, tokP=drvToken(), cache={folders:{}, root:null, subs:null}, ok=0, bad="";
+  render(); var q=Promise.resolve();
+  jobs.forEach(function(j, i){ q=q.then(function(){ A.msg="Job "+(i+1)+" of "+jobs.length+": "+(drvPartName(j)||"no part name")+"…"; var el=$("drvMsg-all"); if(el) el.textContent=A.msg;
+    return drvCopyJob(j, tokP, cache).then(function(S){ if(S.err){ if(!bad) bad=S.err; } else if(S.ok) ok+=S.ok.n; }); }); });
+  q.then(function(){ A.busy=false; A.err=bad; render(); showToast(ok? "Copied "+ok+" photo"+(ok===1?"":"s")+" to Drive" : (bad? "Some photos weren’t copied" : "Nothing to copy"), bad? {err:true} : undefined); });
+};
 
 
 /* ---------- v2.9.18 crew log: live crew entries from Firebase (crewEntries, status "pending") → the SAME inbox list and review ----------
