@@ -122,6 +122,22 @@ textarea.inp{resize:vertical;min-height:90px;line-height:1.4}
 .seg button.sel.setup{background:var(--warn);border-color:var(--warn);color:#fff}
 .seg button.sel.hold{background:var(--hold);border-color:var(--hold);color:#fff}
 .seg button.sel.done{background:var(--good);border-color:var(--good);color:#fff}
+/* v2.9.12: machine type + number */
+.mbox{background:var(--accent-dim);border:1.5px solid var(--accent);border-radius:12px;padding:8px 10px 10px}
+.mbox .fl{color:var(--accent)}
+.seg2{display:flex;border:1px solid var(--border);border-radius:12px;overflow:hidden;background:var(--surface)}
+.seg2 button{flex:1;border:0;background:var(--surface);min-height:48px;font-weight:800;font-size:16px;color:var(--text-dim);display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.seg2 button.on{background:var(--primary);color:var(--primary-ink)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.dot.r{background:#d12b2b}.dot.b{background:#1f5fd1}
+.seg2 button.on .dot{box-shadow:0 0 0 2px #fff}
+.schips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.schip{border:1px solid var(--border);background:var(--surface);border-radius:999px;min-height:36px;padding:0 12px;font-size:13.5px;font-weight:700;color:var(--text-dim);display:inline-flex;align-items:center;gap:5px}
+.schip.on{background:var(--primary-dim);border-color:var(--primary);color:var(--primary)}
+.mchip{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:800;border:1px solid var(--border);background:var(--surface-2);color:var(--text-dim);white-space:nowrap}
+.mchip.warn{background:var(--warn-dim);color:var(--warn);border-color:transparent}
+.mfield{margin-top:8px}
+.mhint{font-size:12.5px;color:var(--text-faint);margin:8px 0 0}
 .sec-hd{display:flex;align-items:center;gap:6px;background:var(--primary-dim);padding:6px 6px 6px 12px;min-height:52px}
 .sec-hd h2{margin:0;flex:1;min-width:0;font-size:19px;color:var(--primary);letter-spacing:.02em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sec-hd .meta{font-size:13px;font-weight:700;color:var(--primary)}
@@ -863,7 +879,7 @@ body.crew-mode .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.9.11";
+var APP_VERSION = "2.9.12";
 // v2.9.9: the same code also runs the crew viewer (./crew/), view-only. CREW is set by crew/index.html before this script runs.
 var CREW = window.TJL_CREW===true;
 var ASSET = (typeof window.__TJL_ASSET_BASE==="string")? window.__TJL_ASSET_BASE : "";   // "../" in the crew viewer
@@ -1050,7 +1066,7 @@ function migrateJob(j){
 }
 function newJob(over){
   var now = nowIso();
-  var j = {id:uid(), toolNumber:"", partName:"", customer:"", press:"", status:"active", pinned:false,
+  var j = {id:uid(), toolNumber:"", partName:"", customer:"", press:"", machineType:"", status:"active", pinned:false,
     createdAt:now, updatedAt:now, sections:defaultSections(state.meta.units), photos:[], runLog:[], pendingChanges:[], machineSettings:msEmpty(), schema:SCHEMA};
   return Object.assign(j, over||{});
 }
@@ -1073,6 +1089,7 @@ function normalizeJob(j){
   j.pendingChanges = Array.isArray(j.pendingChanges)? j.pendingChanges : [];
   if(!STATUSES.some(function(s){ return s.k===j.status; })) j.status = j.status==="complete" ? "done" : "active";
   ["toolNumber","partName","customer","press"].forEach(function(k){ if(j[k]==null) j[k]=""; });
+  j.machineType = machTypeOf(j.machineType);   // v2.9.12: "TMC" | "Yizumi" | "" (older jobs and older backups stay blank until edited)
   if((j.schema||0) < SCHEMA) migrateJob(j);
   j.scanFiles = (Array.isArray(j.scanFiles)? j.scanFiles : []).filter(function(s){ return s && s.id; }).map(scanMetaCopy);
   j.machineSettings = msNormalize(j.machineSettings); // older jobs: empty machine settings
@@ -1080,6 +1097,34 @@ function normalizeJob(j){
 }
 function scanMetaCopy(s){ var o={id:s.id, name:s.name||"scan", type:s.type||"", bytes:s.bytes||0}; if(s.batch) o.batch=s.batch; if(s.at) o.at=s.at; if(s.docName) o.docName=s.docName; return o; }
 function jobTitle(j){ return j.toolNumber || j.partName || "Untitled job"; }
+/* ---------- v2.9.12: machine type (TMC / Yizumi) + machine number (the job's old "press" value) ---------- */
+function machTypeOf(v){ var s=String(v||"").trim().toLowerCase(); return s==="tmc"? "TMC" : s==="yizumi"? "Yizumi" : ""; }
+function mtDot(t){ return t==="TMC"? '<span class="dot r"></span>' : t==="Yizumi"? '<span class="dot b"></span>' : ''; }
+function machShort(v){ var s=String(v||"").trim(); if(!s) return ""; var n=s.replace(/^(?:press|machine|mach)\s*#?\s*/i,"").replace(/^#\s*/,"").trim(); return (n && n.length<=6 && !/\s/.test(n))? "M"+n : s; }
+function machText(j){ return [j.machineType, (j.press||"").trim()].filter(Boolean).join(" "); }
+function machKey(j){ return (j.machineType||"")+"|"+(j.press||"").trim(); }
+function machToggleHtml(cur, act){
+  return '<div class="seg2" role="group" aria-label="Machine type">'+["TMC","Yizumi"].map(function(t){ return '<button type="button" class="'+(cur===t?'on':'')+'" data-act="'+act+'" data-t="'+t+'" aria-pressed="'+(cur===t?'true':'false')+'">'+mtDot(t)+' '+t+'</button>'; }).join("")+'</div>';
+}
+function recentMachines(){
+  var seen={}, typed=[], untyped=[];
+  state.jobs.filter(function(j){ return !(j.example && !j._touched) && (j.press||"").trim(); }).sort(function(a,b){ return (b.updatedAt||"").localeCompare(a.updatedAt||""); }).forEach(function(j){
+    var k=machKey(j); if(seen[k]) return; seen[k]=1; (j.machineType? typed : untyped).push({t:j.machineType||"", n:(j.press||"").trim()});
+  });
+  return typed.concat(untyped).slice(0,6);
+}
+function machChipsHtml(cur, act, selT, selN){
+  var L=recentMachines(); if(!L.length) return "";
+  return '<div class="mhint">Recent machines — tap one to fill type and number</div><div class="schips">'+L.map(function(m){ return '<button type="button" class="schip'+(m.t===selT && m.n===selN?' on':'')+'" data-act="'+act+'" data-t="'+esc(m.t)+'" data-n="'+esc(m.n)+'">'+mtDot(m.t)+esc(m.t? m.t+" "+m.n : m.n)+'</button>'; }).join("")+'</div>';
+}
+function machBoxHtml(j, mode){   // mode "job": edits the open job; "form": the New job form
+  var form = mode==="form", T = form? "nfType" : "setMType", P = form? "nfPick" : "pickMachine";
+  var typ = form? (state.modal && state.modal.mt)||"" : j.machineType, num = form? "" : j.press;
+  return '<div class="mbox"><span class="fl">Machine type</span>'+machToggleHtml(typ, T)+
+    '<div class="mfield"><label class="fl" for="'+(form?'nfMach':'h_press')+'">Machine number</label><input id="'+(form?'nfMach':'h_press')+'" class="inp big"'+(form? '' : ' data-hdr="press"')+' list="pressList" value="'+esc(num)+'" placeholder="e.g. 7" autocomplete="off"></div>'+
+    (!form && !j.machineType && (j.press||"").trim()? '<div class="mhint" style="color:var(--warn);font-weight:600">No machine type yet — tap TMC or Yizumi.</div>' : '')+
+    '<div id="'+(form?'nfRecent':'mRecent')+'">'+machChipsHtml(typ, P, typ, (num||"").trim())+'</div></div>';
+}
 function stepsOf(j){ var out=[]; (j.sections||[]).forEach(function(s){ if(s.type==="steps" && !isPlainList(s)) out=out.concat(s.items||[]); }); return out.filter(function(it){ return String(it.text||"").trim(); }); }
 function stepProgress(j){ var st=stepsOf(j); var d=st.filter(function(x){ return x.done; }).length; return {done:d, total:st.length, pct: st.length? Math.round(d*100/st.length):0}; }
 function findField(j, key, label){
@@ -1139,7 +1184,7 @@ function reconcileFields(j){
   return notes;
 }
 function haystack(j){
-  var parts=[j.toolNumber,j.partName,j.customer,j.press,statusLabel(j.status), j.example?"example":""];
+  var parts=[j.toolNumber,j.partName,j.customer,j.press,(j.press?"machine ":"")+(j.machineType||""),statusLabel(j.status), j.example?"example":""];
   (j.sections||[]).forEach(function(s){
     parts.push(s.title);
     if(s.type==="fields") (s.fields||[]).forEach(function(f){ parts.push(f.label+" "+f.value+" "+f.unit); });
@@ -5077,7 +5122,7 @@ function filteredJobs(){
   var terms = q.split(" ").filter(Boolean);
   var jobs = state.jobs.filter(function(j){
     if(state.fStatus!=="all" && j.status!==state.fStatus) return false;
-    if(state.fPress!=="all" && (j.press||"").trim()!==state.fPress) return false;
+    if(state.fPress!=="all" && machKey(j)!==state.fPress) return false;
     return true;
   });
   if(terms.length){
@@ -5104,12 +5149,12 @@ function viewList(){
   var right = '<button class="iconbtn" data-act="go" data-hash="#/templates" aria-label="Templates" title="Templates">📑</button>'+
               '<button class="iconbtn" data-act="go" data-hash="#/settings" aria-label="Backup & settings" title="Backup & settings">⚙️</button>';
   var h = '<div class="topbar no-print"><div class="tb-row"><div class="brand"><div class="eyebrow">Shop floor · v2</div><div class="title">Tooling Job Log</div></div>'+right+'</div>';
-  h += '<div class="search"><span class="mag">🔍</span><input id="searchInput" type="search" enterkeyhint="search" autocomplete="off" placeholder="Tool #, customer, part, material, press…" value="'+esc(state.search)+'">'+(state.search?'<button class="clr" data-act="clearSearch" aria-label="Clear">✕</button>':'')+'</div>';
+  h += '<div class="search"><span class="mag">🔍</span><input id="searchInput" type="search" enterkeyhint="search" autocomplete="off" placeholder="Tool #, customer, part, material, machine…" value="'+esc(state.search)+'">'+(state.search?'<button class="clr" data-act="clearSearch" aria-label="Clear">✕</button>':'')+'</div>';
   var counts = {all:state.jobs.length}; STATUSES.forEach(function(s){ counts[s.k]=state.jobs.filter(function(j){ return j.status===s.k; }).length; });
   h += '<div class="chips" role="tablist">'+[{k:"all",label:"All"}].concat(STATUSES).map(function(s){ return '<button class="chip'+(state.fStatus===s.k?' sel':'')+'" data-act="fStatus" data-v="'+s.k+'">'+esc(s.label)+' <span class="n">'+counts[s.k]+'</span></button>'; }).join("")+'</div>';
-  var presses = []; state.jobs.forEach(function(j){ var p=(j.press||"").trim(); if(p && presses.indexOf(p)<0) presses.push(p); });
-  presses.sort(function(a,b){ return a.localeCompare(b, undefined, {numeric:true}); });
-  if(presses.length) h += '<div class="chips">'+['all'].concat(presses).map(function(p){ return '<button class="chip'+(state.fPress===p?' sel':'')+'" data-act="fPress" data-v="'+esc(p)+'">'+(p==="all"?"🏭 All presses":esc(p))+'</button>'; }).join("")+'</div>';
+  var mach = {}; state.jobs.forEach(function(j){ if((j.press||"").trim() || j.machineType){ var k=machKey(j); if(!mach[k]) mach[k]=j; } });
+  var mkeys = Object.keys(mach).sort(function(a,b){ var A=a.split("|"), B=b.split("|"); var ta=A[0]?(A[0]==="TMC"?0:1):2, tb=B[0]?(B[0]==="TMC"?0:1):2; if(ta!==tb) return ta-tb; return A[1].localeCompare(B[1], undefined, {numeric:true}); });
+  if(mkeys.length) h += '<div class="chips">'+['all'].concat(mkeys).map(function(k){ var j0=k==="all"? null : mach[k]; return '<button class="chip'+(state.fPress===k?' sel':'')+'" data-act="fPress" data-v="'+esc(k)+'">'+(k==="all"?"🏭 All machines":(j0.machineType? mtDot(j0.machineType)+esc(j0.machineType+(j0.press? " "+j0.press.trim() : "")) : esc(j0.press.trim())))+'</button>'; }).join("")+'</div>';
   h += '</div>';
   var due = backupDue();
   if(due) h += '<div class="banner warn"><span>💾</span><span class="grow">'+(state.meta.lastBackupAt? 'No backup in '+due+' days.' : 'Your jobs have never been backed up.')+' Data lives only on this phone.</span><button class="btn primary" data-act="go" data-hash="#/settings">Back up</button><button class="iconbtn flat" data-act="snoozeBackup" aria-label="Later">✕</button></div>';
@@ -5130,13 +5175,14 @@ function jobListHtml(jobs){
     var sp = stepProgress(j);
     var thumb = j.photos && j.photos[0] ? '<img data-pid="'+esc(j.photos[0].id)+'" alt="">' : '🧩';
     var mat = fieldVal(j,"material");
-    var sub = [j.customer, j.press, mat].filter(Boolean).join(" · ");
+    var sub = [j.customer, mat].filter(Boolean).join(" · ");
     h += '<div class="jobcard card-tap'+(j.pinned?' pinned':'')+'" data-act="openJob" data-id="'+esc(j.id)+'" role="button" tabindex="0">';
     h += '<div class="thumb">'+thumb+'</div><div class="jm"><div class="tool">'+esc(j.toolNumber||"No tool #")+(j.example?' <span class="exbadge">Example</span>':'')+'</div>';
     h += '<div class="part">'+esc(j.partName||"Untitled part")+'</div><div class="sub">'+esc(sub||"—")+'</div>';
     h += '<div class="sub">'+(j.status==="setup" && sp.total? '🔧 Setup '+sp.done+'/'+sp.total+' · ' : '')+'Updated '+esc(ago(j.updatedAt))+'</div></div>';
     var cn = CREW? 0 : openNotesFor(j.id).length;
-    h += '<div class="jright">'+statusPill(j.status)+(cn? '<span class="crew-badge" title="New crew notes">💬 '+cn+'</span>' : '')+'<button class="star'+(j.pinned?' on':'')+'" data-act="pin" data-id="'+esc(j.id)+'" aria-label="'+(j.pinned?'Unpin':'Pin')+'">'+(j.pinned?'★':'☆')+'</button></div></div>';
+    var pr=(j.press||"").trim(), mch = (j.machineType? '<span class="mchip">'+mtDot(j.machineType)+esc(j.machineType)+'</span>' : (pr? '<span class="mchip warn">Type?</span>' : ''))+(pr? '<span class="mchip">'+esc(machShort(pr))+'</span>' : '');
+    h += '<div class="jright">'+statusPill(j.status)+mch+(cn? '<span class="crew-badge" title="New crew notes">💬 '+cn+'</span>' : '')+'<button class="star'+(j.pinned?' on':'')+'" data-act="pin" data-id="'+esc(j.id)+'" aria-label="'+(j.pinned?'Unpin':'Pin')+'">'+(j.pinned?'★':'☆')+'</button></div></div>';
   });
   return h + '</div>';
 }
@@ -5149,10 +5195,10 @@ function viewDetail(){
   var h = topbar(backBtn("#/","Jobs"), jobTitle(j), j.example? "Example job" : (j.partName||"Job"), right);
   if(j.example) h += '<div class="banner info"><span class="grow">This is an <b>example</b> so you can see how a finished sheet looks. Edit it or delete it.</span><button class="btn ghost" data-act="deleteJob">Delete</button></div>';
   h += '<div class="card"><div class="card-bd"><div class="hdr-grid">';
-  h += '<div><label class="fl" for="h_tool">Tool / mold #</label><input id="h_tool" class="inp big" data-hdr="toolNumber" value="'+esc(j.toolNumber)+'" placeholder="T-0000" autocapitalize="characters"></div>';
-  h += '<div><label class="fl" for="h_press">Press</label><input id="h_press" class="inp big" data-hdr="press" list="pressList" value="'+esc(j.press)+'" placeholder="Press #"></div>';
+  h += '<div class="full"><label class="fl" for="h_tool">Tool / mold #</label><input id="h_tool" class="inp big" data-hdr="toolNumber" value="'+esc(j.toolNumber)+'" placeholder="T-0000" autocapitalize="characters"></div>';
   h += '<div class="full"><label class="fl" for="h_part">Part name</label><input id="h_part" class="inp" data-hdr="partName" value="'+esc(j.partName)+'" placeholder="e.g. Cap, 28mm"></div>';
   h += '<div class="full"><label class="fl" for="h_cust">Customer</label><input id="h_cust" class="inp" data-hdr="customer" list="custList" value="'+esc(j.customer)+'" placeholder="Customer"></div>';
+  h += '<div class="full" id="machBox">'+machBoxHtml(j, "job")+'</div>';
   h += '<div class="full"><span class="fl">Status</span><div class="seg">'+STATUSES.map(function(s){ return '<button class="'+s.k+(j.status===s.k?' sel':'')+'" data-act="setStatus" data-v="'+s.k+'">'+esc(s.label)+'</button>'; }).join("")+'</div></div>';
   h += '</div></div></div>';
   h += datalists();
@@ -5176,8 +5222,8 @@ function pendingHtml(j){
 }
 function datalists(){
   var pr={}, cu={};
-  state.jobs.forEach(function(j){ if(j.press) pr[j.press]=1; if(j.customer) cu[j.customer]=1; });
-  return '<datalist id="pressList">'+Object.keys(pr).map(function(p){ return '<option value="'+esc(p)+'">'; }).join("")+'</datalist>'+
+  state.jobs.forEach(function(j){ if(j.press){ if(!pr[j.press] || (!pr[j.press].t && j.machineType)) pr[j.press]={t:j.machineType||""}; } if(j.customer) cu[j.customer]=1; });
+  return '<datalist id="pressList">'+Object.keys(pr).map(function(p){ return '<option value="'+esc(p)+'"'+(pr[p].t? ' label="'+esc(pr[p].t)+'"' : '')+'>'; }).join("")+'</datalist>'+
     '<datalist id="custList">'+Object.keys(cu).map(function(p){ return '<option value="'+esc(p)+'">'; }).join("")+'</datalist>'+
     '<datalist id="unitList">'+UNIT_OPTIONS.map(function(u){ return '<option value="'+esc(u)+'">'; }).join("")+'</datalist>';
 }
@@ -5264,7 +5310,7 @@ function keySettings(j){
 function viewSetup(){
   var j = curJob(); if(!j) return viewList();
   var sp = stepProgress(j);
-  var h = topbar(backBtn("#/job/"+j.id,"Exit"), jobTitle(j)+(j.press?" · "+j.press:""), "Setup mode"+(wakeLock?" · screen stays on":""), '<button class="iconbtn" data-act="cycleTheme" aria-label="Theme">'+themeIcon()+'</button>');
+  var h = topbar(backBtn("#/job/"+j.id,"Exit"), jobTitle(j)+(machText(j)?" · "+machText(j):""), "Setup mode"+(wakeLock?" · screen stays on":""), '<button class="iconbtn" data-act="cycleTheme" aria-label="Theme">'+themeIcon()+'</button>');
   h += '<div class="bigprog"><div class="row"><span class="n">'+sp.done+' / '+sp.total+' steps</span><span class="pct">'+sp.pct+'%</span></div><div class="prog"><i style="width:'+sp.pct+'%"></i></div></div>';
   var ks = keySettings(j);
   if(ks) h += '<details class="card" open><summary class="sec-hd" style="cursor:pointer;list-style:none"><h2>Key settings</h2><span class="meta">tap to hide</span></summary><div class="keygrid">'+ks+'</div></details>';
@@ -5295,7 +5341,7 @@ document.addEventListener("visibilitychange", function(){ if(document.visibility
 /* ---------- run log ---------- */
 function viewLog(){
   var j = curJob(); if(!j) return viewList();
-  var h = topbar(backBtn("#/job/"+j.id, j.toolNumber||"Job"), "Run log", (j.partName||"")+(j.press?" · "+j.press:""), "");
+  var h = topbar(backBtn("#/job/"+j.id, j.toolNumber||"Job"), "Run log", (j.partName||"")+(machText(j)?" · "+machText(j):""), "");
   h += '<div class="sp"></div><button class="btn primary block tall" data-act="addLog">＋ Add run entry</button>';
   if((j.pendingChanges||[]).length){
     h += '<div class="card pending"><div class="card-bd"><b>Unlogged sheet changes</b><ul class="muted" style="margin:6px 0 0;padding-left:18px">'+j.pendingChanges.map(function(c){ return '<li>'+esc(changeText(c))+'</li>'; }).join("")+'</ul><p class="faint" style="margin:6px 0 0">These get pre-filled into your next entry.</p></div></div>';
@@ -5685,7 +5731,7 @@ function viewPrint(){
 function summaryText(j){
   var out=[];
   out.push((j.toolNumber||"No tool #")+" — "+(j.partName||"Untitled part")+(j.example?" (EXAMPLE)":""));
-  out.push(["Customer: "+(j.customer||"—"), "Press: "+(j.press||"—"), "Status: "+statusLabel(j.status)].join(" | "));
+  out.push(["Customer: "+(j.customer||"—"), "Machine: "+(machText(j)||"—"), "Status: "+statusLabel(j.status)].join(" | "));
   j.sections.forEach(function(s){
     if(s.type==="fields"){ var f=(s.fields||[]).filter(function(f){ return f.value; }); if(!f.length) return; out.push(""); out.push(s.title.toUpperCase()); f.forEach(function(x){ out.push("• "+x.label+": "+x.value+(x.unit?" "+x.unit:"")); }); }
     else if(s.type==="steps"){ var it=(s.items||[]).filter(function(i){ return String(i.text||"").trim(); }); if(!it.length) return; out.push(""); out.push(s.title.toUpperCase()); it.forEach(function(x,i){ out.push((s.style==="bullets"?"• ":(i+1)+". ")+x.text); }); }
@@ -5854,7 +5900,7 @@ function renderModal(){
   if(m.type==="newJob"){
     var tpls = state.templates.slice().sort(function(a,b){ return (b.updatedAt||"").localeCompare(a.updatedAt||""); }).slice(0,4);
     h = '<h3>New job</h3><div class="menu">'+
-      '<button data-act="newBlank"><span class="ic">📄</span><span>Blank process sheet<small>Specs, temps, pressures, setup steps ready to fill</small></span></button>'+
+      '<button data-act="newBlank"><span class="ic">📄</span><span>Blank process sheet<small>Asks for tool, part, customer and machine first</small></span></button>'+
       (tpls.length? '<div class="sectitle">From a mold template</div>'+tpls.map(function(t){ return '<button data-act="useTemplate" data-id="'+esc(t.id)+'"><span class="ic">📑</span><span>'+esc(t.name)+'<small>'+esc(t.data.toolNumber||"")+' · '+esc(t.data.partName||"")+'</small></span></button>'; }).join("")+(state.templates.length>4?'<button data-act="go" data-hash="#/templates"><span class="ic">…</span><span>All templates</span></button>':'') : '')+
       '<div class="sectitle">Fill from a document</div>'+
       '<button data-act="scanNew" data-kind="cam"><span class="ic">📷</span><span>Photo of process sheet<small>Camera → OCR → you review</small></span></button>'+
@@ -5863,6 +5909,14 @@ function renderModal(){
       '<button data-act="scanNew" data-kind="pdf"><span class="ic">📄</span><span>PDF (all pages)</span></button>'+
       '<button data-act="scanNew" data-kind="paste"><span class="ic">📋</span><span>Paste text<small>From Google Lens “Copy text” — most accurate</small></span></button>'+
       '</div><div class="actions"><button class="btn ghost" data-act="closeModal">Cancel</button></div>';
+  } else if(m.type==="newForm"){
+    h = '<h3>Start a job</h3><p class="sub">Fill in what you know. Everything can be changed later on the job.</p>'+
+      '<div class="field"><label class="fl" for="nfTool">Tool / mold #</label><input id="nfTool" class="inp big" placeholder="T-0000" autocapitalize="characters" autocomplete="off"></div>'+
+      '<div class="field"><label class="fl" for="nfPart">Part name</label><input id="nfPart" class="inp" placeholder="e.g. Cap, 28mm" autocomplete="off"></div>'+
+      '<div class="field"><label class="fl" for="nfCust">Customer</label><input id="nfCust" class="inp" list="nfCustList" placeholder="Customer" autocomplete="off"></div>'+
+      '<datalist id="nfCustList">'+(function(){ var c={}; state.jobs.forEach(function(x){ if(x.customer) c[x.customer]=1; }); return Object.keys(c).map(function(k){ return '<option value="'+esc(k)+'">'; }).join(""); })()+'</datalist>'+
+      '<div class="field">'+machBoxHtml(null, "form")+'<datalist id="pressList">'+(function(){ var pr={}; state.jobs.forEach(function(x){ if(x.press) pr[x.press]=1; }); return Object.keys(pr).map(function(k){ return '<option value="'+esc(k)+'">'; }).join(""); })()+'</datalist></div>'+
+      '<div class="actions"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn primary" data-act="nfCreate">Create job</button></div>';
   } else if(m.type==="jobMenu"){
     h = '<h3>'+esc(jobTitle(j))+'</h3><p class="sub">'+esc(j.partName||"")+'</p><div class="menu">'+
       '<button data-act="go" data-hash="#/job/'+esc(j.id)+'/setup"><span class="ic">🔧</span>Setup mode (checklist)</button>'+
@@ -5989,7 +6043,7 @@ function renderModal(){
   }
   root.innerHTML = sheet(h);
   hydratePhotos(root);
-  var f = root.querySelector("#pasteBox, #nfLabel, #nsTitle");
+  var f = root.querySelector("#pasteBox, #nfLabel, #nsTitle, #nfTool");
   if(f) setTimeout(function(){ f.focus(); }, 60);
 }
 function operators(){ var o={}; if(state.meta.operator) o[state.meta.operator]=1; state.jobs.forEach(function(j){ (j.runLog||[]).forEach(function(e){ if(e.operator) o[e.operator]=1; }); }); return Object.keys(o); }
@@ -7001,14 +7055,30 @@ ACT.checkUpdate = function(){
 ACT.openJob = function(t){ go("#/job/"+encodeURIComponent(t.getAttribute("data-id"))); };
 ACT.pin = function(t, e){ e.stopPropagation(); var j=getJob(t.getAttribute("data-id")); if(!j) return; j.pinned=!j.pinned; saveJobs(); render(); showToast(j.pinned?"Pinned to top":"Unpinned"); };
 ACT.newJobMenu = function(){ openModal({type:"newJob"}); };
-ACT.newBlank = function(){ var j=newJob(); state.jobs.unshift(j); saveJobs(); askPersist(); go("#/job/"+j.id); setTimeout(function(){ var el=$("h_tool"); if(el) el.focus(); }, 80); };
-ACT.useTemplate = function(t){ var tp=state.templates.find(function(x){ return x.id===t.getAttribute("data-id"); }); if(!tp) return; var j=jobFromTemplate(tp); state.jobs.unshift(j); saveJobs(); go("#/job/"+j.id); showToast("New job from “"+tp.name+"” — set the press"); };
+ACT.newBlank = function(){ openModal({type:"newForm", mt:""}); };
+ACT.nfType = function(t){ var m=state.modal; if(!m||m.type!=="newForm") return; var v=t.getAttribute("data-t"); m.mt = (m.mt===v)? "" : v; nfSync(); };
+ACT.nfPick = function(t){ var m=state.modal; if(!m||m.type!=="newForm") return; m.mt=t.getAttribute("data-t")||m.mt||""; $("nfMach").value=t.getAttribute("data-n")||""; nfSync(); };
+function nfSync(){ var m=state.modal, root=$("modalRoot"); if(!m||!root) return; var n=($("nfMach").value||"").trim();
+  root.querySelectorAll('[data-act="nfType"]').forEach(function(b){ var on=b.getAttribute("data-t")===m.mt; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on?"true":"false"); });
+  root.querySelectorAll('[data-act="nfPick"]').forEach(function(b){ b.classList.toggle("on", (b.getAttribute("data-t")||"")===m.mt && b.getAttribute("data-n")===n); }); }
+ACT.nfCreate = function(){
+  var m=state.modal; if(!m||m.type!=="newForm") return;
+  var v=function(id){ var e=$(id); return e? e.value.trim() : ""; };
+  var j=newJob({toolNumber:v("nfTool"), partName:v("nfPart"), customer:v("nfCust"), press:v("nfMach"), machineType:m.mt||""});
+  state.jobs.unshift(j); saveJobs(); askPersist(); state.modal=null; renderModal(); go("#/job/"+j.id);
+};
+ACT.useTemplate = function(t){ var tp=state.templates.find(function(x){ return x.id===t.getAttribute("data-id"); }); if(!tp) return; var j=jobFromTemplate(tp); state.jobs.unshift(j); saveJobs(); go("#/job/"+j.id); showToast("New job from “"+tp.name+"” — set the machine"); };
 ACT.delTemplate = function(t){ var id=t.getAttribute("data-id"); var tp=state.templates.find(function(x){ return x.id===id; }); openModal({type:"confirm", title:"Delete template?", text:"“"+(tp&&tp.name)+"” will be removed. Jobs made from it are not affected.", ok:"Delete", danger:true, onOk:function(){ state.templates=state.templates.filter(function(x){ return x.id!==id; }); saveTemplates(); render(); }}); };
 ACT.jobMenu = function(){ openModal({type:"jobMenu"}); };
 ACT.scanMenu = function(){ openModal({type:"scanMenu"}); };
 ACT.closeModal = closeModal;
 ACT.confirmOk = function(){ var m=state.modal; closeModal(); if(m && m.onOk) m.onOk(); };
 ACT.setStatus = function(t){ var j=curJob(); j.status=t.getAttribute("data-v"); touch(j); saveJobs(); render(); };
+ACT.setMType = function(t){ var j=curJob(); if(!j) return; var v=t.getAttribute("data-t"), nv=(j.machineType===v)? "" : v; if(j.machineType) recordChange(j, "Machine type", j.machineType, nv, ""); j.machineType=nv; touch(j); saveJobs(); render(); };
+ACT.pickMachine = function(t){ var j=curJob(); if(!j) return; var ty=machTypeOf(t.getAttribute("data-t")), n=t.getAttribute("data-n")||"";
+  if(ty && j.machineType && j.machineType!==ty) recordChange(j, "Machine type", j.machineType, ty, "");
+  if((j.press||"").trim() && j.press.trim()!==n) recordChange(j, "Machine number", j.press, n, "");
+  if(ty) j.machineType=ty; j.press=n; touch(j); saveJobs(); render(); };
 ACT.secEdit = function(t){ var id=t.getAttribute("data-sid"); state.editSec[id]=!state.editSec[id]; render(); };
 function secById(j,id){ return j.sections.find(function(s){ return s.id===id; }); }
 function moveIn(arr, idx, d){ var n=idx+d; if(idx<0||n<0||n>=arr.length) return; var x=arr.splice(idx,1)[0]; arr.splice(n,0,x); }
@@ -10464,7 +10534,7 @@ document.addEventListener("change", function(e){
     var orig=t.dataset.orig;
     if(orig.trim()){
       if(t.hasAttribute("data-fval")){ var s=secById(j,t.getAttribute("data-sid")); var f=s&&s.fields.find(function(x){ return x.id===t.getAttribute("data-fval"); }); if(f) recordChange(j, f.label, orig, t.value, f.unit); }
-      else recordChange(j, "Press", orig, t.value, "");
+      else recordChange(j, "Machine number", orig, t.value, "");
     }
     delete t.dataset.orig; saveJobs();
     if($("pendingBox")) $("pendingBox").innerHTML = pendingHtml(j);
@@ -10684,7 +10754,7 @@ function crewSync(force){
   todo.forEach(function(t){ q = q.then(function(){
     if(t.s.length>CREW_DOC_MAX){ fails.push((t.j.toolNumber||t.j.partName||"A job")+" is too big to share ("+fmtBytes(t.s.length)+")"); return; }
     var j=t.j;
-    return F.setDoc(fd("jobs/"+j.id), {data:t.s, toolNumber:j.toolNumber||"", partName:j.partName||"", customer:j.customer||"", press:j.press||"", status:j.status||"active",
+    return F.setDoc(fd("jobs/"+j.id), {data:t.s, toolNumber:j.toolNumber||"", partName:j.partName||"", customer:j.customer||"", press:j.press||"", machineType:j.machineType||"", status:j.status||"active",
       example:!!j.example, updatedAt:j.updatedAt||"", publishedAt:F.serverTimestamp(), size:t.s.length}).then(function(){ pub[j.id]=t.h; done++; });
   }); });
   return q; }).then(function(){ return crewMediaDelete(mplan && mplan.del); });
