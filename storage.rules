@@ -1,11 +1,13 @@
 rules_version = '2';
-// Tooling Job Log v2.9.10 crew photos + drawings — Cloud Storage security rules (bucket tooling-job-log.firebasestorage.app).
+// Tooling Job Log v2.9.10 crew photos + drawings (+ v2.9.18 crew log photos) — Cloud Storage security rules (bucket tooling-job-log.firebasestorage.app).
 // Paste into Firebase console → Storage → Rules → Publish (or: firebase deploy --only storage).
 // These rules read Firestore (config/app and members/{uid}), the same records firestore.rules uses. When you publish,
 // the console may ask to let Storage read Firestore: allow it, or every read and upload is refused.
 //  • Only the owner (config/app.ownerUid) can upload, replace or delete pictures.
 //  • Approved viewers (members/{uid}.role == "viewer") can only read them. Revoked or unapproved accounts get nothing.
 //  • Files: jobs/{jobId}/{pictureId}.{version}.jpg (full size) and ..._t.jpg (thumbnail), JPEG only, under 8 MB.
+//  • v2.9.18 crew log (added; nothing above changed): an approved crew member uploads setup photos only under crew/{their uid}/...
+//    (JPEG, under 8 MB). Only that person and the owner can open them; nobody can list or delete them.
 service firebase.storage {
   match /b/{bucket}/o {
     function signedIn() { return request.auth != null; }
@@ -24,6 +26,17 @@ service firebase.storage {
         && request.resource.size > 0
         && request.resource.size < 8 * 1024 * 1024;
       allow delete: if isOwner();
+    }
+    match /crew/{uid}/{entryId}/{file} {
+      allow get: if isOwner() || (isViewer() && request.auth.uid == uid);
+      allow list: if false;
+      allow create, update: if signedIn() && request.auth.uid == uid && (isViewer() || isOwner())
+        && entryId.matches('[A-Za-z0-9_-]{1,80}')
+        && file.matches('[A-Za-z0-9_-]{1,80}[.]jpg')
+        && request.resource.contentType == 'image/jpeg'
+        && request.resource.size > 0
+        && request.resource.size < 8 * 1024 * 1024;
+      allow delete: if false;
     }
     match /{allPaths=**} {
       allow read, write: if false;

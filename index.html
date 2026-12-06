@@ -933,7 +933,7 @@ body.crew-mode .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.9.17";
+var APP_VERSION = "2.9.18";
 // v2.9.9: the same code also runs the crew viewer (./crew/), view-only. CREW is set by crew/index.html before this script runs.
 var CREW = window.TJL_CREW===true;
 var ASSET = (typeof window.__TJL_ASSET_BASE==="string")? window.__TJL_ASSET_BASE : "";   // "../" in the crew viewer
@@ -6193,6 +6193,12 @@ function renderModal(){
     h = slRobotModalHtml(m);
   } else if(m.type==="info"){
     h = '<h3>'+esc(m.title)+'</h3><div class="sub">'+m.html+'</div><div class="actions"><button class="btn primary" data-act="closeModal">OK</button></div>';
+  } else if(m.type==="ciReject"){   // v2.9.18
+    var rit=CI.items[m.i]||{cj:{}};
+    h = '<h3>Don’t use these crew entries?</h3><p class="sub">'+esc((rit.cj.toolNumber||"Crew job")+" · "+(rit.cj.partName||""))+' — nothing goes into your jobs. The crew sees them as <b>Not used</b> with your reason.</p>'+
+      '<div class="field"><label class="fl" for="ciRejWhy">Reason (the crew sees this)</label><textarea class="inp" id="ciRejWhy" maxlength="300" placeholder="e.g. Wrong job — that’s the 8-cavity tool"></textarea></div>'+
+      '<div class="btnrow" style="flex-wrap:wrap">'+["Wrong job","Values don’t match the machine","Already have this","Retake the photo"].map(function(c){ return '<button class="btn ghost" data-act="ciRejChip">'+esc(c)+'</button>'; }).join("")+'</div>'+
+      '<div class="actions"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn danger" data-act="ciRejectGo">Mark not used</button></div>';
   }
   root.innerHTML = sheet(h);
   hydratePhotos(root);
@@ -10682,6 +10688,7 @@ function ciAdd(o, src){
 function ciMatches(cj){
   var tn=ciId(cj.toolNumber), pns=(cj.partNumbers||[]).map(ciId).filter(Boolean), ds=[cj.description, cj.partName].map(normKey).filter(Boolean);
   return state.jobs.map(function(j){ var why=[], sc=0;
+    if(cj.ownerJobId && j.id===cj.ownerJobId){ sc+=10; why.push("job the crew picked"); }   // v2.9.18 crew log: the crew opened this very job
     if(tn && ciId(j.toolNumber)===tn){ sc+=3; why.push("tooling number"); }
     var jp=ciJobParts(j).map(ciId); if(pns.length && pns.some(function(p){ return jp.indexOf(p)>=0; })){ sc+=2; why.push("part number"); }
     var dh=bestField(j, "description"), jd=[j.partName, dh && dh.f.value].map(normKey).filter(Boolean); if(ds.length && ds.some(function(d){ return jd.indexOf(d)>=0; })){ sc+=1; why.push("description"); }
@@ -10794,7 +10801,8 @@ function viewCrewIn(){
   var sub=state.route.sub;
   if(sub!=="" && CI.items[+sub]) return viewCrewReview(CI.items[+sub], +sub);
   var h=topbar(backBtn("#/","Jobs"), "Crew inbox", "Bring in what the crew gathered", "");
-  h+='<div class="card"><div class="card-bd"><p style="margin:0 0 8px">The crew taps <b>Send to Allen</b> in the crew app and sends you the file. This screen does not find downloads by itself.</p>'+
+  h+=ciFbCard();
+  h+='<div class="card"><div class="card-bd"><p style="margin:0 0 8px">From a crew file: the crew taps <b>Send to Allen</b> in the crew app and sends you the file. This screen does not find downloads by itself.</p>'+
     '<p style="margin:0 0 8px"><b>Tap Open a crew file and pick it from Downloads.</b> If it’s in Drive, email or Messages, download it first, then pick it from Downloads.</p>'+
     '<p class="faint" style="margin:0 0 8px">Each job is matched to yours by tooling number, part number (leading zeros don’t matter) and description — or you start a new job. You see every value before it goes in.</p>'+
     '<button class="btn primary" data-act="ciPick">📥 Open a crew file</button><p class="faint" style="margin:8px 0 0">Empty boxes fill in by themselves. If your job already has a different value you choose; it keeps yours unless you pick the crew’s. Nothing is deleted. Back up first if you’re unsure.</p></div></div>';
@@ -10802,12 +10810,13 @@ function viewCrewIn(){
   CI.items.forEach(function(it, i){ var cj=it.cj, rows=ciPlan(it), todo=rows.filter(function(r){ return r.st!=="same" && r.st!=="done"; }), lo=rows.filter(function(r){ return r.lo && r.st!=="same" && r.st!=="done"; }).length, cf=rows.filter(function(r){ return r.st==="conflict"; }).length;
     var tj=it.target==="new"? null : getJob(it.target), m=ciMatches(cj)[0];
     h+='<div class="card ci-card"><div class="card-bd"><div class="ci-hd"><b>'+esc(cj.toolNumber||"No tooling number")+'</b> · '+esc(cj.partName||cj.description||"")+'</div><div class="faint">'+esc([(cj.partNumbers||[]).join(", "), cj.customer, cj.machineType? cj.machineType+" "+(cj.machineNumber||"") : (cj.machineNumber? "Machine "+cj.machineNumber : "")].filter(Boolean).join(" · "))+'</div>'+
-      '<div class="faint">From '+esc(it.from)+(it.demo? ' (sample data)' : '')+(it.at? ' · '+esc(fmtDate(it.at)) : '')+'</div>'+
+      '<div class="faint">From '+esc(it.from)+(it.src==="firebase"? ' · ☁ crew log' : '')+(it.demo? ' (sample data)' : '')+(it.at? ' · '+esc(fmtDate(it.at)) : '')+'</div>'+
+      (it.src==="firebase" && it.done? (it.fbBusy? '<div class="faint">Telling the crew…</div>' : it.fbErr? '<div class="banner warn" style="margin-top:6px"><span class="grow">'+esc(it.fbErr)+'</span><button class="btn ghost" data-act="ciFbRetry" data-i="'+i+'">Retry</button></div>' : it.fbDone? '<div class="faint">✓ The crew sees which entries you used</div>' : '') : '')+
       (it.done? '<div class="banner ci-ok" style="margin-top:8px"><span>✓</span><span class="grow">Imported '+it.done.n+' value'+(it.done.n===1?'':'s')+' and '+it.done.photos+' photo'+(it.done.photos===1?'':'s')+' into '+(it.done.isNew? 'a new job' : 'the job')+'.</span><button class="btn ghost" data-act="go" data-hash="#/job/'+esc(it.done.jobId)+'">Open</button></div>'
        : '<div class="ci-match">'+(tj? '🔗 Goes into <b>'+esc(jobTitle(tj))+'</b>'+(m && m.job===tj? ' — same '+esc(m.why.join(" and ")) : '') : m? '➕ New job · <span style="color:var(--warn)">possible match: '+esc(jobTitle(m.job))+' (same '+esc(m.why.join(", "))+')</span>' : '➕ No match — starts a new job')+'</div>'+
          '<div class="faint">'+todo.length+' to bring in'+(cf? ' · '+cf+' different from yours' : '')+(lo? ' · <span style="color:#b85c00">🟠 '+lo+' unsure</span>' : '')+'</div>'+
-         '<div class="btnrow" style="margin-top:8px"><button class="btn primary" data-act="go" data-hash="#/crew-inbox/'+i+'">Review ›</button><button class="btn ghost" data-act="ciDrop" data-i="'+i+'">Remove</button></div>')+'</div></div>'; });
-  h+='<p class="faint" style="margin:12px 4px">Coming later: once crew sharing is switched on, crew entries arrive in this inbox by themselves — same review.</p>';
+         '<div class="btnrow" style="margin-top:8px"><button class="btn primary" data-act="go" data-hash="#/crew-inbox/'+i+'">Review ›</button><button class="btn ghost" data-act="ciDrop" data-i="'+i+'">'+(it.src==="firebase"? 'Not used…' : 'Remove')+'</button></div>')+'</div></div>'; });
+  h+='<p class="faint" style="margin:12px 4px">Crew log entries (☁) arrive here by themselves while you’re signed in to Crew sharing. Crew files work the same way.</p>';
   return h;
 }
 function viewCrewReview(it, i){
@@ -10840,14 +10849,112 @@ function ciOpenFile(file){
     .catch(function(e){ setBusy(null); showToast((e && e.message) || "Couldn’t open that file.", {err:true}); });
 }
 ACT.ciPick = function(){ $("inCrew").click(); };
-ACT.ciDrop = function(t){ CI.items.splice(+t.getAttribute("data-i"), 1); render(); };
+ACT.ciDrop = function(t){ var i=+t.getAttribute("data-i"), it=CI.items[i]; if(it && it.src==="firebase" && !it.done){ openModal({type:"ciReject", i:i}); return; } CI.items.splice(i, 1); render(); };
 ACT.ciTarget = function(t){ var it=CI.items[+state.route.sub]; if(!it) return; it.target=t.getAttribute("data-t"); it.dec={}; render(); };
 ACT.ciDec = function(t){ var it=CI.items[+state.route.sub]; if(!it) return; var k=t.getAttribute("data-k"), r=ciPlan(it).filter(function(x){ return x.id===k; })[0]; if(!r) return;
   it.dec[k]=t.hasAttribute("data-v")? t.getAttribute("data-v")==="1" : !ciUse(it, r); var y=window.scrollY; render(); window.scrollTo(0, y); };
 ACT.ciImport = function(t){ var it=CI.items[+t.getAttribute("data-i")]; if(!it || it.done) return; setBusy("Bringing it in…");
-  ciApply(it).then(function(d){ setBusy(null); askPersist(); showToast((d.isNew? "New job created · " : "")+d.n+" value"+(d.n===1?"":"s")+" and "+d.photos+" photo"+(d.photos===1?"":"s")+" brought in"); go("#/job/"+d.jobId); })
+  var fbDec=it.src==="firebase"? ciFbDecisions(it) : null;
+  ciApply(it).then(function(d){ setBusy(null); askPersist(); showToast((d.isNew? "New job created · " : "")+d.n+" value"+(d.n===1?"":"s")+" and "+d.photos+" photo"+(d.photos===1?"":"s")+" brought in"); go("#/job/"+d.jobId);
+      if(fbDec){ ciFbFinish(it, fbDec, d); it.fbDec=fbDec; ciFbWrite(it, fbDec); } })
     .catch(function(e){ setBusy(null); saveJobs(); showToast("Import stopped: "+(e && e.message || e), {err:true}); render(); }); };
 ACT.ciChecked = function(t){ var j=curJob(); if(!j) return; var id=t.getAttribute("data-id"); j.crewChecks=(j.crewChecks||[]).filter(function(c){ return c.id!==id; }); touch(j); saveJobs(); render(); };
+
+
+/* ---------- v2.9.18 crew log: live crew entries from Firebase (crewEntries, status "pending") → the SAME inbox list and review ----------
+   Allen's phone reads them only when he is signed in to Crew sharing as the owner. Bringing an item in marks each entry accepted or
+   rejected in Firebase (the crew sees it on their phone). Nothing is deleted anywhere. Crew files (📥 Open a crew file) still work. */
+var CI_FB = {docs:[], err:"", perm:false, at:0, busy:false, again:false, blobs:{}, photoErr:""};
+function ciTs(v){ try{ if(!v) return 0; if(v.toMillis) return v.toMillis(); if(typeof v==="number") return v; return Date.parse(v)||0; }catch(e){ return 0; } }
+function ciFbListen(){
+  var F=FB.F;
+  crew.unsub.push(F.onSnapshot(F.query(fcol("crewEntries"), F.where("status","==","pending")), function(qs){
+    CI_FB.docs=qs.docs.map(function(d){ return {id:d.id, d:d.data()||{}}; }); CI_FB.err=""; CI_FB.perm=false; CI_FB.at=Date.now(); ciFbSoon();
+  }, function(e){ CI_FB.err=crewErrText(e); CI_FB.perm=/permission/i.test(String(e && (e.code||e.message) || "")); ciFbRefresh(); }));
+}
+var ciFbSoon=debounce(function(){ ciFbBuild(); }, 500);
+function ciFbBuild(){
+  if(CI_FB.busy){ CI_FB.again=true; return; } CI_FB.busy=true; CI_FB.photoErr="";
+  var groups={}, order=[];
+  CI_FB.docs.forEach(function(x){ var o=x.d, jj=o.job||{}, cid=String(jj.crewJobId||o.jobId||"crew"); if(!groups[cid]){ groups[cid]={cid:cid, job:jj, ownerJobId:"", docs:[]}; order.push(cid); } var g=groups[cid]; g.docs.push(x); if(o.jobId) g.ownerJobId=o.jobId; if(ciTs(o.createdAt)>=ciTs((g.newest||{}).createdAt)){ g.newest=o; g.job=jj; } });
+  var need=CI_FB.docs.filter(function(x){ return x.d.kind==="photo" && x.d.photo && x.d.photo.path && !CI_FB.blobs[x.id]; });
+  ciFbRefresh();
+  need.reduce(function(p, x){ return p.then(function(){ if(!FB.st) throw new Error("Photos need Firebase Storage.");
+      return FB.F.getBlob(FB.F.sref(FB.st, x.d.photo.path)).then(blobToDataUrl).then(function(u){ CI_FB.blobs[x.id]=u; }); }).catch(function(e){ CI_FB.photoErr=crewErrText(e); }); }, Promise.resolve())
+  .then(function(){
+    var live={};
+    order.forEach(function(cid){ live["fb|"+cid]=1; ciAddFb(ciFbBundle(groups[cid]), groups[cid]); });
+    CI.items=CI.items.filter(function(it){ return it.src!=="firebase" || it.done || live[it.key]; });   // decided somewhere else → leaves the list
+  }).catch(function(e){ CI_FB.err=crewErrText(e); })
+  .then(function(){ CI_FB.busy=false; ciFbRefresh(); if(CI_FB.again){ CI_FB.again=false; ciFbBuild(); } });
+}
+function ciFbBundle(g){
+  var jj=g.job||{}, cj={crewJobId:g.cid, ownerJobId:g.ownerJobId, status:jj.isNew? "new" : "active", toolNumber:ciText(jj.toolNumber), partName:ciText(jj.partName), description:ciText(jj.description),
+    partNumbers:Array.isArray(jj.partNumbers)? jj.partNumbers.map(ciText).filter(Boolean) : [], customer:ciText(jj.customer), machineType:ciText(jj.machineType), machineNumber:ciText(jj.machineNumber), values:[], photos:[]};
+  var latest={}, keyIds={}, ids=[], blobs={}, froms={}, newest=0, jobIds=[];
+  g.docs.slice().sort(function(a,b){ return ciTs(a.d.createdAt)-ciTs(b.d.createdAt); }).forEach(function(x){
+    var o=x.d; ids.push(x.id); if(o.by) froms[o.by]=1; newest=Math.max(newest, ciTs(o.createdAt));
+    if(o.kind==="job"){ jobIds.push(x.id); return; }
+    if((o.kind==="value" || o.kind==="robot" || o.kind==="robotExtra") && o.v && o.v.key){ var k=String(o.v.key); (keyIds[k]||(keyIds[k]=[])).push(x.id); latest[k]=x; return; }
+    if(o.kind==="photo" && o.photo){ if(CI_FB.blobs[x.id]) blobs[x.id]=CI_FB.blobs[x.id]; cj.photos.push({entryId:x.id, file:x.id, cat:o.photo.cat||"other", catLabel:o.photo.catLabel||"", caption:o.photo.caption||"", by:o.by||"", at:tsIso(o.createdAt)}); }
+  });
+  Object.keys(latest).forEach(function(k){ var x=latest[k], o=x.d, v=o.v;
+    cj.values.push({key:k, label:v.label||k, value:v.value, text:v.text||"", unit:v.unit||"", sec:v.sec||"", secTitle:v.secTitle||"", conf:typeof v.conf==="number"? v.conf : null, checked:!!v.checked, by:o.by||"", at:tsIso(o.createdAt), why:o.why||"", entryId:x.id}); });
+  return {cj:cj, blobs:blobs, from:Object.keys(froms).join(", ")||"crew", at:newest? new Date(newest).toISOString() : "", fb:{ids:ids, keyIds:keyIds, jobIds:jobIds}};
+}
+function ciAddFb(b, g){
+  var key="fb|"+g.cid, i=-1; CI.items.forEach(function(x, k){ if(x.key===key) i=k; });
+  var it=i>=0? CI.items[i] : null;
+  if(it && it.done){ CI.items.splice(i, 1); it=null; }   // new entries after an import: a fresh item
+  if(it){ it.cj=b.cj; it.blobs=b.blobs; it.from=b.from; it.at=b.at; it.fb=b.fb; if(it.target!=="new" && !getJob(it.target)) it.target=null; }
+  else { it={key:key, cj:b.cj, blobs:b.blobs, from:b.from, demo:false, src:"firebase", at:b.at, target:null, dec:{}, done:null, fb:b.fb}; CI.items.push(it); }
+  if(!it.target){ var m=ciMatches(b.cj); it.target=m.length && m[0].sc>=2? m[0].job.id : "new"; }
+}
+// what happens to each crew entry when Allen brings the item in (decided from the same plan he just reviewed)
+function ciFbDecisions(it){
+  var dec={}, idKey={}, fb=it.fb||{ids:[], keyIds:{}, jobIds:[]};
+  Object.keys(fb.keyIds||{}).forEach(function(k){ fb.keyIds[k].forEach(function(id){ idKey[id]=k; }); });
+  ciPlan(it).forEach(function(r){ var eid=r.entryId || (r.photo && r.photo.entryId); if(!eid) return;
+    var all=idKey[eid]? fb.keyIds[idKey[eid]] : [eid], st, why;
+    if(r.st==="same" || r.st==="done"){ st="accepted"; why="Already in Allen’s job"; }
+    else if(ciUse(it, r)){ st="accepted"; why="Brought into Allen’s job"; }
+    else { st="rejected"; why=r.st==="conflict"? "Allen kept the value he had" : "Not brought in"; }
+    all.forEach(function(id){ dec[id]={status:st, reason:why}; }); });
+  return dec;
+}
+function ciFbFinish(it, dec, d){
+  var fb=(it && it.fb)||{ids:[], jobIds:[]};
+  (fb.jobIds||[]).forEach(function(id){ dec[id]={status:"accepted", reason:d.isNew? "Added to Allen’s jobs" : "Matched to one of Allen’s jobs"}; });
+  (fb.ids||[]).forEach(function(id){ if(!dec[id]) dec[id]={status:"accepted", reason:"Seen by Allen"}; });
+}
+function ciFbWrite(it, dec){
+  if(!FB.F || !FB.user || crew.role!=="owner"){ it.fbErr="Sign in to Crew sharing to mark these in the crew log."; ciFbRefresh(); return Promise.resolve(); }
+  var F=FB.F, ids=Object.keys(dec), chunks=[]; for(var i=0;i<ids.length;i+=400) chunks.push(ids.slice(i, i+400));
+  it.fbErr=""; it.fbBusy=true;
+  return chunks.reduce(function(p, L){ return p.then(function(){ var b=F.writeBatch(FB.db);
+      L.forEach(function(id){ b.update(fd("crewEntries/"+id), {status:dec[id].status, reason:String(dec[id].reason||"").slice(0,300), decidedAt:F.serverTimestamp(), decidedBy:FB.user.uid}); }); return b.commit(); }); }, Promise.resolve())
+    .then(function(){ it.fbBusy=false; it.fbDone=true; ciFbRefresh(); })
+    .catch(function(e){ it.fbBusy=false; it.fbErr="Couldn’t mark them in the crew log: "+crewErrText(e); ciFbRefresh(); });
+}
+function ciFbRefresh(){
+  if(CREW) return; var v=state.route.view, a=document.activeElement;
+  if(state.modal || (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName))) return;
+  if(v==="crewin" || v==="list"){ var y=window.scrollY; render(); window.scrollTo(0, y); }
+}
+function ciFbCard(){
+  if(CREW) return "";
+  if(crew.role!=="owner") return '<div class="banner info"><span>☁</span><span class="grow">Entries from the crew log come in here by themselves once <b>Crew sharing</b> is on and you’re signed in (Settings → Crew sharing). Crew files still work below.</span></div>';
+  if(CI_FB.perm) return '<div class="banner warn"><span>🔒</span><span class="grow">Crew log entries can’t come in yet. Publish the 2.9.18 crew rules in the Firebase console (Firestore and Storage). Until then, crew files still work.</span></div>';
+  if(CI_FB.err) return '<div class="banner warn"><span>!</span><span class="grow">Crew log: '+esc(CI_FB.err)+'</span></div>';
+  var n=CI_FB.docs.length;
+  return '<div class="banner ci-ok"><span>☁</span><span class="grow">Live from the crew log · '+(n? n+" entr"+(n===1? "y" : "ies")+" waiting" : "nothing waiting")+(CI_FB.busy? " · getting photos…" : "")+'</span></div>'
+    +(CI_FB.photoErr? '<div class="banner warn"><span>🖼</span><span class="grow">Some crew photos didn’t download: '+esc(CI_FB.photoErr)+'</span></div>' : '');
+}
+ACT.ciRejectGo = function(){ var m=state.modal, it=m && CI.items[m.i]; if(!it){ closeModal(); return; } var why=(($("ciRejWhy")||{}).value||"").trim().slice(0,300)||"Not used";
+  var dec={}; ((it.fb||{}).ids||[]).forEach(function(id){ dec[id]={status:"rejected", reason:why}; }); closeModal();
+  setBusy("Telling the crew…"); ciFbWrite(it, dec).then(function(){ setBusy(null); if(it.fbErr){ showToast(it.fbErr, {err:true}); return; } CI.items=CI.items.filter(function(x){ return x!==it; }); showToast("Marked as not used — the crew sees your reason"); go("#/crew-inbox"); }); };
+ACT.ciRejChip = function(t){ var x=$("ciRejWhy"); if(x) x.value=t.textContent; };
+ACT.ciFbRetry = function(t){ var it=CI.items[+t.getAttribute("data-i")]; if(it && it.fbDec) ciFbWrite(it, it.fbDec); };
 
 document.addEventListener("click", function(e){
   if(e.target.id==="scrim"){ closeModal(); return; }
@@ -11022,6 +11129,7 @@ var FB_CONFIG = {apiKey:"AIzaSyAlq2gpHBKFWHbS2axqpQiuv5SR0qf5-aI", authDomain:"t
   storageBucket:"tooling-job-log.firebasestorage.app", messagingSenderId:"693994162168", appId:"1:693994162168:web:5c9c79f3871a254de6780d"};
 var CREW_KEY = "tjl2.crew", CREW_NOTES_KEY = "tjl2.crewNotes";
 var CREW_URL = "https://mrmitchell68.github.io/tooling-job-log/crew/";
+var CREW_LOG_URL = "https://mrmitchell68.github.io/tooling-job-log/crew-log/";   // v2.9.18: where the crew logs settings, robot steps and photos
 var CREW_DOC_MAX = 900000;   // Firestore documents max out at 1 MiB; stay well under it
 var FB = {ready:null, F:null, app:null, auth:null, db:null, user:null};
 var crew = {st: CREW? {} : (lsGet(CREW_KEY, {})||{}), role:null, roleErr:"", notes:[], members:[], requests:[], invites:[], unsub:[], dataUnsub:[],
@@ -11107,6 +11215,7 @@ function ownerListen(){
   [["members","members"],["requests","requests"],["invites","invites"]].forEach(function(p){
     crew.unsub.push(F.onSnapshot(fcol(p[0]), function(qs){ crew[p[1]] = qs.docs.map(function(d){ var o=d.data()||{}; o.id=d.id; o.at=tsIso(o.at||o.invitedAt||o.approvedAt); return o; }); crewRefresh(); }, function(){}));
   });
+  ciFbListen();   // v2.9.18 crew log entries → Crew inbox
 }
 // re-draw only the parts that show crew data, so a field Allen is typing in is never wiped
 function crewRefresh(notesOnly){
@@ -11372,6 +11481,7 @@ function crewBodyHtml(){
   var orph=crewOrphans();
   if(orph.length) h += '<div class="crew-orph"><b>'+orph.length+' shared job'+(orph.length>1?'s are':' is')+' no longer on this phone (or no longer shared).</b><div class="faint">They stay on the crew’s phones until you remove them.</div><button class="btn ghost block" data-act="crewRemoveOrphans" style="margin-top:6px">Remove '+(orph.length>1?'them':'it')+' from the crew app</button></div>';
   h += '<div class="crew-link"><div class="fl">Crew app link</div><div class="crew-url">'+esc(CREW_URL)+'</div><div class="btnrow"><button class="btn ghost" data-act="crewCopyLink">📋 Copy link</button><button class="btn ghost" data-act="crewShareLink">📤 Share link</button></div></div>';
+  h += '<div class="crew-link"><div class="fl">Crew log link (they log settings, robot steps and photos; you review in 📥 Crew inbox)</div><div class="crew-url">'+esc(CREW_LOG_URL)+'</div><div class="btnrow"><button class="btn ghost" data-act="crewCopyLogLink">📋 Copy link</button><button class="btn ghost" data-act="crewShareLogLink">📤 Share link</button></div></div>';
   h += '<p id="crewNotesLine" class="muted">'+crewNotesLineHtml()+'</p>';
   // people
   h += '<div class="fl" style="margin-top:12px">Invite by email</div><div class="crew-row"><input id="crInvEmail" class="inp" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="name@example.com"><input id="crInvName" class="inp" placeholder="Name"><button class="btn primary" data-act="crewInvite" id="crewInviteBtn">Invite</button></div>';
@@ -11454,6 +11564,8 @@ ACT.crewRemoveOrphans = function(t){
     .then(function(){ showToast("Removed from the crew app"); }).catch(function(e){ showToast(crewErrText(e), {err:true}); }).then(function(){ crewBusy(t,false); crewRefresh(); });
 };
 ACT.crewCopyLink = function(){ copyText(CREW_URL); };
+ACT.crewCopyLogLink = function(){ copyText(CREW_LOG_URL); };
+ACT.crewShareLogLink = function(){ if(navigator.share) navigator.share({title:"Tooling Job Log crew log", url:CREW_LOG_URL}).catch(function(){}); else copyText(CREW_LOG_URL); };
 ACT.crewShareLink = function(){ if(navigator.share) navigator.share({title:"Tooling Job Log crew app", url:CREW_URL}).catch(function(){}); else copyText(CREW_URL); };
 ACT.crewInvite = function(t){
   var em=($("crInvEmail").value||"").trim().toLowerCase(), nm=($("crInvName").value||"").trim().slice(0,80);
@@ -11614,7 +11726,8 @@ function crewView(){
   if(j){
     var fe=crewFeed(j.id), h3=crewTop((j.press||"Job")+" · view only", (j.toolNumber||"Job")+" · "+(j.partName||""), ["#/jobs","Jobs"])+crewTabs(j,"feed");
     h3+='<div class="card"><div class="card-bd crew-jobhd"><div class="grow"><b>'+esc(j.partName||"Untitled part")+'</b>'+(j.example?' <span class="exbadge">Example</span>':'')+'<div class="faint">'+esc([j.customer, fieldVal(j,"material")].filter(Boolean).join(" · ")||"—")+'</div></div>'+statusPill(j.status)+'</div></div>';
-    h3+='<button class="btn primary block tall" style="margin-top:12px" data-act="go" data-hash="#/job/'+esc(j.id)+'/note" id="crewNewNote">＋ Write a change note</button>';
+    h3+='<a class="btn primary block tall" style="margin-top:12px;text-decoration:none;display:flex;align-items:center;justify-content:center" href="../crew-log/#job='+encodeURIComponent(j.id)+'" id="crewLogLink">✍️ Log settings, robot steps or photos</a>';   // v2.9.18 crew log
+    h3+='<button class="btn ghost block" style="margin-top:8px" data-act="go" data-hash="#/job/'+esc(j.id)+'/note" id="crewNewNote">＋ Write a change note</button>';
     h3+='<div class="crew-feed">'+(fe.length? fe.map(function(it){ return crewFeedItemHtml(it, false); }).join("") : '<div class="empty" style="padding:24px 8px">No changes on this job yet.</div>')+'</div>';
     return h3;
   }

@@ -1,5 +1,5 @@
 rules_version = '2';
-// Tooling Job Log v2.9.9 crew sharing — Cloud Firestore security rules (project tooling-job-log).
+// Tooling Job Log v2.9.9 crew sharing (+ v2.9.18 crew log) — Cloud Firestore security rules (project tooling-job-log).
 // Paste into Firebase console → Firestore Database → Rules → Publish (or: firebase deploy --only firestore:rules).
 //  • Allen (the owner) is whoever claimed config/app first, from the app's Crew sharing card. That doc can never change afterwards.
 //  • Only the owner writes jobs, branding, members and invites.
@@ -7,6 +7,10 @@ rules_version = '2';
 //  • Notes are create-only for approved viewers, stamped with their own uid, email and approved name, and the server time.
 //    Only the owner can update a note, and only to acknowledge it. Nobody can delete one.
 //  • Anyone signed in with an invited email can ask for access (requests/{their uid}); nothing else until approved.
+//  • v2.9.18 crew log (added; nothing above changed): approved crew can CREATE crewEntries (their own uid, their approved name,
+//    status 'pending', server time) and read only their own. Only the owner reads all of them and marks them accepted/rejected.
+//    The author may only withdraw an entry that is still pending. Nobody can delete one.
+//    crewPresence/{uid} says which job a crew member has open (for the "this job is active" warning); each person writes only their own.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
@@ -78,6 +82,46 @@ service cloud.firestore {
         && request.resource.data.ackByUid == request.auth.uid
         && str(request.resource.data.ackReply, 0, 300);
       allow delete: if false;
+    }
+    // ---------- v2.9.18 crew log ----------
+    function isCrew() { return isViewer() || isOwner(); }
+    match /crewEntries/{entryId} {
+      allow read: if isOwner() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isCrew()
+        && entryId.size() <= 100
+        && request.resource.data.keys().hasOnly(['uid', 'by', 'email', 'createdAt', 'status', 'kind', 'jobId', 'job', 'v', 'photo', 'why', 'changeDate', 'batch', 'entry', 'app', 'ver'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.kind in ['value', 'robot', 'robotExtra', 'photo', 'note', 'job']
+        && str(request.resource.data.by, 1, 80)
+        && (isOwner() || request.resource.data.by == get(memberPath()).data.name)
+        && str(request.resource.data.jobId, 0, 200)
+        && request.resource.data.job is map
+        && (!('why' in request.resource.data) || str(request.resource.data.why, 0, 1000))
+        && (!('entry' in request.resource.data) || str(request.resource.data.entry, 0, 200000));
+      allow update: if (isOwner()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reason', 'decidedAt', 'decidedBy'])
+          && request.resource.data.status in ['accepted', 'rejected']
+          && request.resource.data.decidedBy == request.auth.uid
+          && request.resource.data.decidedAt == request.time
+          && (!('reason' in request.resource.data) || str(request.resource.data.reason, 0, 300)))
+        || (signedIn() && resource.data.uid == request.auth.uid && resource.data.status == 'pending'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+          && request.resource.data.status == 'withdrawn');
+      allow delete: if false;
+    }
+    match /crewPresence/{uid} {
+      allow read: if canRead();
+      allow create, update: if isCrew() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'jobId', 'mode', 'at'])
+        && request.resource.data.uid == uid
+        && str(request.resource.data.name, 1, 80)
+        && str(request.resource.data.jobId, 0, 200)
+        && request.resource.data.mode in ['', 'viewing', 'editing']
+        && request.resource.data.at == request.time;
+      allow delete: if signedIn() && request.auth.uid == uid;
     }
   }
 }
