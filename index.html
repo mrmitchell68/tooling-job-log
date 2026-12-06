@@ -902,7 +902,7 @@ body.crew-mode .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.9.14";
+var APP_VERSION = "2.9.15";
 // v2.9.9: the same code also runs the crew viewer (./crew/), view-only. CREW is set by crew/index.html before this script runs.
 var CREW = window.TJL_CREW===true;
 var ASSET = (typeof window.__TJL_ASSET_BASE==="string")? window.__TJL_ASSET_BASE : "";   // "../" in the crew viewer
@@ -1044,10 +1044,11 @@ var PARTINFO_DEFS = [["Part number","","part_no"],["Description","","description
 var CARTON_DEFS = [["Carton size","","carton_size"],["Quantity per carton","","qty_carton"],["Pallet size","","pallet_size"],["Cartons per layer","","cartons_layer"]];
 var DEFAULT_SUPPLIES = ["Tooling","Machine","Tooling setup","Operator labor","Material blender","Material dryer","Temperature controller"];
 var DEFAULT_QC = ["Visually inspect 100% of parts","Check for shorts, sinks and proper fill","Verify part weight and dimensions","Ensure color is consistent","Confirm runner is clipped flush","Record shot count and time on inspection sheet"];
+var SPEC_DEFS = [["Material grade","","grade"],["Colorant / masterbatch","","colorant"],["Let-down ratio","","ldr"],["Regrind","%","regrind"],["Dryer temp/time","","dryer"],["Runner type","","runner"],["Gate type","","gate"],["Shrinkage","%","shrink"]];   // v2.9.15: the old Specs section now lives inside Mold / part information
 var ROLE_TITLES = {partinfo:"Mold / part information", supplies:"Required for the job (supplies)", carton:"Carton / packaging", packaging:"Packaging description", instructions:"Operator work instructions", quality:"Quality checks", notes:"Notes / comments"};
 function roleSection(role){
   var t = ROLE_TITLES[role];
-  if(role==="partinfo") return {id:uid(), type:"fields", role:role, title:t, fields:PARTINFO_DEFS.map(function(d){ return F(d[0],d[1],d[2]); })};
+  if(role==="partinfo") return {id:uid(), type:"fields", role:role, title:t, fields:PARTINFO_DEFS.concat(SPEC_DEFS).map(function(d){ return F(d[0],d[1],d[2]); })};
   if(role==="carton") return {id:uid(), type:"fields", role:role, title:t, fields:CARTON_DEFS.map(function(d){ return F(d[0],d[1],d[2]); })};
   if(role==="supplies") return {id:uid(), type:"table", role:role, title:t, rows:DEFAULT_SUPPLIES.map(function(d){ return {id:uid(), desc:d, qty:""}; })};
   if(role==="packaging") return {id:uid(), type:"notes", role:role, title:t, text:""};
@@ -1055,28 +1056,43 @@ function roleSection(role){
   if(role==="quality") return {id:uid(), type:"steps", role:role, style:"bullets", title:t, items:DEFAULT_QC.map(function(x){ return {id:uid(), text:x, done:false}; })};
   return {id:uid(), type:"notes", role:"notes", title:t, text:""};
 }
-function secByRole(j, role){ return (j.sections||[]).find(function(s){ return s.role===role; }) || null; }
+function secByRole(j, role){ return (j.sections||[]).find(function(s){ return s.role===role && !s.hidden; }) || null; }
+/* ---------- v2.9.15: hidden sections. Notes / comments, Quality checks, Packaging description, Setup steps, Pressures & speeds, Temperatures and Specs
+   are no longer shown, printed, searched or filled by scans. Nothing is deleted: an old job keeps their data (flag hidden:true), so backups
+   and restores lose nothing. The old Specs values are copied into Mold / part information. ---------- */
+var HIDE_V = 1;
+function secHidden(s){ return !!(s && s.hidden); }
+function visSecs(j){ return (j.sections||[]).filter(function(s){ return !s.hidden; }); }
+function vj(j){ return (j && (j.sections||[]).some(secHidden))? Object.assign({}, j, {sections:visSecs(j)}) : j; }   // a read-only view without hidden sections (print, share text)
+function legacyKind(s){
+  if(!s) return "";
+  if(s.role==="notes" || s.role==="quality" || s.role==="packaging") return s.role;
+  if(s.role) return "";
+  var t=String(s.title||"").trim().toLowerCase().replace(/\s+/g," ");
+  if(s.type==="fields" && (t==="specs" || t==="temperatures" || t==="pressures & speeds")) return t;
+  if(s.type==="steps" && !isPlainList(s) && t==="setup steps") return "steps";
+  return "";
+}
+function hideLegacy(j){
+  if(j.hideV===HIDE_V) return;
+  var secs=j.sections||[];
+  secs.forEach(function(s){ if(!s.hidden && legacyKind(s)) s.hidden=true; });
+  var pi=secs.find(function(s){ return s.role==="partinfo" && !s.hidden; });
+  if(!pi){ pi={id:uid(), type:"fields", role:"partinfo", title:ROLE_TITLES.partinfo, fields:[]}; secs.unshift(pi); }
+  secs.filter(function(s){ return s.hidden && legacyKind(s)==="specs"; }).forEach(function(sp){
+    (sp.fields||[]).forEach(function(f){
+      if(!String(f.value||"").trim()) return;
+      var h=findField(j, f.key, f.label);
+      if(h){ if(!String(h.f.value||"").trim()){ h.f.value=f.value; if(f.unit) h.f.unit=f.unit; if(f.key && !h.f.key) h.f.key=f.key; } return; }   // never overwrite a value that is already there
+      pi.fields.push({id:uid(), label:f.label||"", value:f.value, unit:f.unit||"", key:f.key||""});
+    });
+  });
+  SPEC_DEFS.forEach(function(d){ if(!findField(j, d[2], d[0])) pi.fields.push(F(d[0],d[1],d[2])); });
+  j.hideV=HIDE_V;
+}
 function isPlainList(s){ return s.type==="steps" && (s.style==="numbered" || s.style==="bullets"); }
 function defaultSections(units){
-  var T = units==="metric" ? "°C" : "°F", P = units==="metric" ? "bar" : "psi";
-  return [
-    roleSection("partinfo"),
-    {id:uid(), type:"fields", title:"Specs", fields:[
-      F("Material grade","","grade"), F("Colorant / masterbatch","","colorant"), F("Let-down ratio","","ldr"), F("Regrind","%","regrind"), F("Dryer temp/time","","dryer"),
-      F("Runner type","","runner"), F("Gate type","","gate"), F("Shrinkage","%","shrink")
-    ]},
-    {id:uid(), type:"fields", title:"Temperatures", fields:[
-      F("Nozzle",T,"nozzle"), F("Zone 1",T,"zone1"), F("Zone 2",T,"zone2"), F("Zone 3",T,"zone3"), F("Zone 4",T,"zone4"),
-      F("Mold A side",T,"mold_a"), F("Mold B side",T,"mold_b")
-    ]},
-    {id:uid(), type:"fields", title:"Pressures & speeds", fields:[
-      F("Injection pressure",P,"inj_press"), F("Hold pressure",P,"hold_press"), F("Hold time","s","hold_time"),
-      F("Back pressure",P,"back_press"), F("Screw RPM","rpm","rpm"), F("Cooling time","s","cool_time")
-    ]},
-    {id:uid(), type:"steps", title:"Setup steps", items: DEFAULT_STEPS.map(function(t){ return {id:uid(), text:t, done:false}; })},
-    roleSection("supplies"), roleSection("carton"), roleSection("packaging"), roleSection("instructions"), roleSection("quality"),
-    roleSection("notes")
-  ];
+  return [roleSection("partinfo"), roleSection("supplies"), roleSection("carton"), roleSection("instructions")];   // v2.9.15: no Notes, Quality, Packaging description, Setup steps, Pressures, Temperatures or Specs sections
 }
 // Non-destructive upgrade of older jobs (v1 / v2.0.x): tag existing sections, add missing
 // reference-sheet sections/fields. Never deletes or overwrites existing data.
@@ -1101,17 +1117,14 @@ function migrateJob(j){
     var cf = CARTON_DEFS.filter(function(d){ return !findField(j, d[2], d[0]); }).map(function(d){ return F(d[0],d[1],d[2]); });
     if(cf.length) insertAt({id:uid(), type:"fields", role:"carton", title:ROLE_TITLES.carton, fields:cf});
   }
-  if(!secByRole(j,"packaging")) insertAt(roleSection("packaging"));
   if(!secByRole(j,"instructions")) insertAt(roleSection("instructions"));
-  if(!secByRole(j,"quality")) insertAt(roleSection("quality"));
-  if(!notes) secs.push(roleSection("notes"));
   reconcileFields(j);
   j.schema = SCHEMA;
 }
 function newJob(over){
   var now = nowIso();
   var j = {id:uid(), toolNumber:"", partName:"", customer:"", press:"", machineType:"", status:"active", pinned:false,
-    createdAt:now, updatedAt:now, sections:defaultSections(state.meta.units), photos:[], runLog:[], pendingChanges:[], machineSettings:msEmpty(), schema:SCHEMA};
+    createdAt:now, updatedAt:now, sections:defaultSections(state.meta.units), photos:[], runLog:[], pendingChanges:[], machineSettings:msEmpty(), schema:SCHEMA, hideV:HIDE_V};
   return Object.assign(j, over||{});
 }
 function normalizeJob(j){
@@ -1136,6 +1149,7 @@ function normalizeJob(j){
   ["toolNumber","partName","customer","press"].forEach(function(k){ if(j[k]==null) j[k]=""; });
   j.machineType = machTypeOf(j.machineType);   // v2.9.12: "TMC" | "Yizumi" | "" (older jobs and older backups stay blank until edited)
   if((j.schema||0) < SCHEMA) migrateJob(j);
+  hideLegacy(j);   // v2.9.15
   j.scanFiles = (Array.isArray(j.scanFiles)? j.scanFiles : []).filter(function(s){ return s && s.id; }).map(scanMetaCopy);
   j.machineSettings = msNormalize(j.machineSettings); // older jobs: empty machine settings
   return j;
@@ -1170,11 +1184,11 @@ function machBoxHtml(j, mode){   // mode "job": edits the open job; "form": the 
     (!form && !j.machineType && (j.press||"").trim()? '<div class="mhint" style="color:var(--warn);font-weight:600">No machine type yet — tap TMC or Yizumi.</div>' : '')+
     '<div id="'+(form?'nfRecent':'mRecent')+'">'+machChipsHtml(typ, P, typ, (num||"").trim())+'</div></div>';
 }
-function stepsOf(j){ var out=[]; (j.sections||[]).forEach(function(s){ if(s.type==="steps" && !isPlainList(s)) out=out.concat(s.items||[]); }); return out.filter(function(it){ return String(it.text||"").trim(); }); }
+function stepsOf(j){ var out=[]; visSecs(j).forEach(function(s){ if(s.type==="steps" && !isPlainList(s)) out=out.concat(s.items||[]); }); return out.filter(function(it){ return String(it.text||"").trim(); }); }
 function stepProgress(j){ var st=stepsOf(j); var d=st.filter(function(x){ return x.done; }).length; return {done:d, total:st.length, pct: st.length? Math.round(d*100/st.length):0}; }
 function findField(j, key, label){
   var hit=null;
-  (j.sections||[]).some(function(s){ if(s.type!=="fields") return false; return (s.fields||[]).some(function(f){ if((key && f.key===key) || (label && normKey(f.label)===normKey(label))){ hit={sec:s, f:f}; return true; } return false; }); });
+  visSecs(j).some(function(s){ if(s.type!=="fields") return false; return (s.fields||[]).some(function(f){ if((key && f.key===key) || (label && normKey(f.label)===normKey(label))){ hit={sec:s, f:f}; return true; } return false; }); });
   return hit;
 }
 function fieldVal(j, key){ var h=findField(j, key); return h && h.f.value ? h.f.value+(h.f.unit?" "+h.f.unit:"") : ""; }
@@ -1182,7 +1196,7 @@ function fieldVal(j, key){ var h=findField(j, key); return h && h.f.value ? h.f.
 // field added by migration plus the filled one from the old Specs section), else the first one.
 function bestField(j, key){
   var hits=[]; if(!key) return null;
-  (j.sections||[]).forEach(function(s){ if(s.type==="fields") (s.fields||[]).forEach(function(f){ if(f.key===key) hits.push({sec:s, f:f}); }); });
+  visSecs(j).forEach(function(s){ if(s.type==="fields") (s.fields||[]).forEach(function(f){ if(f.key===key) hits.push({sec:s, f:f}); }); });
   return hits.find(function(h){ return String(h.f.value||"").trim(); }) || hits[0] || null;
 }
 // For printing: keyed field with a value, else a custom (keyless) field whose label means the same thing ("Part Wt", "Colour", "Resin")
@@ -1190,7 +1204,7 @@ function pfield(j, key){
   var h = bestField(j, key);
   if(h && String(h.f.value||"").trim()) return h;
   var alt=null;
-  (j.sections||[]).some(function(s){ if(s.type!=="fields") return false; return (s.fields||[]).some(function(f){ if(!f.key && String(f.value||"").trim()){ var d=defForLabel(f.label); if(d && d.key===key){ alt={sec:s, f:f}; return true; } } return false; }); });
+  visSecs(j).some(function(s){ if(s.type!=="fields") return false; return (s.fields||[]).some(function(f){ if(!f.key && String(f.value||"").trim()){ var d=defForLabel(f.label); if(d && d.key===key){ alt={sec:s, f:f}; return true; } } return false; }); });
   return alt || h;
 }
 var COLOR_WORDS = "light|dark|bright|pale|medium|natural|clear|black|white|red|blue|green|yellow|orange|purple|violet|pink|brown|tan|beige|ivory|gray|grey|silver|gold|amber|smoke|translucent|opaque|charcoal|navy|cream|bone|almond|teal|maroon|olive|lime|aqua";
@@ -1230,7 +1244,7 @@ function reconcileFields(j){
 }
 function haystack(j){
   var parts=[j.toolNumber,j.partName,j.customer,j.press,(j.press?"machine ":"")+(j.machineType||""),statusLabel(j.status), j.example?"example":""];
-  (j.sections||[]).forEach(function(s){
+  visSecs(j).forEach(function(s){
     parts.push(s.title);
     if(s.type==="fields") (s.fields||[]).forEach(function(f){ parts.push(f.label+" "+f.value+" "+f.unit); });
     if(s.type==="steps") (s.items||[]).forEach(function(it){ parts.push(it.text); });
@@ -1281,13 +1295,11 @@ function seedExamples(){
   var d=function(n){ return todayStr(new Date(Date.now()-n*DAY)); };
   var a = newJob({example:true, pinned:true, toolNumber:"T-1042", partName:"Cap, 28mm", customer:"Acme Closures (Example)", press:"Press 7", status:"setup"});
   var set = function(j, key, v){ var h=findField(j,key); if(h) h.f.value=String(v); };
+  var setMs = function(j, id, v){ msRow(j.machineSettings, id).vals[0]=String(v); };
   var vals = {material:"PP homopolymer", grade:"MFI 12 · Natural + 2% white MB", dryer:"Not required", cavities:"8", shot_wt:"38.4", cycle:"12.5", runner:"Hot runner, 8-drop", gate:"Valve gate", shrink:"1.8",
-    nozzle:"430", zone1:"425", zone2:"415", zone3:"405", zone4:"390", mold_a:"70", mold_b:"75",
+    nozzle:"430", zone1:"425", zone2:"415", zone3:"405", zone4:"390",
     inj_press:"1450", hold_press:"850", hold_time:"3.5", back_press:"75", rpm:"120", cool_time:"6.0"};
-  Object.keys(vals).forEach(function(k){ set(a,k,vals[k]); });
-  var st=a.sections.find(function(s){ return s.type==="steps"; });
-  st.items.forEach(function(it,i){ it.done = i<5; });
-  a.sections.find(function(s){ return s.type==="notes"; }).text = "EXAMPLE JOB — delete anytime.\nWatch cavity 3 for sink on the top panel. Keep A side water at 70 °F max. Tamper band needs full hold or it short-shots.";
+  Object.keys(vals).forEach(function(k){ if(MS_MAP_KEYS[k]) setMs(a, MS_MAP_KEYS[k], vals[k]); else set(a,k,vals[k]); });   // v2.9.15: temperatures and pressures live in Machine settings
   a.runLog = [
     {id:uid(), date:d(2), operator:"Allen H.", change:"Raised hold pressure 50 psi (800 → 850) for sink on top panel", cycle:"12.5", issues:"Sink mark cav 3 — cleared after change", createdAt:nowIso()},
     {id:uid(), date:d(8), operator:"M. Ortiz", change:"Nozzle 440 → 430 °F to stop drool", cycle:"12.8", issues:"Stringing at sprue", createdAt:nowIso()},
@@ -1298,10 +1310,9 @@ function seedExamples(){
 
   var b = newJob({example:true, toolNumber:"T-2210", partName:"Battery door, housing", customer:"Northfield Tools (Example)", press:"Press 3", status:"active"});
   var v2 = {material:"ABS", grade:"Black, UL94 HB", dryer:"180 °F / 3 hr", cavities:"2", shot_wt:"62", cycle:"28", runner:"Cold runner", gate:"Sub gate", shrink:"0.5",
-    nozzle:"470", zone1:"465", zone2:"455", zone3:"440", zone4:"420", mold_a:"140", mold_b:"130",
+    nozzle:"470", zone1:"465", zone2:"455", zone3:"440", zone4:"420",
     inj_press:"1600", hold_press:"950", hold_time:"5.0", back_press:"100", rpm:"90", cool_time:"14"};
-  Object.keys(v2).forEach(function(k){ set(b,k,v2[k]); });
-  b.sections.find(function(s){ return s.type==="notes"; }).text = "EXAMPLE JOB — delete anytime.\nLatch is cosmetic side: no flow lines allowed. Dry ABS full 3 hr or splay shows.";
+  Object.keys(v2).forEach(function(k){ if(MS_MAP_KEYS[k]) setMs(b, MS_MAP_KEYS[k], v2[k]); else set(b,k,v2[k]); });
   b.runLog = [{id:uid(), date:d(5), operator:"J. Park", change:"Mold A 150 → 140 °F, cycle down 2 s", cycle:"28", issues:"", createdAt:nowIso()}];
   b.createdAt = new Date(Date.now()-30*DAY).toISOString();
   b.updatedAt = new Date(Date.now()-5*DAY).toISOString();
@@ -1353,10 +1364,7 @@ function seedCueExample(){
   set("carton_size","12 x 12 x 12"); set("qty_carton","9 each"); set("pallet_size","45 x 45 (White)"); set("cartons_layer","9");
   set("grade","TPU, 85 Shore A"); set("gate","Edge gate");
   secByRole(c,"supplies").rows = [["Tooling","1"],["3-540 (540-ton machine)","1"],["Tooling setup - 3-540","1"],["Operator labor","1"],["Material blender","1"],["Material dryer","1"],["Temperature controller","1"],["TPU-85 Durometer / CUE only","As required"]].map(function(r){ return {id:uid(), desc:r[0], qty:r[1]}; });
-  secByRole(c,"packaging").text = "12 x 12 x 12 Box (9 each)\n1/4 lb Carton Label";
   secByRole(c,"instructions").items = ["No shorts, sinks or excess flash.","When mold opens and part ejects, place a C.U.E. metal frame into mold.","Make sure the metal frame is in proper position.","Clip runner flush and trim any flash.","Keep 4 parts cooling on table at all times with or without fan.","Put label with Date & Initial on upper right corner on non-tape side of box.","Fill out inspection sheet, including recording shot count and time.","At the end of every run, save 1 part to be kept as a sample part.","Visually inspect 100%."].map(function(t){ return {id:uid(), text:t, done:false}; });
-  secByRole(c,"quality").items = ["Visually inspect 100% of parts.","Check for shorts, sinks, and proper fill.","Verify part weight and dimensions.","Ensure color is consistent (black).","Confirm runner is clipped flush.","Record shot count and time on inspection sheet."].map(function(t){ return {id:uid(), text:t, done:false}; });
-  secByRole(c,"notes").text = "EXAMPLE JOB — values from the Mold / Job Reference Sheet template. Photos are placeholders: replace them with real mold photos (tap a photo → 🗑, then 📷 Take photo).";
   c.createdAt = new Date(Date.now()-3*DAY).toISOString();
   c.updatedAt = new Date(Date.now()-3600000).toISOString();
   state.jobs.push(c); saveJobs();
@@ -1383,7 +1391,7 @@ function makeTemplate(job, name, example){
 function jobFromTemplate(t){
   var d = clone(t.data);
   d.sections.forEach(function(s){ s.id=uid(); if(s.fields) s.fields.forEach(function(f){ f.id=uid(); }); if(s.items) s.items.forEach(function(it){ it.id=uid(); it.done=false; }); if(s.rows) s.rows.forEach(function(r){ r.id=uid(); }); });
-  return normalizeJob(newJob({toolNumber:d.toolNumber||"", partName:d.partName||"", customer:(d.customer||"").replace(/\s*\(Example\)$/,""), press:"", status:"setup", sections:d.sections, fromTemplate:t.name, schema:d.schema||0, machineSettings:msFromTemplate(d.machineSettings)}));
+  return normalizeJob(newJob({toolNumber:d.toolNumber||"", partName:d.partName||"", customer:(d.customer||"").replace(/\s*\(Example\)$/,""), press:"", status:"setup", sections:d.sections, fromTemplate:t.name, schema:d.schema||0, hideV:0, machineSettings:msFromTemplate(d.machineSettings)}));
 }
 function duplicateJob(job){
   var c = clone(job);
@@ -2106,6 +2114,7 @@ function msSecNum(v){ v=String(v||"").trim(); if(/^0+\d/.test(v) && !/^0\./.test
 function msSectionItems(job, M, items){
   var out=[], have={}; (items||[]).forEach(function(it){ if(it.key) have[it.key]=1; });
   MS_SEC_MAP.forEach(function(mp){
+    if(MS_MAP_KEYS[mp[0]]) return;   // v2.9.15: these values are already in the Machine settings rows above; the job has no Temperatures / Pressures & speeds fields any more
     var d=DEF_BY_KEY[mp[0]], r=(M.rows||[]).filter(function(x){ return x.id===mp[1]; })[0];
     if(!d || !r || !r.sid || !mp[2].test(r.sid) || have[mp[0]]) return;
     if(!(r.state==="read"||r.state==="text")) return;
@@ -4458,42 +4467,46 @@ var FIELD_DEFS = [
   {key:"pallet_size", label:"Pallet size", section:"Carton / packaging", syn:["pallet size","pallet dimensions","pallet"]},
   {key:"cartons_layer", label:"Cartons per layer", section:"Carton / packaging", syn:["cartons per layer","boxes per layer","cartons/layer","cartons / layer"]},
   {key:"material", label:"Material", section:"Mold / part information", syn:["material type","type of material","resin type","type of resin","material/resin","base resin","raw material","material","resin","matl","mat'l","polymer","plastic","compound"]},
-  {key:"grade", label:"Material grade", section:"Specs", syn:["material grade","resin grade","grade/color","grade / color","grade"]},
-  {key:"colorant", label:"Colorant / masterbatch", section:"Specs", syn:["color concentrate","colour concentrate","color conc","masterbatch","master batch","colorant","colourant","pigment"]},
-  {key:"ldr", label:"Let-down ratio", section:"Specs", syn:["let down ratio","letdown ratio","let down","letdown","ldr","color ratio","colour ratio","colorant ratio","masterbatch ratio","mb ratio","mix ratio","blend ratio"]},
-  {key:"regrind", label:"Regrind", section:"Specs", unitType:"pct", syn:["regrind percentage","regrind allowed","max regrind","regrind %","% regrind","regrind","rework %","~rework"]},
-  {key:"dryer_temp", label:"Dryer temp/time", section:"Specs", unitType:"temp", syn:["dryer temp","drying temp","dry temp","drying temperature","dryer temperature"]},
-  {key:"dryer_time", label:"Dryer temp/time", section:"Specs", unitType:"time", syn:["dryer time","drying time","dry time","residence time","drying hours"]},
-  {key:"dryer", label:"Dryer temp/time", section:"Specs", syn:["dryer temp/time","drying conditions","dryer setting","dryer","drying"]},
+  {key:"grade", label:"Material grade", section:"Mold / part information", syn:["material grade","resin grade","grade/color","grade / color","grade"]},
+  {key:"colorant", label:"Colorant / masterbatch", section:"Mold / part information", syn:["color concentrate","colour concentrate","color conc","masterbatch","master batch","colorant","colourant","pigment"]},
+  {key:"ldr", label:"Let-down ratio", section:"Mold / part information", syn:["let down ratio","letdown ratio","let down","letdown","ldr","color ratio","colour ratio","colorant ratio","masterbatch ratio","mb ratio","mix ratio","blend ratio"]},
+  {key:"regrind", label:"Regrind", section:"Mold / part information", unitType:"pct", syn:["regrind percentage","regrind allowed","max regrind","regrind %","% regrind","regrind","rework %","~rework"]},
+  {key:"dryer_temp", label:"Dryer temp/time", section:"Mold / part information", unitType:"temp", syn:["dryer temp","drying temp","dry temp","drying temperature","dryer temperature"]},
+  {key:"dryer_time", label:"Dryer temp/time", section:"Mold / part information", unitType:"time", syn:["dryer time","drying time","dry time","residence time","drying hours"]},
+  {key:"dryer", label:"Dryer temp/time", section:"Mold / part information", syn:["dryer temp/time","drying conditions","dryer setting","dryer","drying"]},
   {key:"cavities", label:"Number of cavities", section:"Mold / part information", numeric:true, syn:["number of cavities","no of cavities","# of cavities","# cavities","cavity count","cavities","cavity","# cav","# of cav","cavitation","cavs","cav"]},
   {key:"shot_wt", label:"Shot weight", section:"Mold / part information", unitType:"weight", syn:["total shot weight","shot weight","shot wt","shot wgt","shot mass","~shot"]},
   {key:"cycle", label:"Avg. cycle time", section:"Mold / part information", unitType:"time", syn:["average cycle time","avg cycle time","avg cycle","cycle time","overall cycle","total cycle","~cycle"]},
-  {key:"runner", label:"Runner type", section:"Specs", syn:["runner type","runner system","runner","hot runner","cold runner"]},
-  {key:"gate", label:"Gate type", section:"Specs", syn:["gate type","gate style","gating","~gate"]},
-  {key:"shrink", label:"Shrinkage", section:"Specs", unitType:"pct", syn:["shrinkage","shrink rate","shrink"]},
-  {key:"barrel", label:"Barrel temps", section:"Temperatures", syn:["barrel temperatures","barrel temperature","barrel temps","barrel temp","barrel profile","temp profile","heater bands","barrel heats"]},
-  {key:"nozzle", label:"Nozzle", section:"Temperatures", unitType:"temp", syn:["nozzle temperature","nozzle temp","nozzle tip","nozzle","noz","nzl"]},
-  {key:"zone1", label:"Zone 1", section:"Temperatures", unitType:"temp", syn:["barrel zone 1","heater zone 1","heat zone 1","zone 1","barrel 1","z 1","~front zone","~front"]},
-  {key:"zone2", label:"Zone 2", section:"Temperatures", unitType:"temp", syn:["barrel zone 2","heater zone 2","heat zone 2","zone 2","barrel 2","z 2","~center zone","~centre","~center","~middle","~mid"]},
-  {key:"zone3", label:"Zone 3", section:"Temperatures", unitType:"temp", syn:["barrel zone 3","heater zone 3","heat zone 3","zone 3","barrel 3","z 3","~rear zone","~rear"]},
-  {key:"zone4", label:"Zone 4", section:"Temperatures", unitType:"temp", syn:["barrel zone 4","heater zone 4","heat zone 4","zone 4","barrel 4","z 4","~feed zone","~feed throat","~feed"]},
-  {key:"mold_temp", label:"Mold temp", section:"Temperatures", unitType:"temp", syn:["mold temperature","mould temperature","mold temps","mold temp","mould temp","tool temperature","tool temp","mold water temp","water temp"]},
-  {key:"mold_a", label:"Mold A side", section:"Temperatures", unitType:"temp", syn:["mold a side","mold temp a","mould a side","a side mold","a side","a-side","a half","cavity side","stationary half","fixed half","stationary"]},
-  {key:"mold_b", label:"Mold B side", section:"Temperatures", unitType:"temp", syn:["mold b side","mold temp b","mould b side","b side mold","b side","b-side","b half","core side","moving half","ejector half","moving"]},
-  {key:"inj_press", label:"Injection pressure", section:"Pressures & speeds", unitType:"press", alt:{time:"inj_time"}, syn:["injection pressure","inj pressure","inj press","inj pr","injection press","1st stage pressure","first stage pressure","fill pressure","inject pressure","~injection","~inj","~ip"]},
-  {key:"inj_time", label:"Injection time", section:"Pressures & speeds", unitType:"time", syn:["injection time","inj time","fill time","1st stage time"]},
-  {key:"inj_speed", label:"Injection speed", section:"Pressures & speeds", unitType:"speed", syn:["injection speed","inj speed","inj velocity","injection velocity","fill speed"]},
-  {key:"hold_press", label:"Hold pressure", section:"Pressures & speeds", unitType:"press", alt:{time:"hold_time"}, syn:["hold pressure","holding pressure","hold press","hold pr","pack pressure","pack press","2nd stage pressure","second stage pressure","~hold","~pack"]},
-  {key:"hold_time", label:"Hold time", section:"Pressures & speeds", unitType:"time", syn:["hold time","holding time","pack time","packing time","hold/pack time","2nd stage time","second stage time"]},
-  {key:"back_press", label:"Back pressure", section:"Pressures & speeds", unitType:"press", syn:["back pressure","backpressure","back press","back pr","~bp"]},
-  {key:"rpm", label:"Screw RPM", section:"Pressures & speeds", unitType:"rpm", syn:["screw rpm","screw speed","screw rotation","recovery speed","rpm"]},
-  {key:"cool_time", label:"Cooling time", section:"Pressures & speeds", unitType:"time", syn:["cooling time","cool time","cooling","~cool"]},
-  {key:"transfer", label:"Transfer position", section:"Pressures & speeds", unitType:"length", syn:["transfer position","transfer pos","v/p transfer","vp transfer","transfer"]},
-  {key:"shot_size", label:"Shot size", section:"Pressures & speeds", unitType:"length", alt:{weight:"shot_wt"}, syn:["shot size","shot length","shot volume","shot stroke","dosing stroke","dosing"]},
-  {key:"cushion", label:"Cushion", section:"Pressures & speeds", unitType:"length", syn:["cushion"]},
-  {key:"clamp", label:"Clamp tonnage", section:"Specs", unitType:"ton", syn:["clamp tonnage","clamp force","press tonnage","machine tonnage","press size","tonnage","clamp"]}
+  {key:"runner", label:"Runner type", section:"Mold / part information", syn:["runner type","runner system","runner","hot runner","cold runner"]},
+  {key:"gate", label:"Gate type", section:"Mold / part information", syn:["gate type","gate style","gating","~gate"]},
+  {key:"shrink", label:"Shrinkage", section:"Mold / part information", unitType:"pct", syn:["shrinkage","shrink rate","shrink"]},
+  {key:"barrel", label:"Barrel temps", section:"Machine settings", syn:["barrel temperatures","barrel temperature","barrel temps","barrel temp","barrel profile","temp profile","heater bands","barrel heats"]},
+  {key:"nozzle", label:"Nozzle", section:"Machine settings", unitType:"temp", syn:["nozzle temperature","nozzle temp","nozzle tip","nozzle","noz","nzl"]},
+  {key:"zone1", label:"Zone 1", section:"Machine settings", unitType:"temp", syn:["barrel zone 1","heater zone 1","heat zone 1","zone 1","barrel 1","z 1","~front zone","~front"]},
+  {key:"zone2", label:"Zone 2", section:"Machine settings", unitType:"temp", syn:["barrel zone 2","heater zone 2","heat zone 2","zone 2","barrel 2","z 2","~center zone","~centre","~center","~middle","~mid"]},
+  {key:"zone3", label:"Zone 3", section:"Machine settings", unitType:"temp", syn:["barrel zone 3","heater zone 3","heat zone 3","zone 3","barrel 3","z 3","~rear zone","~rear"]},
+  {key:"zone4", label:"Zone 4", section:"Machine settings", unitType:"temp", syn:["barrel zone 4","heater zone 4","heat zone 4","zone 4","barrel 4","z 4","~feed zone","~feed throat","~feed"]},
+  {key:"mold_temp", label:"Mold temp", section:"Machine settings", unitType:"temp", syn:["mold temperature","mould temperature","mold temps","mold temp","mould temp","tool temperature","tool temp","mold water temp","water temp"]},
+  {key:"mold_a", label:"Mold A side", section:"Machine settings", unitType:"temp", syn:["mold a side","mold temp a","mould a side","a side mold","a side","a-side","a half","cavity side","stationary half","fixed half","stationary"]},
+  {key:"mold_b", label:"Mold B side", section:"Machine settings", unitType:"temp", syn:["mold b side","mold temp b","mould b side","b side mold","b side","b-side","b half","core side","moving half","ejector half","moving"]},
+  {key:"inj_press", label:"Injection pressure", section:"Machine settings", unitType:"press", alt:{time:"inj_time"}, syn:["injection pressure","inj pressure","inj press","inj pr","injection press","1st stage pressure","first stage pressure","fill pressure","inject pressure","~injection","~inj","~ip"]},
+  {key:"inj_time", label:"Injection time", section:"Machine settings", unitType:"time", syn:["injection time","inj time","fill time","1st stage time"]},
+  {key:"inj_speed", label:"Injection speed", section:"Machine settings", unitType:"speed", syn:["injection speed","inj speed","inj velocity","injection velocity","fill speed"]},
+  {key:"hold_press", label:"Hold pressure", section:"Machine settings", unitType:"press", alt:{time:"hold_time"}, syn:["hold pressure","holding pressure","hold press","hold pr","pack pressure","pack press","2nd stage pressure","second stage pressure","~hold","~pack"]},
+  {key:"hold_time", label:"Hold time", section:"Machine settings", unitType:"time", syn:["hold time","holding time","pack time","packing time","hold/pack time","2nd stage time","second stage time"]},
+  {key:"back_press", label:"Back pressure", section:"Machine settings", unitType:"press", syn:["back pressure","backpressure","back press","back pr","~bp"]},
+  {key:"rpm", label:"Screw RPM", section:"Machine settings", unitType:"rpm", syn:["screw rpm","screw speed","screw rotation","recovery speed","rpm"]},
+  {key:"cool_time", label:"Cooling time", section:"Machine settings", unitType:"time", syn:["cooling time","cool time","cooling","~cool"]},
+  {key:"transfer", label:"Transfer position", section:"Machine settings", unitType:"length", syn:["transfer position","transfer pos","v/p transfer","vp transfer","transfer"]},
+  {key:"shot_size", label:"Shot size", section:"Machine settings", unitType:"length", alt:{weight:"shot_wt"}, syn:["shot size","shot length","shot volume","shot stroke","dosing stroke","dosing"]},
+  {key:"cushion", label:"Cushion", section:"Machine settings", unitType:"length", syn:["cushion"]},
+  {key:"clamp", label:"Clamp tonnage", section:"Mold / part information", unitType:"ton", syn:["clamp tonnage","clamp force","press tonnage","machine tonnage","press size","tonnage","clamp"]}
 ];
 var DEF_BY_KEY = {}; FIELD_DEFS.forEach(function(d){ DEF_BY_KEY[d.key]=d; });
+// v2.9.15: Temperatures and Pressures & speeds are no longer job sections. A scanned / pasted value goes to the matching Machine settings row
+// (stage 1 for staged rows) when there is one; every other key of those two old sections is skipped.
+var MS_MAP_KEYS = {nozzle:"nozzle", zone1:"zone1", zone2:"zone2", zone3:"zone3", zone4:"zone4", inj_press:"inj_press", inj_speed:"inj_speed", hold_press:"hold_press", hold_time:"hold_time", back_press:"back_press", rpm:"screw_speed", cool_time:"cooling", transfer:"switchover", cushion:"cushion"};
+var MS_SKIP_KEYS = {barrel:1, mold_temp:1, mold_a:1, mold_b:1, inj_time:1, shot_size:1};
 var UNIT_TYPE = {"°F":"temp","°C":"temp","psi":"press","bar":"press","MPa":"press","s":"time","min":"time","hr":"time","rpm":"rpm","g":"weight","kg":"weight","oz":"weight","lb":"weight","%":"pct","mm":"length","in":"length","cc":"length","in³":"length","in/s":"speed","mm/s":"speed","ton":"ton"};
 var OCR_TOL = {i:"[i1l|!]", l:"[l1i|]", o:"[o0]", s:"[s5]", g:"[gq9]", e:"[ec]", y:"[yv]"};
 function synPattern(s){
@@ -4983,7 +4996,7 @@ function mergeDocs(docs){
 // Where a field belongs on the job: the role section for part info / carton, otherwise the section titled like def.section
 function homeSection(job, sectionName){
   var role = normKey(sectionName)===normKey(ROLE_TITLES.partinfo) ? "partinfo" : normKey(sectionName)===normKey(ROLE_TITLES.carton) ? "carton" : null;
-  var sec = (role && secByRole(job, role)) || job.sections.find(function(s){ return s.type==="fields" && normKey(s.title)===normKey(sectionName); });
+  var sec = (role && secByRole(job, role)) || visSecs(job).find(function(s){ return s.type==="fields" && normKey(s.title)===normKey(sectionName); });
   return sec || null;
 }
 function existingFor(job, d){
@@ -4993,7 +5006,22 @@ function existingFor(job, d){
   if(!h && d.syn) d.syn.some(function(s){ h = findField(job, null, s.replace(/^~/,"")); return !!h; });
   return h;
 }
+function msBoundItem(job, d, id, value, conf, src){
+  var P=MS_P[id], r=(job.machineSettings && job.machineSettings.rows || {})[id], prev=String(r && r.vals && r.vals[0] || "").trim();
+  return {id:uid(), header:false, key:d.key, label:P.label+(P.staged? " · stage 1" : ""), section:"Machine settings", value:String(value).trim(), unit:"", prev:prev, conf:conf, src:src||"", isNew:false, clearUnit:false, selected:conf>=0.55, msRow:id};
+}
+function applyMsItem(job, r, v){
+  var P=MS_P[r.msRow]; v=String(v||"").trim(); if(!P || !v) return false;
+  job.machineSettings=msNormalize(job.machineSettings);
+  var ms=job.machineSettings, row=msRow(ms, r.msRow), before=clone(row);
+  if(row.vals[0]===v) return false;
+  row.vals[0]=v; ms.updatedAt=nowIso();
+  if(!(state.scanTarget && state.scanTarget.newJob)) msChangesForLog(job, r.msRow, before, row);
+  return true;
+}
 function reviewItem(job, d, value, unit, conf, src){
+  if(!d.header && MS_SKIP_KEYS[d.key]) return null;   // v2.9.15: no home any more
+  if(!d.header && MS_MAP_KEYS[d.key]) return msBoundItem(job, d, MS_MAP_KEYS[d.key], value, conf, src);
   var prev="", isNew=false, label=d.label, clearUnit=false;
   if(d.header){ prev = job[d.key]||""; }
   else {
@@ -5002,13 +5030,14 @@ function reviewItem(job, d, value, unit, conf, src){
     if(h){ prev = h.f.value||""; label=h.f.label; if(!unit && /^-?[\d.]+$/.test(String(value).trim())){ if(d.unitType==="weight" && !String(h.f.value||"").trim()) clearUnit=true; else unit=h.f.unit||""; } }
     else isNew = true;
   }
-  return {id:uid(), header:!!d.header, key:d.key||"", label:label, section:d.section||"Specs", value:value, unit:unit||"", prev:prev, conf:conf, src:src||"", isNew:isNew, clearUnit:clearUnit, selected:conf>=0.55};
+  return {id:uid(), header:!!d.header, key:d.key||"", label:label, section:d.section||ROLE_TITLES.partinfo, value:value, unit:unit||"", prev:prev, conf:conf, src:src||"", isNew:isNew, clearUnit:clearUnit, selected:conf>=0.55};
 }
 function buildReview(job, parsed){
   var items=[];
   Object.keys(parsed.best).forEach(function(k){
     var c = parsed.best[k];
     var it = reviewItem(job, c.def, c.value, c.unit, c.conf, c.src);
+    if(!it) return;   // v2.9.15: a Temperatures / Pressures & speeds key with no Machine settings row is skipped
     it.doc = c.doc||""; if(c.comp) it.comp=c.comp;
     if(c.options && c.options.length>1){ it.options=c.options.map(function(o){ return {value:String(o.value), unit:o.unit||(it.unit||""), doc:o.doc||"", src:o.src||""}; }); it.conflict=true; if(!it.unit && it.options[0].unit) it.unit=it.options[0].unit; }
     if(!it.conflict && (String(it.prev).trim()===String(c.value).trim() || (String(it.prev).trim() && simKey(it.prev)===simKey(c.value) && (it.unit||"")===(c.unit||it.unit||"")))) return; // "Group Dekko Inc." = "Group Dekko Inc"
@@ -5020,7 +5049,7 @@ function buildReview(job, parsed){
   items.sort(function(a,b){ return grp(a)-grp(b); });
   // list content: quality checks / work instructions (requirement + method), supplies with quantities, packaging description
   var norm = function(t){ return simKey(t); };
-  ["quality","instructions"].forEach(function(role){ (parsed.steps||[]).filter(function(x){ return x.role===role; }).forEach(function(x){
+  ["instructions"].forEach(function(role){ (parsed.steps||[]).filter(function(x){ return x.role===role; }).forEach(function(x){
     var sec=secByRole(job, x.role); if(sec && (sec.items||[]).some(function(it){ return norm(it.text)===norm(x.value); })) return;
     items.push({id:uid(), kind:"step", role:x.role, label:ROLE_TITLES[x.role], value:x.value, src:x.src||"", doc:x.doc||"", conf:x.conf==null?0.9:x.conf, selected:true});
   }); });
@@ -5028,20 +5057,16 @@ function buildReview(job, parsed){
     var sup=secByRole(job,"supplies"); if(sup && (sup.rows||[]).some(function(r){ return norm(r.desc)===norm(x.value) && String(r.qty||"")===String(x.qty||""); })) return;
     items.push({id:uid(), kind:"supply", label:"Supply", value:x.value, qty:x.qty||"", match:x.match||"", src:x.src||"", doc:x.doc||"", conf:x.conf==null?0.9:x.conf, selected:true});
   });
-  (parsed.packaging||[]).forEach(function(x){
-    var pk=secByRole(job,"packaging"); if(pk && norm(pk.text).indexOf(norm(x.value))>=0) return;
-    items.push({id:uid(), kind:"pack", label:ROLE_TITLES.packaging, value:x.value, src:x.src||"", doc:x.doc||"", conf:x.conf==null?0.9:x.conf, selected:true});
-  });
   (parsed.extras||[]).forEach(function(x){
     var h=findField(job,null,x.label);
     if(h){ if(String(h.f.value)===x.value) return; items.push({id:uid(), header:false, key:h.f.key, label:h.f.label, section:h.sec.title, value:x.value, unit:h.f.unit, prev:h.f.value, conf:0.7, src:x.src, isNew:false, selected:true}); return; }
     // unknown "Label: value" → kept as an "Other spec" (prints on both sheets); pick a field to map it instead
     var wordy = /^[A-Za-z][A-Za-z .#\/()&'%-]*$/.test(x.label) && x.label.split(/\s+/).every(function(w){ return w.length>=2 || /[#%&\/]/.test(w); }) && /[aeiou]/i.test(x.label);
-    items.push({id:uid(), header:false, key:"", label:x.label, section:"Specs", value:x.value, unit:"", prev:"", conf:x.conf, src:x.src, doc:x.doc||"", isNew:true, extra:true, loose:true, target:"other", selected: wordy && !x.ocr && x.lineConf>=0.8});
+    items.push({id:uid(), header:false, key:"", label:x.label, section:ROLE_TITLES.partinfo, value:x.value, unit:"", prev:"", conf:x.conf, src:x.src, doc:x.doc||"", isNew:true, extra:true, loose:true, target:"other", selected: wordy && !x.ocr && x.lineConf>=0.8});
   });
   (parsed.unmatched||[]).forEach(function(u){
     var m = u.text.match(/^(.{2,40}?)\s*[:=]\s*(.+)$/);
-    items.push({id:uid(), header:false, key:"", label:m? cleanVal(m[1]) : "", section:"Specs", value:m? cleanVal(m[2]) : cleanVal(u.text), unit:"", prev:"", conf:u.conf*0.4, src:u.text, doc:u.doc||"", isNew:true, loose:true, unmatched:true, target:"", selected:false});
+    items.push({id:uid(), header:false, key:"", label:m? cleanVal(m[1]) : "", section:ROLE_TITLES.partinfo, value:m? cleanVal(m[2]) : cleanVal(u.text), unit:"", prev:"", conf:u.conf*0.4, src:u.text, doc:u.doc||"", isNew:true, loose:true, unmatched:true, target:"", selected:false});
   });
   return items;
 }
@@ -5049,19 +5074,19 @@ function buildReview(job, parsed){
 function retargetItem(job, r, target){
   r.target = target; r.selected = !!target;
   if(!target) return;
-  if(target==="other"){ r.header=false; r.key=""; r.section="Specs"; if(!r.label) r.label="Note"; r.prev=""; r.isNew=true; return; }
+  if(target==="other"){ r.header=false; r.key=""; r.section=ROLE_TITLES.partinfo; r.msRow=undefined; if(!r.label) r.label="Note"; r.prev=""; r.isNew=true; return; }
   var d = DEF_BY_KEY[target]; if(!d) return;
   var v = r.value, u = r.unit;
   if(d.numeric || d.unitType){ var pn = parseNumber(String(v), d.unitType); if(pn){ v = pn.num; u = pn.unit || u; } }
   var it = reviewItem(job, d, v, u, 0.9, r.src);
-  ["header","key","label","section","value","unit","prev","isNew","clearUnit"].forEach(function(k){ r[k]=it[k]; });
+  if(!it){ r.target=""; r.selected=false; return; }
+  ["header","key","label","section","value","unit","prev","isNew","clearUnit","msRow"].forEach(function(k){ r[k]=it[k]; });
 }
 function applyListItem(job, r){
   if(r.kind==="step"){
-    var sec=secByRole(job, r.role); if(!sec){ sec=roleSection(r.role); sec.items=[]; var ni=job.sections.indexOf(secByRole(job,"notes")); if(ni>=0) job.sections.splice(ni,0,sec); else job.sections.push(sec); }
+    var sec=secByRole(job, r.role); if(!sec){ sec=roleSection(r.role); sec.items=[]; job.sections.push(sec); }
     if(!sec._scanClean){ // first scanned item replaces the untouched stock list / blank rows
       var txt=(sec.items||[]).map(function(it){ return String(it.text||"").trim(); });
-      if(r.role==="quality" && txt.length===DEFAULT_QC.length && txt.every(function(t,i){ return t===DEFAULT_QC[i]; }) && !(sec.items||[]).some(function(it){ return it.done; })) sec.items=[];
       sec.items=(sec.items||[]).filter(function(it){ return String(it.text||"").trim(); }); sec._scanClean=true;
     }
     var v=String(r.value||"").trim(); if(!v || sec.items.some(function(it){ return simKey(it.text)===simKey(v); })) return false;
@@ -5074,11 +5099,6 @@ function applyListItem(job, r){
     if(row){ row.desc=d; if(q) row.qty=q; } else sup.rows.push({id:uid(), desc:d, qty:q});
     return true;
   }
-  if(r.kind==="pack"){
-    var pk=secByRole(job,"packaging"); if(!pk){ pk=roleSection("packaging"); job.sections.push(pk); }
-    var t=String(r.value||"").trim(); if(!t || simKey(pk.text).indexOf(simKey(t))>=0) return false;
-    pk.text = (String(pk.text||"").trim()? pk.text.replace(/\s+$/,"")+"\n" : "")+t; return true;
-  }
   return false;
 }
 function applyReview(job, items){
@@ -5089,14 +5109,15 @@ function applyReview(job, items){
     if(r.loose && !r.target) return;
     var v = String(r.value||"").trim();
     if(!v && !r.header) return;
+    if(r.msRow){ if(applyMsItem(job, r, v)) n++; return; }   // v2.9.15: Temperatures / Pressures & speeds values go to Machine settings
     n++;
     if(r.header){ recordChange(job, r.label, job[r.key], v, ""); job[r.key]=v; return; }
     var h = r.key ? bestField(job, r.key) : null;
     if(!h && !(r.loose && r.target==="other")) h = findField(job, r.key, r.label);
     if(!h && r.loose && r.target==="other") h = findField(job, null, r.label);
     if(h){ var wasEmpty=!String(h.f.value||"").trim(); recordChange(job, h.f.label, h.f.value, v, r.unit||(r.clearUnit&&wasEmpty? "" : h.f.unit)); h.f.value=v; if(r.unit) h.f.unit=r.unit; else if(r.clearUnit && wasEmpty) h.f.unit=""; if(r.key && !h.f.key) h.f.key=r.key; return; }
-    var sec = homeSection(job, r.section) || job.sections.find(function(s){ return s.type==="fields" && !s.role; }) || job.sections.find(function(s){ return s.type==="fields"; });
-    if(!sec){ sec={id:uid(), type:"fields", title:r.section||"Specs", fields:[]}; job.sections.unshift(sec); }
+    var sec = homeSection(job, r.section) || secByRole(job, "partinfo") || visSecs(job).find(function(s){ return s.type==="fields" && !s.role; }) || visSecs(job).find(function(s){ return s.type==="fields"; });
+    if(!sec){ sec=roleSection("partinfo"); sec.fields=[]; job.sections.unshift(sec); }
     sec.fields.push(F(r.label, r.unit, r.key, v));
   });
   // several cartons/components ("Small Box Back", "Front Plate"): their labeled rows replace the empty single-carton fields
@@ -5284,7 +5305,7 @@ function viewDetail(){
   h += '</div></div></div>';
   h += datalists();
   h += '<div id="pendingBox">'+pendingHtml(j)+'</div><div id="crewNotesBox">'+crewOwnerNotesHtml(j)+'</div><div id="missingBox"></div>';
-  j.sections.forEach(function(s, si){ h += sectionHtml(j, s, si); });
+  visSecs(j).forEach(function(s, si){ h += sectionHtml(j, s, si); });
   h += msCardHtml(j);
   h += photosHtml(j);
   h += spCardHtml(j);
@@ -5393,12 +5414,12 @@ function viewSetup(){
   var j = curJob(); if(!j) return viewList();
   var sp = stepProgress(j);
   var h = topbar(backBtn("#/job/"+j.id,"Exit"), jobTitle(j)+(machText(j)?" · "+machText(j):""), "Setup mode"+(wakeLock?" · screen stays on":""), '<button class="iconbtn" data-act="cycleTheme" aria-label="Theme">'+themeIcon()+'</button>');
-  h += '<div class="bigprog"><div class="row"><span class="n">'+sp.done+' / '+sp.total+' steps</span><span class="pct">'+sp.pct+'%</span></div><div class="prog"><i style="width:'+sp.pct+'%"></i></div></div>';
+  if(sp.total) h += '<div class="bigprog"><div class="row"><span class="n">'+sp.done+' / '+sp.total+' steps</span><span class="pct">'+sp.pct+'%</span></div><div class="prog"><i style="width:'+sp.pct+'%"></i></div></div>';
   var ks = keySettings(j);
   if(ks) h += '<details class="card" open><summary class="sec-hd" style="cursor:pointer;list-style:none"><h2>Key settings</h2><span class="meta">tap to hide</span></summary><div class="keygrid">'+ks+'</div></details>';
   if(sp.total && sp.done===sp.total) h += '<div class="donecard">✅ Setup complete. Log the run, then reset for next time.</div>';
   var firstOpen = true, n=0;
-  j.sections.forEach(function(s){
+  visSecs(j).forEach(function(s){
     if(s.type!=="steps" || isPlainList(s)) return;
     var items=(s.items||[]).filter(function(it){ return String(it.text||"").trim(); });
     if(!items.length) return;
@@ -5410,7 +5431,7 @@ function viewSetup(){
     h += '</div>';
   });
   h += msSetupHtml(j);
-  if(!sp.total) h += '<div class="empty">No setup steps yet.<br><button class="btn primary" data-act="go" data-hash="#/job/'+esc(j.id)+'">Add steps on the sheet</button></div>';
+  if(!sp.total && !msSetupItems(j).length) h += '<div class="empty">Nothing to check yet.<br>Machine settings you scan or type on the job sheet show up here to tick off.<br><button class="btn primary" data-act="go" data-hash="#/job/'+esc(j.id)+'">Back to the job sheet</button></div>';
   var pc=(j.pendingChanges||[]).length;
   h += '<div class="setupbar no-print"><button class="btn ghost" data-act="resetChecklist">↺ Reset</button><button class="btn '+(sp.total&&sp.done===sp.total?'good':'primary')+'" data-act="addLog">📝 Log run'+(pc?' ('+pc+')':'')+'</button></div>';
   return h;
@@ -5471,6 +5492,7 @@ var TV_MSCOLS='<colgroup><col><col style="width:1.05in"><col style="width:1.05in
 var TV_MSHEAD='<tr><th>Parameter</th><th class="c">1</th><th class="c">2</th><th class="c">3</th></tr>';
 var TV_CTX={};
 function travelerSheetHtml(j){
+  j=vj(j);   // v2.9.15: hidden sections never print
   var B=getBrand(), photos=j.photos||[], msOn=msHas(j.machineSettings), printed={}; TV_CTX={j:j,B:B};
   function F(key){ var h=pfield(j,key); if(h && String(h.f.value||"").trim()) printed[h.f.id]=1; return h? rsVal(h.f) : ""; }
   var pairs=[["Customer",esc(j.customer||"")],["Part Name",esc(j.partName||"")],["Part No.",esc(F("part_no"))],["Tool No.",esc(j.toolNumber||"")],
@@ -5489,18 +5511,15 @@ function travelerSheetHtml(j){
   var sup=secByRole(j,"supplies"), srows=sup? (sup.rows||[]).filter(function(r){ return String(r.desc||"").trim()||String(r.qty||"").trim(); }) : [];
   h+=tvBlk('3. '+esc(((sup&&sup.title)||ROLE_TITLES.supplies).toUpperCase()), tvTbl("",'<tr><th class="n">No.</th><th>Description</th><th class="q">Qty.</th><th class="q">Issued</th></tr>',(srows.length? srows : [{},{},{}]).map(function(r,i){ return '<tr><td class="n">'+(i+1)+'</td><td>'+esc(r.desc||"")+'</td><td class="q">'+esc(r.qty||"")+'</td><td></td></tr>'; })));
   function items(sec){ return sec? (sec.items||[]).filter(function(it){ return String(it.text||"").trim(); }) : []; }
-  var ins=secByRole(j,"instructions"), qc=secByRole(j,"quality"), pk=secByRole(j,"packaging"), nt=secByRole(j,"notes");
-  var insI=items(ins), qcI=items(qc);
+  var ins=secByRole(j,"instructions");
+  var insI=items(ins);
   h+=tvBlk('4. '+esc(((ins&&ins.title)||ROLE_TITLES.instructions).toUpperCase()), tvTbl("",'<tr><th class="n">#</th><th>Step</th><th class="q">Init.</th></tr>',(insI.length? insI:[{text:""}]).map(function(it,i){ return '<tr><td class="n">'+(i+1)+'</td><td>'+esc(it.text)+'</td><td></td></tr>'; })));
-  h+=tvBlk('5. '+esc(((qc&&qc.title)||ROLE_TITLES.quality).toUpperCase()), tvTbl("",'<tr><th>Check</th><th class="pf">Pass / Fail</th></tr>',(qcI.length? qcI:[{text:""}]).map(function(it){ return '<tr><td>'+esc(it.text)+'</td><td class="pf"><span class="chk"></span>P &nbsp;<span class="chk"></span>F</td></tr>'; })));
-  h+=tvBlk('6. '+esc(((car&&car.title)||ROLE_TITLES.carton).toUpperCase()), tvTbl("","",(car? (car.fields||[]) : []).map(function(f){ return '<tr><td class="lb w2">'+esc(f.label)+'</td><td>'+esc(rsVal(f))+'</td></tr>'; }).concat(['<tr><td class="lb w2">Packaging desc.</td><td>'+esc(pk? pk.text||"" : "")+'</td></tr>'])), {nosplit:1});
-  var bn=7; (j.sections||[]).forEach(function(s){ if(s.role) return;
+  h+=tvBlk('5. '+esc(((car&&car.title)||ROLE_TITLES.carton).toUpperCase()), tvTbl("","",(car? (car.fields||[]) : []).map(function(f){ return '<tr><td class="lb w2">'+esc(f.label)+'</td><td>'+esc(rsVal(f))+'</td></tr>'; })), {nosplit:1});
+  var bn=6; (j.sections||[]).forEach(function(s){ if(s.role) return;
     if(s.type==="notes" && String(s.text||"").trim()){ h+=tvBlk((bn++)+'. '+esc(String(s.title||"Notes").toUpperCase()), tvTbl("","",String(s.text).split(/\n/).map(function(n){ return '<tr><td class="pre">'+esc(n)+'</td></tr>'; }))); }
     else if(s.type==="table"){ var tr=(s.rows||[]).filter(function(r){ return String(r.desc||"").trim()||String(r.qty||"").trim(); }); if(tr.length) h+=tvBlk((bn++)+'. '+esc(String(s.title).toUpperCase()), tvTbl("",'<tr><th class="n">No.</th><th>Description</th><th class="q">Qty.</th></tr>',tr.map(function(r,i){ return '<tr><td class="n">'+(i+1)+'</td><td>'+esc(r.desc)+'</td><td class="q">'+esc(r.qty)+'</td></tr>'; }))); }
     else if(s.type==="steps"){ var it=items(s); if(it.length && !isStockSteps(s)) h+=tvBlk((bn++)+'. '+esc(String(s.title).toUpperCase()), tvTbl("","",it.map(function(x,i){ return '<tr><td class="n">'+(i+1)+'</td><td>'+esc(x.text)+'</td></tr>'; }))); }
   });
-  var ntl=String(nt? nt.text||"" : "").split(/\n/); if(ntl.length<2 && !ntl[0].trim()) ntl=[""];
-  h+=tvBlk((bn++)+'. NOTES / COMMENTS', tvTbl("","",ntl.map(function(n,i){ return '<tr><td class="pre"'+(ntl.length===1?' style="height:.5in"':'')+'>'+esc(n)+'</td></tr>'; })), ntl.length<4? {nosplit:1} : {});
   h+=tvBlk((bn++)+'. SIGN-OFF', tvTbl("sg",'<tr><th>Role</th><th>Name</th><th>Signature</th><th>Date</th></tr>',['Setup','First-piece QC','Supervisor'].map(function(r){ return '<tr><td>'+r+'</td><td></td><td></td><td></td></tr>'; })), {nosplit:1});
   h+=tvBlk((bn++)+'. REVISION HISTORY', tvTbl("sg",'<tr><th>Rev</th><th>Description</th><th>By</th><th>Date</th></tr>',['<tr><td>'+esc(rev)+'</td><td>'+(rev?'Current release':'')+'</td><td></td><td>'+esc(rev? dt : "")+'</td></tr>','<tr><td></td><td></td><td></td><td></td></tr>','<tr><td></td><td></td><td></td><td></td></tr>']), {nosplit:1});
   if(dwHas(j)) h+=dwTvBlocks(j);   // v2.9.8 mold drawings, one page each
@@ -5631,6 +5650,7 @@ var MP_KEYS = ["grade","colorant","ldr","regrind","dryer","clamp","shot_size","b
 function isStockSteps(s){ var it=(s.items||[]).filter(function(i){ return String(i.text||"").trim(); }).map(function(i){ return i.text.trim(); }); return it.length===DEFAULT_STEPS.length && it.every(function(t,i){ return t===DEFAULT_STEPS[i]; }); }
 function rsKv(label, f){ if(f && f.unit) label=String(label).replace(/\s*(\([^)]*\)|\[[^\]]*\]|%)\s*$/,""); return '<span><b>'+esc(label)+':</b> '+esc(rsVal(f))+'</span>'; }
 function refSheetHtml(j){
+  j=vj(j);   // v2.9.15: hidden sections never print
   var B=getBrand(), photos=j.photos||[], first=photos.slice(0,rsP1Count()), rest=photos.slice(rsP1Count());
   var contPages=[]; for(var i=0,pc=rsPerCont();i<rest.length;i+=pc) contPages.push(rest.slice(i,i+pc));
   var msOn=msHas(j.machineSettings), slOn=slHas(j), rbOn=slOn && rbHas(j), dwN=dwPagesN(j), pages=1+dwN+contPages.length+(msOn?1:0)+slPagesN(j);
@@ -5648,23 +5668,20 @@ function refSheetHtml(j){
     ["Material", rsVal(fld("material"))],["Color", rsVal(fld("color"))],["Number of Cavities", rsVal(fld("cavities"))],["Part Weight", rsVal(fld("part_wt"))],
     ["Shot Weight", rsVal(fld("shot_wt"))],["Avg. Cycle Time", rsVal(fld("cycle"))],["Machine Cycle Time", rsVal(fld("mach_cycle"))],["Parts Per Hour", rsVal(fld("pph"))],
     ["Machine", rsVal(fld("machine")) || j.press],["Tool Number", j.toolNumber],["Work Order", rsVal(fld("work_order"))],["Date", rsDate(rsVal(fld("date")))],["Revision", rsVal(fld("revision"))]];
-  var known={}; PARTINFO_DEFS.forEach(function(d){ known[d[2]]=1; });
+  var known={}; PARTINFO_DEFS.concat(SPEC_DEFS).forEach(function(d){ known[d[2]]=1; });
   if(pi) (pi.fields||[]).forEach(function(f){ if(!known[f.key] && !printed[f.id] && !(f.key && printed[(bestField(j,f.key)||{f:{}}).f.id])){ rows.push([f.label, rsVal(f)]); if(String(f.value||"").trim()) printed[f.id]=1; } });
   var c1 = '<div class="rs-box grow"><h5>'+esc((pi&&pi.title)||ROLE_TITLES.partinfo)+'</h5><table class="rs-kv">'+rows.map(function(r){ return '<tr><td class="k">'+esc(r[0])+':</td><td>'+esc(r[1]||"")+'</td></tr>'; }).join("")+'</table></div>';
   // column 2: supplies, carton, packaging
-  var sup=secByRole(j,"supplies"), car=secByRole(j,"carton"), pk=secByRole(j,"packaging");
+  var sup=secByRole(j,"supplies"), car=secByRole(j,"carton");
   var srows = sup? (sup.rows||[]).filter(function(r){ return String(r.desc||"").trim() || String(r.qty||"").trim(); }) : [];
   var c2 = '';
   if(sup) c2 += '<div class="rs-box"><h5>'+esc(sup.title)+'</h5><table class="rs-sup"><tr><th class="n">No.</th><th>Description</th><th class="q">Qty.</th></tr>'+(srows.length? srows.map(function(r,i){ return '<tr><td class="n">'+(i+1)+'</td><td>'+esc(r.desc)+'</td><td class="q">'+esc(r.qty)+'</td></tr>'; }).join("") : '<tr><td class="n">1</td><td></td><td></td></tr><tr><td class="n">2</td><td></td><td></td></tr><tr><td class="n">3</td><td></td><td></td></tr>')+'</table></div>';
   if(car){ (car.fields||[]).forEach(function(f){ printed[f.id]=1; }); c2 += '<div class="rs-box"><h5>'+esc(car.title)+'</h5><table class="rs-kv">'+(car.fields||[]).map(function(f){ return '<tr><td class="k">'+esc(f.label)+':</td><td>'+esc(rsVal(f))+'</td></tr>'; }).join("")+'</table></div>'; }
-  if(pk) c2 += '<div class="rs-box grow"><h5>'+esc(pk.title)+'</h5><div class="rs-txt">'+esc(pk.text||"")+'</div></div>';
-  // column 3: instructions, quality, notes
-  var ins=secByRole(j,"instructions"), qc=secByRole(j,"quality"), nt=secByRole(j,"notes");
+  // column 3: instructions
+  var ins=secByRole(j,"instructions");
   function items(sec){ return sec? (sec.items||[]).filter(function(it){ return String(it.text||"").trim(); }) : []; }
   var c3 = '';
-  if(ins) c3 += '<div class="rs-box"><h5>'+esc(ins.title)+'</h5><ol class="rs-ol">'+items(ins).map(function(it){ return '<li>'+esc(it.text)+'</li>'; }).join("")+'</ol></div>';
-  if(qc) c3 += '<div class="rs-box"><h5>'+esc(qc.title)+'</h5><ul class="rs-ul">'+items(qc).map(function(it){ return '<li>'+esc(it.text)+'</li>'; }).join("")+'</ul></div>';
-  c3 += '<div class="rs-box grow"><h5>'+esc(nt && !/^notes$/i.test(nt.title||"") ? nt.title : ROLE_TITLES.notes)+'</h5><div class="rs-txt">'+esc(nt? nt.text||"" : "")+'</div></div>';
+  if(ins) c3 += '<div class="rs-box grow"><h5>'+esc(ins.title)+'</h5><ol class="rs-ol">'+items(ins).map(function(it){ return '<li>'+esc(it.text)+'</li>'; }).join("")+'</ol></div>';
   // material & process strip (compact, only filled values)
   var pv=[];
   MP_KEYS.forEach(function(k){ var h=pfield(j,k); if(h && String(h.f.value||"").trim() && !printed[h.f.id]){ printed[h.f.id]=1; pv.push(rsKv(h.f.label || DEF_BY_KEY[k].label, h.f)); } });
@@ -5750,6 +5767,7 @@ function fitSheet(){
   else wrap.style.height="";
 }
 function processSheetHtml(j){
+  j=vj(j);   // v2.9.15: hidden sections never print
   // Process sheet = settings-focused (old layout). Supplies / packaging / instructions / QC live on the Reference sheet.
   var REF_ONLY = {supplies:1, carton:1, packaging:1, instructions:1, quality:1};
   var secs = j.sections.map(function(s){
@@ -5797,8 +5815,8 @@ function viewPrint(){
   if(CREW) h += crewTabs(j, "print");
   h += '<div class="seg no-print" style="grid-template-columns:1fr 1fr 1fr;margin-top:12px" role="tablist" aria-label="Sheet layout"><button class="active'+(lay==="traveler"?' sel':'')+'" data-act="setLayout" data-v="traveler" role="tab" aria-selected="'+(lay==="traveler")+'">🧾 Traveler</button><button class="active'+(lay==="reference"?' sel':'')+'" data-act="setLayout" data-v="reference" role="tab" aria-selected="'+(lay==="reference")+'">📋 Reference sheet</button><button class="active'+(lay==="process"?' sel':'')+'" data-act="setLayout" data-v="process" role="tab" aria-selected="'+(lay==="process")+'">⚙️ Process sheet</button></div>';
   if(lay==="reference") h += '<div class="no-print" style="margin-top:10px"><div class="faint" style="font-weight:700;margin:0 2px 4px">Photo layout</div><div class="seg" style="grid-template-columns:repeat(4,1fr)" role="tablist" aria-label="Photo layout">'+PHOTO_LAYOUTS.map(function(o){ var on=photoLayout()===o[0]; return '<button class="active'+(on?' sel':'')+'" data-act="setPhotoLayout" data-v="'+o[0]+'" role="tab" aria-selected="'+on+'">'+o[1]+'</button>'; }).join("")+'</div></div>';
-  if(lay==="traveler") h += '<p class="faint no-print" style="margin:6px 2px 0">Part info, material &amp; process, supplies, instructions, QC, packaging, sign-off, machine settings, and photos as 2″ squares (3 per row, up to 12 per page) · Letter · '+'<span id="tvPageCount">…</span>. Branding: ⚙️ Settings.</p>'; else
-  h += '<p class="faint no-print" style="margin:6px 2px 0">'+(lay==="reference"? 'Photos ('+n+'), part info, material &amp; process, supplies, packaging, instructions, QC &amp; any other specs · Letter · <span id="rsPageCount">'+pages+' page'+(pages>1?'s':'')+'</span>. Branding: ⚙️ Settings.' : 'Specs, temperatures, pressures, setup steps and recent runs.')+'</p>';
+  if(lay==="traveler") h += '<p class="faint no-print" style="margin:6px 2px 0">Part info, material &amp; process, supplies, instructions, carton, sign-off, machine settings, and photos as 2″ squares (3 per row, up to 12 per page) · Letter · '+'<span id="tvPageCount">…</span>. Branding: ⚙️ Settings.</p>'; else
+  h += '<p class="faint no-print" style="margin:6px 2px 0">'+(lay==="reference"? 'Photos ('+n+'), part info, material &amp; process, supplies, carton, instructions &amp; any other specs · Letter · <span id="rsPageCount">'+pages+' page'+(pages>1?'s':'')+'</span>. Branding: ⚙️ Settings.' : 'Specs, temperatures, pressures, setup steps and recent runs.')+'</p>';
   h += pdfNameBoxHtml(j, lay);
   h += '<div class="btnrow no-print" style="margin-top:12px"><button class="btn primary tall" data-act="sharePdf" id="sharePdfBtn">📤 Share PDF</button><button class="btn ghost tall" data-act="print">🖨️ Print / Save PDF</button></div>';
   if(n && !CREW) h += '<button class="btn ghost block no-print" style="margin-top:8px" data-act="arrangeOpen">↕ Arrange photos ('+n+') — order, labels, pictures</button>';
@@ -5811,6 +5829,7 @@ function viewPrint(){
   return h;
 }
 function summaryText(j){
+  j=vj(j);   // v2.9.15: hidden sections are not shared
   var out=[];
   out.push((j.toolNumber||"No tool #")+" — "+(j.partName||"Untitled part")+(j.example?" (EXAMPLE)":""));
   out.push(["Customer: "+(j.customer||"—"), "Machine: "+(machText(j)||"—"), "Status: "+statusLabel(j.status)].join(" | "));
@@ -5830,7 +5849,7 @@ function summaryText(j){
 /* ---------- templates ---------- */
 function viewTemplates(){
   var h = topbar(backBtn("#/","Jobs"), "Mold templates", "Reuse a process", "");
-  h += '<p class="muted" style="margin:12px 2px">A template is a saved process sheet for a mold — specs, temps, pressures, setup steps. Start a new job from it when the same mold runs again (different press, new lot). Save one from any job’s ⋮ menu.</p>';
+  h += '<p class="muted" style="margin:12px 2px">A template is a saved process sheet for a mold — part info, machine settings, supplies, instructions. Start a new job from it when the same mold runs again (different press, new lot). Save one from any job’s ⋮ menu.</p>';
   if(!state.templates.length) h += '<div class="empty"><div class="big">📑</div>No templates yet.</div>';
   else h += '<div class="jobs">'+state.templates.slice().sort(function(a,b){ return (b.updatedAt||"").localeCompare(a.updatedAt||""); }).map(function(t){
     var fcount=0; (t.data.sections||[]).forEach(function(s){ if(s.fields) fcount+=s.fields.filter(function(f){return f.value;}).length; });
@@ -5943,19 +5962,18 @@ function warmOcr(manual){
 function renderOverlay(){ renderModal(); renderBusy(); renderToast(); }
 function sheet(inner){ return '<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>'+inner+'</div></div>'; }
 var RV_GROUPS = [["Job header",["toolNumber","partName","customer","press"]],
-  ["Mold / part information",["part_no","description","material","color","cavities","part_wt","shot_wt","cycle","mach_cycle","pph","machine","work_order","date","revision","qty_req"]],
-  ["Material & process",["grade","colorant","ldr","regrind","dryer","clamp","shot_size","barrel","nozzle","zone1","zone2","zone3","zone4","mold_temp","mold_a","mold_b","inj_press","inj_speed","inj_time","hold_press","hold_time","back_press","rpm","cool_time","transfer","cushion","runner","gate","shrink"]],
+  ["Mold / part information",["part_no","description","material","color","cavities","part_wt","shot_wt","cycle","mach_cycle","pph","machine","work_order","date","revision","qty_req","grade","colorant","ldr","regrind","dryer","clamp","runner","gate","shrink"]],
+  ["Machine settings (first stage)",["nozzle","zone1","zone2","zone3","zone4","inj_press","inj_speed","hold_press","hold_time","back_press","rpm","cool_time","transfer","cushion"]],
   ["Carton / packaging",["carton_size","qty_carton","parts_layer","layers_carton","layer1","layer2","pallet_size","cartons_layer"]]];
 function rvTargetSelect(r, i){
   var h='<select class="inp rv-tgt" data-rvtarget="'+i+'" aria-label="Assign to field"><option value=""'+(r.target===""?' selected':'')+'>— Ignore this line —</option><option value="other"'+(r.target==="other"?' selected':'')+'>Other spec (keep label)</option>';
   RV_GROUPS.forEach(function(g){ h+='<optgroup label="'+esc(g[0])+'">'+g[1].map(function(k){ return '<option value="'+k+'"'+(r.target===k?' selected':'')+'>'+esc(DEF_BY_KEY[k].label)+'</option>'; }).join("")+'</optgroup>'; });
   return h+'</select>';
 }
-function rvGroup(r){ return r.kind==="step"? ROLE_TITLES[r.role] : r.kind==="supply"? ROLE_TITLES.supplies : r.kind==="pack"? ROLE_TITLES.packaging : r.header? "Job header" : normKey(r.section)===normKey(ROLE_TITLES.carton)? ROLE_TITLES.carton : normKey(r.section)===normKey(ROLE_TITLES.partinfo)? ROLE_TITLES.partinfo : "Material, process & other specs"; }
+function rvGroup(r){ return r.kind==="step"? ROLE_TITLES.instructions : r.kind==="supply"? ROLE_TITLES.supplies : r.msRow? "Machine settings" : r.header? "Job header" : normKey(r.section)===normKey(ROLE_TITLES.carton)? ROLE_TITLES.carton : normKey(r.section)===normKey(ROLE_TITLES.partinfo)? ROLE_TITLES.partinfo : "Material, process & other specs"; }
 function rvListRowHtml(r, i){
-  var head = r.kind==="step" ? (r.role==="quality"? "Quality check" : "Work instruction")+' <button class="rv-mv" data-act="rvRole" data-i="'+i+'">move to '+(r.role==="quality"? "Work instructions" : "Quality checks")+'</button>'
-    : r.kind==="supply" ? 'Supply'+(r.match? ' <span class="newtag">fills “'+esc(r.match)+'” row</span>' : ' <span class="newtag">new row</span>')
-    : 'Packaging description';
+  var head = r.kind==="step" ? 'Work instruction'
+    : 'Supply'+(r.match? ' <span class="newtag">fills “'+esc(r.match)+'” row</span>' : ' <span class="newtag">new row</span>');
   var h = '<div class="rv list" data-rvrow="'+i+'" data-kind="'+esc(r.kind)+'"><input type="checkbox" data-rvchk="'+i+'"'+(r.selected?' checked':'')+' aria-label="Apply '+esc(r.value)+'"><div class="rb"><div class="rk">'+head+'</div>';
   h += '<div class="rin"><textarea class="v" rows="'+Math.max(1, Math.min(4, Math.ceil(String(r.value).length/(r.kind==="supply"? 26 : 34))))+'" data-rvval="'+i+'" aria-label="'+(r.kind==="supply"?"Description":"Text")+'">'+esc(r.value)+'</textarea>'+(r.kind==="supply"? '<input class="u q" data-rvqty="'+i+'" value="'+esc(r.qty)+'" placeholder="qty" aria-label="Quantity" inputmode="decimal">' : '')+'</div>';
   return h + '<div class="src">'+(r.doc? '<b>'+esc(r.doc)+'</b> · ' : '')+'“'+esc(r.src)+'”</div></div></div>';
@@ -5965,12 +5983,12 @@ function rvRowHtml(r, i){
   var pc=Math.round(r.conf*100), cls = pc>=80?"hi":pc>=55?"md":"lo";
   var head = r.loose
     ? '<div class="rk">'+(r.unmatched?'Unmatched line':'Unknown label')+(r.target? ' → '+esc(r.target==="other"? "Other spec" : DEF_BY_KEY[r.target].label) : '')+'</div>'
-    : '<div class="rk">'+esc(r.label)+' <span class="conf '+cls+'">'+pc+'%</span>'+(r.isNew?' <span class="newtag">new field</span>':'')+(r.header?' <span class="newtag">header</span>':'')+'</div>';
+    : '<div class="rk">'+esc(r.label)+' <span class="conf '+cls+'">'+pc+'%</span>'+(r.msRow?' <span class="newtag">Machine settings</span>':'')+(r.isNew?' <span class="newtag">new field</span>':'')+(r.header?' <span class="newtag">header</span>':'')+'</div>';
   var h = '<div class="rv'+(r.loose?' loose':'')+(r.conflict?' conflict':'')+'" data-rvrow="'+i+'"'+(r.key?' data-key="'+esc(r.key)+'"':'')+'><input type="checkbox" data-rvchk="'+i+'"'+(r.selected?' checked':'')+' aria-label="Apply '+esc(r.label||r.src)+'"><div class="rb">'+head;
   if(r.crop) h += '<img class="crop" src="'+r.crop+'" alt="'+esc(r.label)+' on the sheet">';
   if(r.conflict) h += '<div class="rv-conf"><b>⚠ The documents disagree — tap the right value</b><div class="rv-opts">'+r.options.map(function(o, oi){ var on=String(o.value)===String(r.value) && (o.unit||"")===(r.unit||""); return '<button class="rv-opt'+(on?' sel':'')+'" data-act="rvPick" data-i="'+i+'" data-o="'+oi+'" aria-pressed="'+on+'"><b>'+esc(o.value+(o.unit?" "+o.unit:""))+'</b><small>'+esc(o.doc||"")+'</small></button>'; }).join("")+'</div></div>';
   if(r.loose) h += '<div class="rin">'+rvTargetSelect(r, i)+'</div>'+(r.target==="other"? '<div class="rin"><input class="v lab" data-rvlabel="'+i+'" value="'+esc(r.label)+'" placeholder="Label" aria-label="Label"></div>' : '');
-  if(!r.loose || r.target) h += '<div class="rin"><input class="v" data-rvval="'+i+'" value="'+esc(r.value)+'" aria-label="Value">'+(r.header || (!r.unit && isNaN(parseFloat(r.value)))?'':'<input class="u" data-rvunit="'+i+'" list="unitList" value="'+esc(r.unit)+'" placeholder="unit" aria-label="Unit">')+'</div>';
+  if(!r.loose || r.target) h += '<div class="rin"><input class="v" data-rvval="'+i+'" value="'+esc(r.value)+'" aria-label="Value">'+(r.header || r.msRow || (!r.unit && isNaN(parseFloat(r.value)))?'':'<input class="u" data-rvunit="'+i+'" list="unitList" value="'+esc(r.unit)+'" placeholder="unit" aria-label="Unit">')+'</div>';
   h += (r.prev? '<div class="was">currently: '+esc(r.prev)+'</div>' : '')+(r.src? '<div class="src">'+(r.doc && !r.conflict? '<b>'+esc(r.doc)+'</b> · ' : '')+'“'+esc(r.src)+'”</div>' : '')+'</div></div>';
   return h;
 }
@@ -6059,7 +6077,6 @@ function renderModal(){
       }
     }
     h += slReviewHtml(m);
-    h += '<label style="display:flex;gap:10px;align-items:center;margin-top:10px;min-height:44px"><input type="checkbox" id="rvNotes" style="width:24px;height:24px"'+(items.length?'':' checked')+'> Also save the scanned text in Notes</label>';
     if(m.raw) h += '<details><summary class="linkbtn" style="display:flex;align-items:center">Show scanned text</summary><pre class="raw">'+esc(m.raw)+'</pre></details>';
     h += datalists();
     if((m.scanFiles||[]).length) h += phoneBoxHtml(m.scanFiles) + driveBoxHtml();
@@ -7186,7 +7203,8 @@ ACT.pickMachine = function(t){ var j=curJob(); if(!j) return; var ty=machTypeOf(
 ACT.secEdit = function(t){ var id=t.getAttribute("data-sid"); state.editSec[id]=!state.editSec[id]; render(); };
 function secById(j,id){ return j.sections.find(function(s){ return s.id===id; }); }
 function moveIn(arr, idx, d){ var n=idx+d; if(idx<0||n<0||n>=arr.length) return; var x=arr.splice(idx,1)[0]; arr.splice(n,0,x); }
-ACT.secMove = function(t){ var j=curJob(); var s=secById(j,t.getAttribute("data-sid")); moveIn(j.sections, j.sections.indexOf(s), +t.getAttribute("data-d")); touch(j); saveJobs(); render(); };
+ACT.secMove = function(t){ var j=curJob(); var s=secById(j,t.getAttribute("data-sid")); var i=j.sections.indexOf(s), d=+t.getAttribute("data-d"), k=i+d; while(k>=0 && k<j.sections.length && j.sections[k].hidden) k+=d;   // v2.9.15: hidden sections are skipped
+  if(k<0 || k>=j.sections.length) return; moveIn(j.sections, i, k-i); touch(j); saveJobs(); render(); };
 ACT.secDelete = function(t){ var j=curJob(); var s=secById(j,t.getAttribute("data-sid")); var idx=j.sections.indexOf(s); j.sections.splice(idx,1); touch(j); saveJobs(); render();
   showToast("Section “"+s.title+"” deleted", {act:function(){ j.sections.splice(idx,0,s); saveJobs(); render(); }}); };
 ACT.fMove = function(t){ var j=curJob(); var s=secById(j,t.getAttribute("data-sid")); var i=s.fields.findIndex(function(f){ return f.id===t.getAttribute("data-fid"); }); moveIn(s.fields,i,+t.getAttribute("data-d")); touch(j); saveJobs(); render(); };
@@ -8016,7 +8034,7 @@ ACT.pasteGo = function(){ var txt=$("pasteBox").value; if(!txt.trim()){ $("paste
   var lines = txt.split(/\r?\n/).map(function(t){ return {text:t, conf:0.95}; });
   finishScan([{lines:lines, kind:"paste"}], "Pasted text · "+lines.filter(function(l){ return l.text.trim(); }).length+" lines"); };
 function rescanText(j){
-  var t=""; (j.sections||[]).forEach(function(s){ if(s.type==="notes" && String(s.text||"").trim()) t += (t?"\n":"")+s.text; });
+  var t=""; visSecs(j).forEach(function(s){ if(s.type==="notes" && String(s.text||"").trim()) t += (t?"\n":"")+s.text; });
   var i=t.indexOf("— Scanned "); return (i>=0? t.slice(i) : t).trim();
 }
 ACT.rescanNotes = function(){ var j=curJob(); if(!j) return; var txt=rescanText(j); closeModal(); if(!txt){ showToast("No notes text to check"); return; }
@@ -8101,6 +8119,7 @@ function finishScan(pages, summary, scanFiles){
   docs.forEach(function(d, di){ if(cnt[d.label]>1){ seen[d.label]=(seen[d.label]||0)+1; d.label += " "+seen[d.label]; } });
   var parsed = mergeDocs(docs);
   var items = buildReview(job, parsed);
+  if(msM){ var msHave={}; (msM.rows||[]).forEach(function(r){ if((r.vals||[]).some(function(v){ return String(v||"").trim(); })) msHave[r.id]=1; }); items = items.filter(function(it){ return !(it.msRow && msHave[it.msRow]); }); }   // v2.9.15: the Machine settings read from the photo wins over a sheet value for the same row
   if(msM) items = msHeaderItems(job, msM).concat(msSectionItems(job, msM, items), items.filter(function(it){ return !(it.key && ["part_no","machine","date"].indexOf(it.key)>=0 && msM.header[{part_no:"partNumber",machine:"machine",date:"date"}[it.key]]); }));
   var nConf = items.filter(function(i){ return i.conflict; }).length;
   var raw = docs.length>1 ? docs.map(function(d){ return "— "+d.label+" —\n"+d.raw; }).join("\n\n") : (docs[0]? docs[0].raw : "");
@@ -8137,7 +8156,6 @@ ACT.rvApply = function(){
   var slRun = (m.ms && m.slSave!==false)? slLogReview(job, m.ms, !!m.slNew) : null, slTp=m.slThumbP; m.slThumbP=null;
   if(slTp){ if(slRun) slAttachThumbs(job.id, slRun.id, slTp); else slTp.then(function(ids){ ids.forEach(delPhoto); }); }
   if(isNew) job.pendingChanges=[];
-  if($("rvNotes") && $("rvNotes").checked && m.raw){ var ns=secByRole(job,"notes") || job.sections.find(function(s){ return s.type==="notes" && !s.role; }); if(!ns){ ns=roleSection("notes"); job.sections.push(ns); } ns.text = (ns.text? ns.text+"\n\n" : "") + "— Scanned "+todayStr()+" —\n"+m.raw.trim(); }
   var scans=(m.scanFiles||[]).map(scanMetaCopy);
   var scanIds=scans.map(function(s){ return s && s.id; }).filter(Boolean);
   m.scanFiles=[];
@@ -10874,6 +10892,7 @@ function crewRefresh(notesOnly){
 function crewShareable(){ return state.jobs.filter(function(j){ return !j.example || crew.st.examples; }); }
 function crewPayload(j){
   var c=clone(j); c.pendingChanges=[]; delete c._touched;
+  c.sections=(c.sections||[]).filter(function(s){ return !s.hidden; });   // v2.9.15: hidden sections stay on the owner's phone
   // v2.9.10: photo + drawing details go along; _media lists the pictures that are in Storage ({picture id: version})
   var have=(crew.st.media||{})[j.id]||{}, med={}; crewMediaList(j).forEach(function(m){ if(have[m.id]) med[m.id]=have[m.id]; }); c._media=med;
   (c.photos||[]).forEach(function(p){ delete p.drive; delete p.driveId; });
