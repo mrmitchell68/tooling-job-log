@@ -19,6 +19,14 @@ tests/                 Playwright end-to-end tests (test.py, test_refsheet.py, t
 
 All URLs are relative, so it runs from any path: `https://<user>.github.io/<repo>/`, a subfolder, or localhost.
 
+## What's new in 2.9.15 — Simpler job sheet
+
+- **Removed from the job screen and every printed sheet / Share PDF / share text:** Notes / comments, Quality checks, Packaging description, Setup steps, Pressures & speeds, Temperatures and Specs. New jobs are created without them (Mold / part information, supplies, Carton / packaging and Operator work instructions remain).
+- **Nothing is deleted.** Existing jobs keep the stored data of those sections (flagged `hidden:true`, job flag `hideV:1`; `SCHEMA` stays 4). Backups made before or after 2.9.15 restore either way, and a 2.9.15 backup opened in 2.9.14 shows the old sections again.
+- **Specs moved into Mold / part information** (Material grade, Colorant / masterbatch, Let-down ratio, Regrind, Dryer temp/time, Runner type, Gate type, Shrinkage, plus any other Specs field). On old jobs every non-empty Specs value is copied there; a value already in part info is never overwritten and the original Specs data is kept.
+- **Scanner and Paste text:** Specs values now go to Mold / part information. Sheet-scan values for nozzle, zones 1-4, injection pressure / speed, hold pressure / time, back pressure, screw rpm, cooling time, transfer position and cushion go to the matching Machine settings row (stage 1). Barrel temps, mold temp, mold A / B side, injection time and shot size have no Machine settings row and are skipped. Quality-check lines and Packaging description text found on a sheet are no longer saved, and the "also save scanned text in Notes" box is gone. Machine-screen photos fill Machine settings exactly as before.
+- Search ignores hidden sections. Crew sharing no longer sends them.
+
 ## What's new in 2.9.14 — Setup photos
 
 - A **Setup photos** card on every job (between Photos and Mold drawings) with eight sections: **Mold clamps, Nozzle tip, Ejector rods & sizes, Water hoses, Thermolator & hot runner, Hydraulics, Air lines, Other** (you name Other). Each row shows a count, a green check once it has a photo and a red dash while it is still missing.
