@@ -8,7 +8,7 @@
 "use strict";
 var D = window.CrewDemo = {};   // the shared screens (app-logic.js / ui.js) use this name
 var R = window.TJLReader, FORMS = window.CrewForms;
-D.VERSION = "2.9.19"; D.REAL = true;
+D.VERSION = "2.9.20"; D.REAL = true;
 D.USERS = {};
 var IDB_NAME = "tjlCrewLog";   // this phone's crew-log copy (drafts, my entries, photos waiting to send). Never the main app's "toolingJobLogPhotos" or tjl2.*
 var dbp = null;
@@ -26,18 +26,41 @@ D.kvGet = function(k){ return idb().then(function(d){ return new Promise(functio
 D.kvSet = function(k, v){ return tx("kv", "readwrite", function(s){ s.put(v, k); }); };
 D.blobPut = function(id, blob){ return tx("blobs", "readwrite", function(s){ s.put(blob, id); }); };
 D.blobDel = function(id){ urlCache[id] && URL.revokeObjectURL(urlCache[id]); delete urlCache[id]; return tx("blobs", "readwrite", function(s){ s.delete(id); }); };
-/* Allen's job photos (read-only, the same Storage files the /crew/ viewer shows): ids look like "ow:t:<jobId>:<pictureId>:<version>" (thumb) or "ow:f:..." (full size) */
-D.photoErr = "";
+/* Allen's job photos (read-only, the same Storage files the /crew/ viewer shows): ids look like "ow:t:<jobId>:<pictureId>:<version>" (thumb) or "ow:f:..." (full size).
+   v2.9.20: every failure is remembered per picture (D.owFail) so the tile itself can say why, loads are shared (no 7 requests per redraw) and
+   never wait forever; a file that isn't a real picture is reported instead of showing a broken box. */
+D.photoErr = ""; D.owFail = {}; var owPending = {};
+function owWhy(e){
+  var code=String((e && (e.code||e.name)) || ""), msg=String((e && e.message) || e || "");
+  if(/unauthorized|permission|403|forbidden/i.test(code+" "+msg)) return "not allowed (Storage refused the crew account)";
+  if(/object-not-found|404/i.test(code+" "+msg)) return "file not found in Storage";
+  if(/timeout/i.test(code+" "+msg)) return "timed out — slow or no signal";
+  if(/retry-limit|network|unavailable|failed to fetch/i.test(code+" "+msg)) return "no signal / network error";
+  if(/not-a-picture/i.test(code)) return msg;
+  return (code? code.replace(/^storage\//,"")+": " : "")+msg.replace(/^Firebase Storage:\s*/,"").slice(0,110);
+}
+function owTimeout(p, ms){ return new Promise(function(res, rej){ var t=setTimeout(function(){ var e=new Error("timed out after "+Math.round(ms/1000)+" s"); e.code="timeout"; rej(e); }, ms); p.then(function(v){ clearTimeout(t); res(v); }, function(e){ clearTimeout(t); rej(e); }); }); }
+function owCheckPicture(b){   // is it really a picture this phone can show?
+  if(!b || !b.size){ var e0=new Error("the file in Storage is empty"); e0.code="not-a-picture"; return Promise.reject(e0); }
+  return new Promise(function(res, rej){ var u=URL.createObjectURL(b), im=new Image();
+    im.onload=function(){ URL.revokeObjectURL(u); res(b); };
+    im.onerror=function(){ URL.revokeObjectURL(u); var e=new Error("the file in Storage isn’t a picture ("+(b.type||"unknown type")+", "+b.size+" bytes)"); e.code="not-a-picture"; rej(e); };
+    im.src=u; });
+}
 function ownerPhotoBlob(id){
-  var m=/^ow:([tf]):([^:]+):([^:]+):([^:]+)$/.exec(id); if(!m) return Promise.resolve(null);
-  var v=m[4]; if(!FB.F || !FB.st) return Promise.resolve(null);
-  var path="jobs/"+m[2]+"/"+m[3]+"."+v+(m[1]==="t"? "_t" : "")+".jpg", key=location.origin+"/__tjl-crewlog-media/"+path;
-  return (window.caches? caches.open("tjl-crewlog-media").catch(function(){ return null; }) : Promise.resolve(null)).then(function(ch){
+  var m=/^ow:([tf]):([^:]+):([^:]+):([^:]+)$/.exec(id); if(!m){ D.owFail[id]="bad picture id"; return Promise.resolve(null); }
+  if(!FB.F || !FB.st){ D.owFail[id]="pictures aren’t available on this phone (Storage didn’t start)"; return Promise.resolve(null); }
+  if(owPending[id]) return owPending[id];
+  var path="jobs/"+m[2]+"/"+m[3]+"."+m[4]+(m[1]==="t"? "_t" : "")+".jpg", key=location.origin+"/__tjl-crewlog-media/"+path;
+  var pr=(window.caches? caches.open("tjl-crewlog-media").catch(function(){ return null; }) : Promise.resolve(null)).then(function(ch){
     return (ch? ch.match(key).catch(function(){ return null; }) : Promise.resolve(null)).then(function(r){
       if(r) return r.blob();
-      return FB.F.getBlob(FB.F.sref(FB.st, path)).then(function(b){ if(ch) ch.put(key, new Response(b, {headers:{"Content-Type":"image/jpeg"}})).catch(function(){}); D.photoErr=""; return b; });
+      return owTimeout(FB.F.getBlob(FB.F.sref(FB.st, path)), 30000).then(owCheckPicture).then(function(b){ if(ch) ch.put(key, new Response(b, {headers:{"Content-Type":"image/jpeg"}})).catch(function(){}); return b; });
     });
-  }).catch(function(e){ D.photoErr=(e && (e.code||e.message))||"error"; return null; });
+  }).then(function(b){ delete D.owFail[id]; return b; })
+  .catch(function(e){ var w=owWhy(e); D.owFail[id]=w; D.photoErr=w; D.owFailAt=Date.now(); try{ console.warn("crew-log picture failed", path, e); }catch(x){} return null; })
+  .then(function(b){ delete owPending[id]; return b; });
+  owPending[id]=pr; return pr;
 }
 D.blobGet = function(id){ if(id && id.slice(0,3)==="ow:") return ownerPhotoBlob(id); return idb().then(function(d){ return new Promise(function(res, rej){ var q=d.transaction("blobs").objectStore("blobs").get(id); q.onsuccess=function(){ res(q.result||null); }; q.onerror=function(){ rej(q.error); }; }); }); };
 D.clearAll = function(){ return tx("kv", "readwrite", function(s){ s.clear(); }).then(function(){ return tx("blobs", "readwrite", function(s){ s.clear(); }); }); };

@@ -19,6 +19,12 @@ tests/                 Playwright end-to-end tests (test.py, test_refsheet.py, t
 
 All URLs are relative, so it runs from any path: `https://<user>.github.io/<repo>/`, a subfolder, or localhost.
 
+## What's new in 2.9.20 — Picture failures are visible, never a blank box
+
+- Allen's job pictures in `/crew-log/` and `/crew/` now say **on each picture** why one can't load, plus a red line above the gallery with a **Try again** button (crew log): *not allowed (Storage refused this account)*, *file not found in Storage*, *timed out — slow or no signal*, *the file in Storage isn't a picture*, and so on. A blank grey box with the alt text (which is what a picture that never loaded looks like) no longer happens silently.
+- Loads are shared instead of repeating for every screen redraw, give up after 30 seconds instead of waiting for the Storage library's two-minute retry, and a file that downloads but isn't a real picture is reported rather than shown as a broken image.
+- Still needed for the pictures to appear: they must be uploaded by Allen's phone (Settings → Crew sharing → Sync now) and Storage must allow the crew account to read them (see 2.9.19 for the Storage → Firestore permission check).
+
 ## What's new in 2.9.19 — Allen's job photos in the crew log
 
 - **/crew-log/ now shows Allen's job photos** (read-only) at the top of each job's **Photos** tab, with a thumbnail on the job card; tap one for full size. They come from the same Storage files the `/crew/` viewer shows (`jobs/{jobId}/…jpg`), so no new rules are needed. Before this, `/crew-log/` showed only the crew's own photos.

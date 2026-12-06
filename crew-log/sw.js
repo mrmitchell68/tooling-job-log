@@ -1,7 +1,7 @@
 /* Tooling Job Log CREW LOG service worker (scope ./crew-log/). Network first, cached copy when offline.
    It only handles the crew log's own files, the shared screen/reader files in ../crew-demo/ and ../vendor/.
    Firebase traffic (googleapis.com, firebasestorage) is never touched, and it never reads the main app's data. */
-const VERSION = "tjl-crewlog-v2.9.19";
+const VERSION = "tjl-crewlog-v2.9.20";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./core.js", "./ui.js",
   "../crew-demo/reader.js", "../crew-demo/pendant.js", "../crew-demo/forms.js", "../crew-demo/app-logic.js",
   "../vendor/firebase-tjl.js", "../vendor/digits.json", "../vendor/proscan.js",
