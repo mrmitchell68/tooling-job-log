@@ -19,6 +19,14 @@ tests/                 Playwright end-to-end tests (test.py, test_refsheet.py, t
 
 All URLs are relative, so it runs from any path: `https://<user>.github.io/<repo>/`, a subfolder, or localhost.
 
+## What's new in 2.9.14 — Setup photos
+
+- A **Setup photos** card on every job (between Photos and Mold drawings) with eight sections: **Mold clamps, Nozzle tip, Ejector rods & sizes, Water hoses, Thermolator & hot runner, Hydraulics, Air lines, Other** (you name Other). Each row shows a count, a green check once it has a photo and a red dash while it is still missing.
+- Tap a row to see that section's photos and **Take photo / Gallery / Drive / Files** into it. Every setup photo needs a **caption** (Later keeps the photo and marks it *Needs a caption*).
+- In the viewer, **Move to section** moves a photo between sections (or back to Uncategorized); 🏷 edits the caption; 🗑 deletes. Clean up, Make professional, Arrange, print order and Mold drawings work as before. The Photos card still lists every photo, now with a small section tag.
+- Photos you already have stay **Uncategorized** with their old label as the caption until you move them. Nothing is sorted automatically.
+- Data: each photo record may carry `cat` (`moldClamps`, `nozzleTip`, `ejectorRods`, `waterHoses`, `thermoHot`, `hydraulics`, `airLines`, `other`), `catLabel` (the name, Other only) and later `from:"crew"` / `by`. The caption is the photo's existing `label`. The ids are the same as the crew demo's, so accepted crew photos can drop into the matching section. Full Back up keeps sections and captions; backups made before 2.9.14 restore as Uncategorized.
+
 ## What's new in 2.9.13 — Guided scan
 
 - **Scan to fill → 🎯 Guided scan** (also under + New job → Fill from a document). First pick what you are scanning: **Paper sheet, TMC screen, Yizumi screen or Robot pendant**. You get a matching frame and tips, then a live camera (or **Pick from gallery**).
