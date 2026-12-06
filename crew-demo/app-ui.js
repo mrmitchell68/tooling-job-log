@@ -155,7 +155,7 @@ function entryCard(e, showJob){
   if(e.kind==="photo"){ if(e.blob) h+='<button class="ephoto" data-act="viewPhoto" data-id="'+e.id+'"><img data-blob="'+e.blob+'" alt="'+H(e.caption)+'"></button>'; h+='<div class="why" style="color:var(--text)">“'+H(e.caption)+'”</div>'; }
   if(e.kind==="file") h+='<div class="why" style="color:var(--text)">'+H(e.caption||"")+' <span class="faint">· '+H(fmtSize(e.size||0))+'</span></div>'+(e.blob? '<div class="eacts"><button class="btn ghost sm" data-act="openFile" data-id="'+e.id+'">Open file</button></div>' : "");
   if(e.why) h+='<div class="why"><b>Why:</b> '+H(e.why)+'</div>';
-  if(e.scanned) h+='<div class="qchips"><span class="chip read">📷 Read from '+H(e.scanned.from||"screen")+(e.scanned.conf<0.6? " · unsure read" : "")+'</span></div>';
+  if(e.scanned) h+='<div class="qchips"><span class="chip read">📷 Read from '+H(e.scanned.from||"screen")+(e.scanned.conf<0.6? (e.scanned.checked? " · unsure read — checked by "+H(uname(e.by)) : " · unsure read") : "")+'</span></div>';
   if(e.edits) h+='<div class="qchips"><span class="chip hold">✎ Edited by '+H(uname(e.editedBy))+(e.edits>1? " ×"+e.edits : "")+'</span></div>';
   var st=D.stale(e); if(st) h+='<div class="stale">⚠️ The job changed since '+H(uname(e.by))+' saw it — it now says <b>'+H(st.now)+'</b>.</div>';
   if(e.status==="rejected" && e.reason) h+='<div class="banner bad" style="margin-top:7px;padding:7px 10px"><div><b>Allen:</b> '+H(e.reason)+'</div></div>';
@@ -186,12 +186,28 @@ function addSheet(){
 
 /* ---------- the crew Settings log form (same sections, stages, =all and 4th value as Allen's Machine settings) ---------- */
 function keysFor(sec){ return sec.params.map(function(p){ return (sec.ms? "ms:" : "sheet:")+p.id; }); }
+/* orange = the reader wasn't sure. The crew must look at the screen and tap "Looks right" or type the value over before anything is sent. */
+function axVals(rd){ return rd && rd.ax? Object.keys(rd.ax) : []; }
+function needsCheck(rd){ if(!rd) return false; if(rd.ax) return axVals(rd).some(function(a){ return rd.ax[a]<0.6 && !(rd.ok && rd.ok[a]); }); return (rd.conf||0)<0.6 && !rd.ok; }
+function lowConf(rd){ return rd.ax? axVals(rd).some(function(a){ return rd.ax[a]<0.6; }) : (rd.conf||0)<0.6; }
+function axLo(rd, a){ return !!(rd && rd.ax && rd.ax[a]!==undefined && rd.ax[a]<0.6 && !(rd.ok && rd.ok[a])); }
+function okBtn(key, xi){ return '<button class="okbtn" data-act="lookOk" '+(xi!=null? 'data-xi="'+xi+'"' : 'data-key="'+H(key)+'"')+'>Looks right ✓</button>'; }
+function unresolved(j){
+  var d=D.draft(j.id), out=[]; if(!d) return out;
+  D.draftChanges(j).forEach(function(c){ if(c.key.indexOf("rbx:")===0) return; var rd=d.read[c.key]; if(needsCheck(rd)){ var why=[]; if(rd.ax && rd.why) Object.keys(rd.why).forEach(function(a){ if(axLo(rd, a)) why.push((a==="t"? "name" : a)+": "+rd.why[a]); });
+    out.push({key:c.key, label:D.keyLabel(j, c.key), text:D.keyText(j, c.key, c["new"]), why:why.join("; ")}); } });
+  (d.extras||[]).forEach(function(x, i){ if(String(x.name||"").trim() && String(x.value||"").trim() && x.rd && x.rd.conf<0.6 && !x.rd.ok) out.push({xi:i, label:"Robot parameter “"+x.name+"”", text:x.value+" "+(x.unit||""), why:x.rd.why||""}); });
+  return out;
+}
 function rowState(j, key){
   var d=D.draft(j.id), v=D.draftVal(j, key), ov=D.official(j, key), nt=D.keyText(j, key, v), ot=D.keyText(j, key, ov), rd=d && d.read[key];
-  return {chg:nt!==ot, oldText:ot, read:!!rd, lo:!!(rd && rd.conf<0.6), from:rd && rd.from, pend:D.pending(j.id).filter(function(e){ return D.entryKey(e)===key; })};
+  return {key:key, rd:rd, chg:nt!==ot, oldText:ot, read:!!rd, lo:needsCheck(rd), checked:!!(rd && rd.ok && !needsCheck(rd) && rd.conf!==undefined && lowConf(rd)), from:rd && rd.from, why:rd && rd.why, pend:D.pending(j.id).filter(function(e){ return D.entryKey(e)===key; })};
 }
 function infoHtml(j, st){
-  var p=[]; if(st.read) p.push(st.lo? '<span class="lotag">📷 unsure read — check it</span>' : '<span class="rdtag">📷 read from '+H(st.from||"screen")+'</span>');
+  var p=[]; if(st.read){ if(st.lo){ p.push('<span class="lotag">🟠 unsure read — check it against the screen</span>');
+      if(st.rd && st.rd.ax && st.why) Object.keys(st.why).forEach(function(a){ if(axLo(st.rd, a)) p.push('<span class="faint">'+H(a==="t"? "Name" : a)+': '+H(st.why[a])+'</span>'); });
+      p.push(okBtn(st.key)); }
+    else p.push('<span class="rdtag">📷 read from '+H(st.from||"screen")+(st.checked? " · you checked it ✓" : "")+'</span>'); }
   if(st.chg) p.push('<span class="was">was '+H(st.oldText||"blank")+'</span>');
   (st.pend||[]).forEach(function(e){ p.push('<span class="faint">waiting: '+H(D.entryNewText(e)||"blank")+' by '+H(uname(e.by))+'</span>'); });
   return p.join("");
@@ -243,8 +259,9 @@ function secHtml(j, sec){
   return h+'</div></div>';
 }
 function scanCard(robot){
-  return '<div class="card"><div class="card-bd"><div class="scanbox"><button class="btn primary" data-act="scan">📷 Scan '+(robot? "robot screen" : "machine screen")+'</button></div>'
-    +'<div class="hint" style="margin-top:8px">'+(robot? "Reads the Engel QuickEditor step list (steps 01–03 and 08–13). Read values turn <b style=\"color:var(--read)\">blue</b>; <b style=\"color:#b85c00\">orange</b> means check it." : "Reads TMC and Yizumi screens and the paper Machine settings sheet. Read values turn <b style=\"color:var(--read)\">blue</b>; <b style=\"color:#b85c00\">orange</b> means check it. Anything it can’t read stays blank — type it in.")+' You can pick several photos at once. Nothing is sent until you tap Log.</div></div></div>';
+  return '<div class="card"><div class="card-bd"><div class="scanbox"><button class="btn primary" data-act="scan">📷 Scan '+(robot? "robot pendant" : "machine screen")+'</button></div>'
+    +'<div class="hint" style="margin-top:8px">'+(robot? "Reads the Engel pendant step cards (steps 01–03 and 08–13). Anything else it finds goes in Future robot parameters." : "Reads TMC and Yizumi screens and the paper Machine settings sheet.")+' Read values turn <b style="color:var(--read)">blue</b>. <b style="color:#b85c00">Orange</b> means the reader wasn’t sure: compare it with the screen, then tap <b>Looks right ✓</b> or type over it — you can’t send until every orange value is checked. Anything it can’t read stays blank — type it in. You can pick several photos at once. Nothing is sent until you tap Log.</div>'
+    +'<div class="hint" style="margin-top:6px">📐 <b>Good photo:</b> stand straight in front of the screen, no glare (tilt away from lights), and fill the frame'+(robot? " — keep the whole step card in view with its big step number" : "")+'.</div></div></div>';
 }
 function settingsForm(j){
   var h=scanCard(false)+'<div style="margin-top:6px">';
@@ -253,12 +270,13 @@ function settingsForm(j){
   return h+actBar(j);
 }
 function actBar(j){
-  var d=D.draft(j.id), n=d? D.draftCount(j, d) : 0;
-  return '<div class="actbar" id="actbar"><div class="s">'+(n? n+" change"+(n>1?"s":"")+" · draft saved on this phone"+(d? " "+H(D.fmtTime(d.at)) : "") : "No changes yet. Type or scan; your draft saves as you go.")+(D.online()? "" : " · 🚫 no signal")+'</div><div class="btnrow"><button class="btn ghost" data-act="discard"'+(n?"":" disabled")+'>Discard</button><button class="btn primary" data-act="logIt"'+(n?"":" disabled")+'>Log '+(n||"")+' change'+(n===1?"":"s")+' →</button></div></div>';
+  var d=D.draft(j.id), n=d? D.draftCount(j, d) : 0, u=unresolved(j).length;
+  return '<div class="actbar" id="actbar"><div class="s">'+(u? '<b style="color:#b85c00">🟠 '+u+' to check against the screen</b> · ' : "")+(n? n+" change"+(n>1?"s":"")+" · draft saved on this phone"+(d? " "+H(D.fmtTime(d.at)) : "") : "No changes yet. Type or scan; your draft saves as you go.")+(D.online()? "" : " · 🚫 no signal")+'</div><div class="btnrow"><button class="btn ghost" data-act="discard"'+(n?"":" disabled")+'>Discard</button><button class="btn primary" data-act="logIt"'+(n?"":" disabled")+'>Log '+(n||"")+' change'+(n===1?"":"s")+' →</button></div></div>';
 }
 function refreshRow(el, j, key){
   var st=rowState(j, key); el.classList.toggle("chg", st.chg); el.classList.toggle("read", st.read); el.classList.toggle("lo", st.lo);
   var i=el.querySelector(".info"); if(i) i.innerHTML=infoHtml(j, st);
+  if(el.classList.contains("rbcard")){ el.querySelectorAll("input[data-a],input[data-f=t]").forEach(function(q){ var a=q.hasAttribute("data-a")? q.getAttribute("data-a") : "t", has=!!(st.rd && st.rd.ax && st.rd.ax[a]!==undefined); q.classList.toggle("rdv", has); q.classList.toggle("lo", has && axLo(st.rd, a)); }); }
   var ab=$("#actbar"); if(ab) ab.outerHTML=actBar(j);
   var sec=el.closest(".ms-sec"); if(sec && sec.dataset.sec){ var s=D.secsFor(j).filter(function(x){ return x.id===sec.dataset.sec; })[0]; if(s){ var keys=keysFor(s), set=0, chg=0, rd=0; keys.forEach(function(k){ if(D.keyText(j, k, D.draftVal(j, k))) set++; var t=rowState(j, k); if(t.chg) chg++; if(t.read) rd++; });
     sec.querySelector(".ms-sh .n").innerHTML=set+'/'+keys.length+(chg? ' · <span class="was">'+chg+' changed</span>' : "")+(rd? ' · <span class="rdtag">📷 '+rd+'</span>' : ""); } }
@@ -266,9 +284,9 @@ function refreshRow(el, j, key){
 
 /* ---------- robot (steps 01–03 and 08–13 only; never 04–07) + the open area for future robot parameters ---------- */
 function rbCard(j, n, v, st){
-  v=v||{t:"", v:{}}; st=st||{};
-  return '<div class="rbcard'+(st.chg?" chg":"")+(st.read?" read":"")+'" data-k="rb:'+n+'"><div class="rh"><span class="rn">'+n+'</span><input class="msv" style="text-align:left;padding:4px 8px;font-size:14.5px" data-f="t" placeholder="Step name" value="'+H(v.t||"")+'"></div>'
-    +'<div class="rbax">'+FORMS.ROBOT_AX.map(function(a){ return '<label>'+(a==="T"? "Time" : a)+'<input type="text" inputmode="decimal" autocomplete="off" class="msv" style="font-size:14.5px;padding:4px 1px" data-a="'+a+'" value="'+H((v.v||{})[a]||"")+'"></label>'; }).join("")+'</div><div class="info hint" style="margin-top:4px">'+infoHtml(j, st)+'</div></div>';
+  v=v||{t:"", v:{}}; st=st||{}; var rd=st.rd, tc=rd && rd.ax && rd.ax.t!==undefined? " rdv"+(axLo(rd, "t")? " lo" : "") : "";
+  return '<div class="rbcard'+(st.chg?" chg":"")+(st.read?" read":"")+(st.lo?" lo":"")+'" data-k="rb:'+n+'"><div class="rh"><span class="rn">'+n+'</span><input class="msv'+tc+'" style="text-align:left;padding:4px 8px;font-size:14.5px" data-f="t" placeholder="Step name" value="'+H(v.t||"")+'"></div>'
+    +'<div class="rbax">'+FORMS.ROBOT_AX.map(function(a){ return '<label>'+(a==="T"? "Time" : a)+'<input type="text" inputmode="decimal" autocomplete="off" class="msv'+(rd && rd.ax && rd.ax[a]!==undefined? " rdv"+(axLo(rd, a)? " lo" : "") : "")+'" style="font-size:14.5px;padding:4px 1px" data-a="'+a+'" value="'+H((v.v||{})[a]||"")+'"></label>'; }).join("")+'</div><div class="info hint" style="margin-top:4px">'+infoHtml(j, st)+'</div></div>';
 }
 function robotForm(j){
   var has=D.draftVal(j, "job:hasRobot"), d=D.draft(j.id), h='<div class="card"><div class="card-bd"><span class="fl" style="margin-top:0">Does this job run with a robot?</span><div class="seg2"><button data-act="hasRobot" data-on="1" class="'+(has?"on":"")+'">Yes</button><button data-act="hasRobot" data-on="0" class="'+(!has?"on":"")+'">No</button></div>'
@@ -278,7 +296,7 @@ function robotForm(j){
   FORMS.ROBOT_STEPS.forEach(function(n){ h+=rbCard(j, n, D.draftVal(j, "rb:"+n), rowState(j, "rb:"+n)); });
   h+='<div class="future"><b>Future robot parameters</b><div class="hint">An open area for anything the steps don’t cover yet (vacuum delays, grip pressure, conveyor timers…).</div>';
   (j.robot.extras||[]).forEach(function(x){ h+='<div class="kv"><span class="l">'+H(x.name)+'</span><span class="v">'+H(x.value)+' '+H(x.unit||"")+'</span></div>'; });
-  ((d && d.extras)||[]).forEach(function(x, i){ h+='<div class="xrow"><input class="msv" data-x="'+i+'" data-f="name" placeholder="Name" value="'+H(x.name)+'"><input class="msv" data-x="'+i+'" data-f="value" inputmode="decimal" placeholder="Value" value="'+H(x.value)+'"><input class="msv" data-x="'+i+'" data-f="unit" placeholder="Unit" value="'+H(x.unit||"")+'"><button data-act="xDel" data-i="'+i+'" aria-label="Remove">✕</button></div>'; });
+  ((d && d.extras)||[]).forEach(function(x, i){ var xlo=x.rd && x.rd.conf<0.6 && !x.rd.ok; h+='<div class="xrow'+(x.rd? " rdx" : "")+(xlo? " lo" : "")+'"><input class="msv" data-x="'+i+'" data-f="name" placeholder="Name" value="'+H(x.name)+'"><input class="msv" data-x="'+i+'" data-f="value" inputmode="decimal" placeholder="Value" value="'+H(x.value)+'"><input class="msv" data-x="'+i+'" data-f="unit" placeholder="Unit" value="'+H(x.unit||"")+'"><button data-act="xDel" data-i="'+i+'" aria-label="Remove">✕</button></div>'+(xlo? '<div class="xwarn"><span class="lotag">🟠 unsure read — check it against the screen</span> '+okBtn("", i)+'</div>' : ""); });
   h+='<button class="btn ghost sm" style="margin-top:8px" data-act="xAdd">+ Add a parameter</button></div>';
   return h+actBar(j);
 }
@@ -404,8 +422,12 @@ function makePdf(j){
   if(!window.jspdf || !window.html2canvas) return Promise.reject(new Error("PDF tools didn’t load"));
   var host=document.createElement("div"); host.style.cssText="position:fixed;left:-10000px;top:0;width:816px;background:#fff"; host.innerHTML=sheetHtml(j, S.pdf); document.body.appendChild(host);
   return (document.fonts && document.fonts.ready? document.fonts.ready : Promise.resolve()).then(function(){ return window.html2canvas(host.firstChild, {scale:2, backgroundColor:"#ffffff", windowWidth:900, logging:false}); }).then(function(cv){
+    // where a page may end: never through the middle of a table row (or a heading, the header, notes) — measured on the sheet before it was turned into an image
+    var el=host.firstChild, top0=el.getBoundingClientRect().top, f=cv.width/el.offsetWidth, forb=[], bounds=[];
+    el.querySelectorAll("tr, h4, .phd, .pmeta, .plegend, .pnotes").forEach(function(n){ var r=n.getBoundingClientRect(), a=(r.top-top0)*f, b=(r.bottom-top0)*f; if(b-a>0){ forb.push([a, b]); bounds.push(a, b); } });
     host.remove(); var pdf=new window.jspdf.jsPDF({unit:"pt", format:"letter", orientation:"portrait"}), pw=612, ph=792, ratio=pw/cv.width, sliceH=Math.floor(ph/ratio), y=0, first=true;
-    while(y<cv.height){ var h=Math.min(sliceH, cv.height-y), c=document.createElement("canvas"); c.width=cv.width; c.height=h; var g=c.getContext("2d"); g.fillStyle="#fff"; g.fillRect(0,0,c.width,h); g.drawImage(cv, 0, y, cv.width, h, 0, 0, cv.width, h);
+    function nextEnd(y0){ var lim=y0+sliceH; if(cv.height<=lim) return cv.height; var best=0; bounds.forEach(function(b){ if(b>y0+sliceH*0.4 && b<=lim && b>best && !forb.some(function(r){ return b>r[0]+2 && b<r[1]-2; })) best=b; }); return Math.floor(best)||lim; }
+    while(y<cv.height){ var h=nextEnd(y)-y, c=document.createElement("canvas"); c.width=cv.width; c.height=h; var g=c.getContext("2d"); g.fillStyle="#fff"; g.fillRect(0,0,c.width,h); g.drawImage(cv, 0, y, cv.width, h, 0, 0, cv.width, h);
       if(!first) pdf.addPage(); pdf.addImage(c.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, pw, h*ratio); first=false; y+=h; if(cv.height-y<40) break; }
     return pdf.output("blob"); }, function(e){ host.remove(); throw e; });
 }
@@ -494,47 +516,69 @@ function dupLive(){
 
 /* ---------- scanner: fills the crew form from photos of the machine / robot screen (phone OCR only — no AI, no key) ---------- */
 function applyScan(j, res){
-  var M=res.model, d=D.draftEnsure(j.id), got=[], skipped=[], unsure=[], MIN=0.35;   // below 0.35 the reader was right only about half the time on the test photos, so those are listed but not filled in
+  var M=res.model, PS=(res.pend && res.pend.steps) || [], d=D.draftEnsure(j.id), got=[], skipped=[], toFuture=[];
+  // Every value the reader found is filled in. Ones it wasn't sure of are orange and must be checked (or typed over) before Log.
+  function setRead(key, nv, conf, from, extra){ var o={conf:conf, from:from}; if(extra) for(var k in extra) o[k]=extra[k]; d.vals[key]=nv; d.read[key]=o; }
+  function future(name, value, unit, conf, why){ var nm=String(name).trim(); if(!nm || !String(value).trim()) return; d.extras=d.extras||[];
+    var ex=d.extras.filter(function(x){ return x.name===nm; })[0]; if(ex) return; d.extras.push({name:nm, value:String(value), unit:unit||"", rd:{conf:conf, why:why||"", from:"robot screen"}}); toFuture.push(nm+" "+value+(unit? " "+unit : ""));
+    got.push({sec:"Future robot parameters", label:nm, text:value+(unit? " "+unit : ""), lo:conf<0.6}); }
+  function robotStep(n, title, vals, conf, from, why, tlo){
+    var num=parseInt(n, 10);
+    if(FORMS.ROBOT_STEPS.indexOf(n)<0){ if(num>=4 && num<=7){ skipped.push(n); return; }   // 04–07 are never logged
+      Object.keys(vals).forEach(function(a){ future("Step "+n+(title? " "+title : "")+" — "+(a==="T"? "time" : a), vals[a], a==="T"? "s" : "", conf[a]||0, why && why[a]); }); return; }
+    var key="rb:"+n, cur=D.draftVal(j, key)||{t:"", v:{}}, nv={t:cur.t||"", v:D.clone(cur.v||{})}, ax={}, wy={}, any=false;
+    if(!cur.t && title){ nv.t=title; if(tlo){ ax.t=0.5; wy.t="the step name may be misread"; } }
+    Object.keys(vals).forEach(function(a){ var x=String(vals[a]||"").trim(); if(!x) return; nv.v[a]=x; ax[a]=conf[a]==null? 0.5 : conf[a]; if(why && why[a]) wy[a]=why[a]; any=true; });
+    if(!any) return;   // nothing readable in this step — it stays as it was, never guessed
+    var lo=Object.keys(ax).filter(function(a){ return ax[a]<0.6; }).length, mn=Math.min.apply(null, Object.keys(ax).map(function(a){ return ax[a]; }));
+    setRead(key, nv, mn, from, {ax:ax, why:wy, ok:{}}); if(!D.draftVal(j, "job:hasRobot")) d.vals["job:hasRobot"]=true;
+    got.push({sec:"Robot", label:"Step "+n+(nv.t? " "+nv.t : ""), text:D.keyText(j, key, nv), lo:lo>0}); }
   if(M){
     (M.rows||[]).forEach(function(r){ if(!/^(read|text|check)$/.test(r.state||"")) return; var P=R.MS_P[r.id]; if(!P) return; var key="ms:"+r.id;
-      if((r.conf||0)<MIN && !P.check){ unsure.push({label:P.label, text:R.msRowText({vals:r.vals, extra:r.extra, same:r.same}, P)}); return; }
       var cur=D.draftVal(j, key)||{vals:P.staged? ["","",""] : [""], extra:"", same:false}, nv=D.clone(cur), any=false; nv.vals=(nv.vals||[]).slice(); while(nv.vals.length<(P.staged?3:1)) nv.vals.push("");
       if(P.check){ nv.vals=[/^(y|yes|x|✓|✔|on|true|1)$/i.test(String(r.vals[0]||"").trim())? "Y" : ""]; any=true; }
       else { (r.vals||[]).forEach(function(x, i){ x=String(x==null? "" : x).trim(); if(x && i<nv.vals.length){ nv.vals[i]=x; any=true; } }); if(String(r.extra||"").trim()){ nv.extra=String(r.extra).trim(); any=true; } if(r.same && any) nv.same=true; }
       if(!any) return;   // an unread box stays as it was — never guessed
-      d.vals[key]=nv; d.read[key]={conf:r.conf||0, from:r.stitle||(M.kind==="screen"? "machine screen" : "settings sheet")};
+      setRead(key, nv, r.conf||0, r.stitle||(M.kind==="screen"? "machine screen" : "settings sheet"), null);
       got.push({sec:P.sec.title, label:P.label, text:R.msRowText(nv, P), lo:(r.conf||0)<0.6}); });
-    if(M.robot && M.robot.steps) M.robot.steps.forEach(function(s){ if(FORMS.ROBOT_STEPS.indexOf(s.n)<0){ skipped.push(s.n); return; }
-      var key="rb:"+s.n, cur=D.draftVal(j, key)||{t:"", v:{}}, nv={t:cur.t||s.t||"", v:D.clone(cur.v||{})}, any=false;
-      if(!cur.t && s.t) nv.t=s.t;
-      Object.keys(s.vals||{}).forEach(function(a){ var x=String(s.vals[a]||"").trim(); if(x){ nv.v[a]=x; any=true; } });
-      if(!any) return; if((s.c||0)<MIN){ unsure.push({label:"Robot step "+s.n, text:D.keyText(j, key, nv)}); return; } d.vals[key]=nv; d.read[key]={conf:s.c||0, from:"robot screen"}; if(!D.draftVal(j, "job:hasRobot")) d.vals["job:hasRobot"]=true;
-      got.push({sec:"Robot", label:"Step "+s.n+(nv.t? " "+nv.t : ""), text:D.keyText(j, key, nv), lo:(s.c||0)<0.6}); });
+    if(M.robot && M.robot.steps) M.robot.steps.forEach(function(s){ var cf={}; Object.keys(s.vals||{}).forEach(function(a){ cf[a]=s.c||0; }); robotStep(s.n, s.t, s.vals||{}, cf, "robot screen", null, false); });
     if(M.screenNotes && String(M.screenNotes.value||"").trim()){ var cn=D.draftVal(j, "msnotes")||"", add=String(M.screenNotes.value).trim();
-      if(cn.indexOf(add)<0){ d.vals.msnotes=(cn? cn+"\n" : "")+add; d.read.msnotes={conf:M.screenNotes.conf||0.5, from:"screen"}; got.push({sec:"Notes", label:"Screen values with no box in Machine settings", text:add.split("\n").length+" line(s) added to notes", lo:false}); } }
+      if(cn.indexOf(add)<0){ d.vals.msnotes=(cn? cn+"\n" : "")+add; d.read.msnotes={conf:M.screenNotes.conf||0.5, from:"screen"}; got.push({sec:"Notes", label:"Screen values with no box in Machine settings", text:add.split("\n").length+" line(s) added to notes", lo:(M.screenNotes.conf||0.5)<0.6}); } }
   }
+  PS.forEach(function(s){ robotStep(s.n, s.t, s.v||{}, s.vc||{}, "robot pendant", s.why||{}, s.tlo);
+    (s.extras||[]).forEach(function(x){ future("Step "+s.n+" — "+x.name, x.value, x.unit||"", x.conf||0.5, "labelled value outside the position boxes"); }); });
   d.at=Date.now(); D.save(); D.presenceSet(j.id, "editing");
-  return {got:got, skipped:skipped, unsure:unsure, unknown:res.unknown, screen:M && M.screen};
+  return {got:got, skipped:skipped, toFuture:toFuture, unknown:res.unknown||[], screen:(M && M.screen) || (PS.length? "Engel pendant (QuickEditor step cards)" : "")};
 }
 function scanSummary(r, robotTab){
+  var lo=r.got.filter(function(x){ return x.lo; }).length;
   var h='<h3>'+(r.got.length? "📷 Read "+r.got.length+" value"+(r.got.length>1?"s":"") : "📷 Nothing read")+'</h3>';
   if(r.screen) h+='<div class="hint">From: '+H(r.screen)+'</div>';
-  if(r.got.length){ var lo=r.got.filter(function(x){ return x.lo; }).length;
-    h+='<div class="banner info"><span class="bi">ℹ️</span><div>Read values are now in your draft, <b style="color:var(--read)">blue</b>'+(lo? ', and <b style="color:#b85c00">'+lo+' orange</b> — the reader wasn’t sure, check those against the screen' : "")+'. Always compare with the screen — a misread can look confident. Fields it couldn’t read stay blank — type them in. Nothing is sent until you tap Log.</div></div>';
+  if(r.got.length){
+    h+='<div class="banner info"><span class="bi">ℹ️</span><div>Read values are now in your draft, <b style="color:var(--read)">blue</b> where the reader was sure. Always compare with the screen — a misread can look confident. Fields it couldn’t read stay blank — type them in. Nothing is sent until you tap Log.</div></div>';
+    if(lo) h+='<div class="banner warn" style="border-color:#e07a1f"><span class="bi">🟠</span><div><b>'+lo+' value'+(lo>1?"s are":" is")+' orange — the reader wasn’t sure.</b> Check each one against the screen, then tap <b>Looks right ✓</b> or type the right value over it. You can’t send until every orange value is checked.</div></div>';
     var by={}; r.got.forEach(function(x){ (by[x.sec]=by[x.sec]||[]).push(x); });
-    h+='<div class="card"><div class="card-bd">'+Object.keys(by).map(function(sname){ return '<div class="fl">'+H(sname)+'</div>'+by[sname].map(function(x){ return '<div class="kv"><span class="l">'+H(x.label)+'</span><span class="v" style="color:'+(x.lo?"#b85c00":"var(--read)")+'">'+H(x.text||"(blank)")+'</span></div>'; }).join(""); }).join("")+'</div></div>'; }
-  if(r.unsure && r.unsure.length) h+='<div class="banner warn"><span class="bi">❔</span><div><b>Not filled in — the reader wasn’t sure ('+r.unsure.length+'):</b> '+r.unsure.slice(0,12).map(function(x){ return H(x.label)+" “"+H(x.text||"?")+"”"; }).join("; ")+(r.unsure.length>12? "…" : "")+'. Type these in from the screen.</div></div>';
-  if(r.skipped.length) h+='<div class="hint" style="margin-top:8px">Skipped robot step'+(r.skipped.length>1?"s":"")+' '+H(r.skipped.join(", "))+' — only 01–03 and 08–13 are logged.</div>';
-  if(r.unknown.length) h+='<div class="banner warn"><span class="bi">⚠️</span><div>Couldn’t read: '+H(r.unknown.join(", "))+'. Try again straight-on, close enough that the screen fills the photo, with no glare — or type the values in.</div></div>';
-  if(!r.got.length && !r.unknown.length && !(r.unsure && r.unsure.length)) h+='<div class="banner warn"><span class="bi">⚠️</span><div>No values found in '+(robotTab? "a robot step list" : "a TMC or Yizumi screen or the settings sheet")+'. Type the values in by hand.</div></div>';
+    h+='<div class="card"><div class="card-bd">'+Object.keys(by).map(function(sname){ return '<div class="fl">'+H(sname)+'</div>'+by[sname].map(function(x){ return '<div class="kv"><span class="l">'+H(x.label)+'</span><span class="v" style="color:'+(x.lo?"#b85c00":"var(--read)")+'">'+(x.lo? "🟠 " : "")+H(x.text||"(blank)")+'</span></div>'; }).join(""); }).join("")+'</div></div>'; }
+  if(r.toFuture && r.toFuture.length) h+='<div class="hint" style="margin-top:8px">'+r.toFuture.length+' value'+(r.toFuture.length>1?"s":"")+' with no step box went into <b>Future robot parameters</b> (Robot tab).</div>';
+  if(r.skipped.length) h+='<div class="hint" style="margin-top:8px">Skipped robot step'+(r.skipped.length>1?"s":"")+' '+H(r.skipped.join(", "))+' — those aren’t logged.</div>';
+  if(r.unknown.length) h+='<div class="banner warn"><span class="bi">⚠️</span><div>Couldn’t read: '+H(r.unknown.join(", "))+'. '+TIP+'</div></div>';
+  if(!r.got.length && !r.unknown.length) h+='<div class="banner warn"><span class="bi">⚠️</span><div>No values found in '+(robotTab? "a robot step list" : "a TMC or Yizumi screen or the settings sheet")+'. '+TIP+' Or type the values in by hand.</div></div>';
   return h+'<button class="btn primary w" style="margin-top:12px" data-act="closeModal">'+(r.got.length? "Check them" : "OK")+'</button>';
 }
+var TIP='<b>For a good photo:</b> stand straight in front of the screen, tilt it away from lights so there’s no glare, and get close enough that the screen fills the photo. On the robot pendant keep the whole step card in view, with its big step number.';
 function runScan(files){
   var j=D.job(S.scanJob); if(!j || !files.length) return; var robotTab=S.route.tab==="robot";
   busy(true, "Reading "+(files.length>1? files.length+" photos" : "the photo")+"…", "The first scan downloads the reader (needs signal). It runs on this phone — the photo isn’t sent anywhere.", 5);
-  R.scan(files, {settingsLog:[], machineSettings:null}, function(t, pc){ busy(true, null, t, pc==null? null : pc); }).then(function(res){
-    busy(false); var r=applyScan(j, res); render(); openModal(scanSummary(r, robotTab));
-  }, function(e){ busy(false); openModal('<h3>Couldn’t scan</h3><div class="banner bad"><div>'+H(e && e.message || e)+'</div></div><p class="hint">You can always type the values in.</p><button class="btn primary w" data-act="closeModal">OK</button>'); });
+  var prog=function(t, pc){ busy(true, null, t, pc==null? null : pc); }, P=window.TJLPendant;
+  function pend(list){ return P && list.length? P.scan(list, prog) : Promise.resolve(null); }
+  var run=robotTab
+    ? pend(files).then(function(pr){ if(pr && pr.steps.length) return {model:null, unknown:pr.unknown, pend:pr};   // robot tab: the pendant reader first, the older robot reader if it finds nothing
+        return R.scan(files, {settingsLog:[], machineSettings:null}, prog).then(function(res){ res.pend=pr; return res; }); })
+    : R.scan(files, {settingsLog:[], machineSettings:null}, prog).then(function(res){   // settings tab: TMC / Yizumi / sheet first, then any photo it didn't know goes to the pendant reader
+        var bad=files.filter(function(f, i){ return (res.unknown||[]).indexOf(f.name||("Photo "+(i+1)))>=0; }); if(!bad.length) return res;
+        return pend(bad).then(function(pr){ if(pr && pr.steps.length){ res.pend=pr; res.unknown=(res.unknown||[]).filter(function(u){ return pr.unknown.indexOf(u)>=0; }); } return res; }); });
+  run.then(function(res){ busy(false); var r=applyScan(j, res); render(); openModal(scanSummary(r, robotTab)); },
+    function(e){ busy(false); openModal('<h3>Couldn’t scan</h3><div class="banner bad"><div>'+H(e && e.message || e)+'</div></div><p class="hint">'+TIP+' You can always type the values in.</p><button class="btn primary w" data-act="closeModal">OK</button>'); });
 }
 
 /* ---------- photos ---------- */
@@ -591,7 +635,10 @@ function shownPending(){ if(S.route.v==="job") return D.pending(S.route.jobId);
   var f=S.filt; return D.db.entries.filter(function(e){ return e.status==="pending" && (!f.job || e.jobId===f.job) && (!f.by || e.by===f.by) && (!f.kind || kindOf(e)===f.kind); }); }
 function acceptMany(list){ var stale=[], n=0; list.forEach(function(e){ var r=D.accept(e); if(r.ok) n++; else if(r.stale) stale.push(e); });
   render(); if(stale.length){ S.staleList=stale.map(function(e){ return e.id; }); openModal(staleForm(stale)); } if(n) toast("Accepted "+n+(stale.length? " · "+stale.length+" need a look" : "")); }
-function saveRow(el){ var j=job(), key=el.getAttribute("data-k"), v=readRow(el, j, key, D.draftVal(j, key)); D.draftSet(j.id, key, v); var d=D.draft(j.id); if(d) delete d.read[key]; D.presenceSet(j.id, "editing"); refreshRow(el, j, key); }
+function saveRow(el){ var j=job(), key=el.getAttribute("data-k"), pv=D.clone(D.draftVal(j, key)), v=readRow(el, j, key, D.draftVal(j, key)); D.draftSet(j.id, key, v); var d=D.draft(j.id);
+  if(d && d.read[key]){ var rd=d.read[key];
+    if(rd.ax){ var o=(pv&&pv.v)||{}, nv=(v&&v.v)||{}; Object.keys(rd.ax).forEach(function(a){ var was=a==="t"? (pv&&pv.t)||"" : o[a]||"", now=a==="t"? (v&&v.t)||"" : nv[a]||""; if(was!==now){ delete rd.ax[a]; if(rd.ok) delete rd.ok[a]; } }); if(!axVals(rd).length) delete d.read[key]; }
+    else delete d.read[key]; } D.presenceSet(j.id, "editing"); refreshRow(el, j, key); }
 var A={
   viewAs:function(t){ viewAs(t.getAttribute("data-u")); },
   signal:function(){ D.db.ui.online=!D.online(); D.save(); var n=D.online()? D.flushOutbox() : 0; render(); toast(D.online()? "Signal back"+(n? " — sent "+n+" waiting entr"+(n>1?"ies":"y") : "") : "No signal (pretend). What you log waits in your outbox.", 3500); },
@@ -620,13 +667,19 @@ var A={
   scan:function(){ S.scanJob=job().id; var f=$("#fScan"); f.value=""; f.click(); },
   discard:function(){ var j=job(); openModal(confirmForm("Discard your draft?", "Throws away the "+D.draftCount(j)+" unsent change(s) on this phone for "+H(j.toolNumber)+". Nothing was sent, so Allen won’t see them.", "discardGo", "Discard", true)); },
   discardGo:function(){ var j=job(); D.draftClear(j.id); closeModal(function(){ render(); toast("Draft discarded"); }); },
-  logIt:function(){ var j=job(), ch=D.draftChanges(j);
-    openModal('<h3>Log '+ch.length+' change'+(ch.length>1?"s":"")+'</h3><div class="card" style="margin-top:4px"><div class="card-bd">'+ch.map(function(c){ var lbl=c.key.indexOf("rbx:")===0? "Robot parameter “"+c.extra.name+"”" : D.keyLabel(j, c.key), o=c.key.indexOf("rbx:")===0? "new" : D.keyText(j, c.key, c.old), n=c.key.indexOf("rbx:")===0? c.extra.value+" "+(c.extra.unit||"") : D.keyText(j, c.key, c["new"]);
+  lookOk:function(t){ var j=job(), d=D.draft(j.id), xi=t.getAttribute("data-xi"); if(!d) return;
+    if(xi!=null){ var x=(d.extras||[])[+xi]; if(x && x.rd) x.rd.ok=true; }
+    else { var key=t.getAttribute("data-key"), rd=d.read[key]; if(!rd) return; if(rd.ax){ rd.ok=rd.ok||{}; axVals(rd).forEach(function(a){ if(rd.ax[a]<0.6) rd.ok[a]=true; }); } else rd.ok=true; }
+    D.save(); D.presenceSet(j.id, "editing");
+    if(S.modal && $("#logWhy")){ var why=$("#logWhy").value, dt=$("#logDate").value; A.logIt(); if($("#logWhy")){ $("#logWhy").value=why; if(dt) $("#logDate").value=dt; } render(); return; }
+    render(); },
+  logIt:function(){ var j=job(), ch=D.draftChanges(j), un=unresolved(j);
+    openModal((un.length? '<div class="banner warn" style="border-color:#e07a1f"><span class="bi">🟠</span><div><b>Check '+un.length+' value'+(un.length>1?"s":"")+' against the screen first.</b> The reader wasn’t sure about these. Tap <b>Looks right ✓</b> once you’ve compared with the screen, or go Back and type the right value over it. You can’t send until all are checked.</div></div><div class="card" style="margin-top:6px"><div class="card-bd">'+un.map(function(u){ return '<div class="kv" style="align-items:center;gap:6px"><span class="l">'+H(u.label)+'</span><span class="v"><span style="color:#b85c00;font-weight:700">'+H(u.text||"blank")+'</span>'+(u.why? '<br><span class="faint">'+H(u.why)+'</span>' : "")+'<br>'+okBtn(u.key||"", u.xi)+'</span></div>'; }).join("")+'</div></div>' : "")+'<h3>Log '+ch.length+' change'+(ch.length>1?"s":"")+'</h3><div class="card" style="margin-top:4px"><div class="card-bd">'+ch.map(function(c){ var lbl=c.key.indexOf("rbx:")===0? "Robot parameter “"+c.extra.name+"”" : D.keyLabel(j, c.key), o=c.key.indexOf("rbx:")===0? "new" : D.keyText(j, c.key, c.old), n=c.key.indexOf("rbx:")===0? c.extra.value+" "+(c.extra.unit||"") : D.keyText(j, c.key, c["new"]);
       return '<div class="kv"><span class="l">'+H(lbl)+'</span><span class="v"><span style="color:var(--danger);text-decoration:line-through">'+H(o||"blank")+'</span> → <span style="color:var(--good)">'+H(n||"blank")+'</span></span></div>'; }).join("")+'</div></div>'
       +'<span class="fl">Why? *</span><textarea class="inp" id="logWhy" placeholder="e.g. Sink mark on cavity 4"></textarea><span class="fl">Date of the change</span><input type="date" class="inp" id="logDate" value="'+D.today()+'">'
       +(D.online()? "" : '<div class="banner warn"><span class="bi">🚫</span><div>No signal. These wait in your outbox and send themselves when the signal is back.</div></div>')
-      +'<div class="btnrow" style="margin-top:12px"><button class="btn ghost" data-act="closeModal">Back</button><button class="btn primary" data-act="logGo">'+(D.online()? "Send to Allen" : "Save to outbox")+'</button></div>'); },
-  logGo:function(){ var why=$("#logWhy").value.trim(), dt=$("#logDate").value||D.today(); if(!why){ $("#logWhy").focus(); toast("Say why — Allen needs the reason."); return; }
+      +'<div class="btnrow" style="margin-top:12px"><button class="btn ghost" data-act="closeModal">Back</button><button class="btn primary" data-act="logGo"'+(un.length? ' disabled' : '')+'>'+(un.length? "Check the orange values first" : D.online()? "Send to Allen" : "Save to outbox")+'</button></div>'); },
+  logGo:function(){ if(unresolved(job()).length){ A.logIt(); toast("Check the orange values first."); return; } var why=$("#logWhy").value.trim(), dt=$("#logDate").value||D.today(); if(!why){ $("#logWhy").focus(); toast("Say why — Allen needs the reason."); return; }
     var j=job(), on=D.online(), n=D.logDraft(j, why, dt); D.presenceSet(j.id, "viewing");
     closeModal(function(){ var r={v:"job", jobId:j.id, tab:"feed"}; S.route=r; history.replaceState({r:r, d:S.depth}, ""); render(); toast(on? "Sent "+n+" change"+(n>1?"s":"")+" to Allen" : "Saved "+n+" to your outbox"); }); },
   photoCat:function(t){ S.ph={jobId:job().id, cat:t.getAttribute("data-c"), date:D.today()}; openModal(photoForm()); },
@@ -694,7 +747,7 @@ document.addEventListener("input", function(ev){ var t=ev.target, k=t.getAttribu
   if(k==="nj"){ S.nj[t.getAttribute("data-k")]=t.value; dupLive(); return; }
   if(k==="phCat"){ S.ph.cat=t.value; $("#phOtherBox").hidden=t.value!=="other"; return; }
   if(k==="edCat"){ $("#edOtherBox").hidden=t.value!=="other"; return; }
-  if(t.hasAttribute("data-x")){ var d=D.draftEnsure(job().id), x=d.extras[+t.getAttribute("data-x")]; if(x){ x[t.getAttribute("data-f")]=t.value; d.at=Date.now(); D.save(); D.presenceSet(job().id, "editing"); var ab=$("#actbar"); if(ab) ab.outerHTML=actBar(job()); } return; }
+  if(t.hasAttribute("data-x")){ var d=D.draftEnsure(job().id), x=d.extras[+t.getAttribute("data-x")]; if(x){ x[t.getAttribute("data-f")]=t.value; if(x.rd){ delete x.rd; var xr=t.closest(".xrow"); if(xr){ xr.classList.remove("rdx", "lo"); var w=xr.nextElementSibling; if(w && w.classList.contains("xwarn")) w.remove(); } } d.at=Date.now(); D.save(); D.presenceSet(job().id, "editing"); var ab=$("#actbar"); if(ab) ab.outerHTML=actBar(job()); } return; }
   var row=t.closest("[data-k]"); if(row && row.closest("#main") && S.route.v==="job" && !D.isOwner()) saveRow(row);
 });
 $("#fScan").addEventListener("change", function(){ var L=Array.prototype.slice.call(this.files||[]); if(L.length) runScan(L); });

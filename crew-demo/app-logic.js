@@ -53,7 +53,7 @@ D.logDraft = function(job, why, changeDate){
   var ch=D.draftChanges(job), batch=D.uid("b"), n=0, d=D.draft(job.id);
   ch.forEach(function(c){
     var k=c.key.split(":"), src=k[0], pid=k.slice(1).join(":"), read=d && d.read[c.key];
-    var o={jobId:job.id, batch:batch, why:why, changeDate:changeDate, scanned:read? {conf:read.conf, from:read.from} : null};
+    var o={jobId:job.id, batch:batch, why:why, changeDate:changeDate, scanned:read? {conf:read.conf, from:read.from, checked:!!(read.ok && (read.ok===true || Object.keys(read.ok).length))} : null};
     if(src==="rbx"){ o.kind="robotExtra"; o.name=c.extra.name; o.value=c.extra.value; o.unit=c.extra.unit||""; }
     else if(src==="rb"){ o.kind="robot"; o.step=pid; o.old=c.old; o["new"]=c["new"]; }
     else if(src==="msnotes"){ o.kind="value"; o.src="msnotes"; o.pid="notes"; o.old=c.old; o["new"]=c["new"]; }

@@ -200,7 +200,14 @@ textarea.msv{min-height:64px;font-weight:500;text-align:left;padding:8px 10px}
 .rbax{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-top:6px}
 .rbax label{font-size:10.5px;font-weight:800;color:var(--text-faint);text-align:center;display:flex;flex-direction:column;gap:2px}
 .rbcard.chg .msv{background:var(--warn-dim);border-color:#e3c87a}
-.rbcard.read .msv{border:2px solid var(--read);background:var(--read-dim)}
+.rbcard .msv.rdv{border:2px solid var(--read);background:var(--read-dim)}
+.rbcard .msv.rdv.lo{border-color:#e07a1f;background:#fff1e6}
+.rbcard.lo{border-color:#e07a1f}
+.ms-t tr,.xt tr{break-inside:avoid;page-break-inside:avoid}
+.okbtn{display:inline-block;margin-top:4px;padding:6px 12px;border:2px solid #e07a1f;background:#fff;color:#8a4300;font-weight:800;border-radius:8px;font-size:14px}
+.xwarn{margin:2px 0 4px;font-size:13px}
+.xrow.lo .msv{border:2px solid #e07a1f;background:#fff1e6}
+.xrow.rdx:not(.lo) .msv{border:2px solid var(--read);background:var(--read-dim)}
 .future{border:2px dashed #d9c9a0;border-radius:12px;background:var(--accent-dim);padding:10px;margin-top:12px}
 .xrow{display:grid;grid-template-columns:1fr 80px 56px 36px;gap:5px;margin-top:6px}
 .xrow .msv{text-align:left;padding:4px 7px;font-size:15px}
@@ -223,8 +230,8 @@ textarea.msv{min-height:64px;font-weight:500;text-align:left;padding:8px 10px}
 .stchips button.on{background:var(--primary);color:#fff;border-color:var(--primary)}
 .kv{display:flex;gap:8px;padding:6px 0;border-top:1px solid var(--border);font-size:14.5px}
 .kv:first-child{border-top:0}
-.kv .l{flex:1;font-weight:600;min-width:0}
-.kv .v{font-weight:800;text-align:right}
+.kv .l{flex:0 1 auto;max-width:42%;font-weight:600;min-width:0}
+.kv .v{flex:1 1 0;min-width:0;overflow-wrap:anywhere;font-weight:800;text-align:right}
 .kv .v.p{color:var(--warn)}
 /* modal */
 #modal{position:fixed;inset:0;z-index:50;display:none}
@@ -312,6 +319,7 @@ textarea.msv{min-height:64px;font-weight:500;text-align:left;padding:8px 10px}
 <script src="../vendor/jspdf.umd.min.js" defer></script>
 <script src="../vendor/html2canvas.min.js" defer></script>
 <script src="reader.js" defer></script>
+<script src="pendant.js" defer></script>
 <script src="forms.js" defer></script>
 <script src="app-core.js" defer></script>
 <script src="app-logic.js" defer></script>

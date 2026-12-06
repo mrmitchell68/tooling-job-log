@@ -2563,5 +2563,5 @@ function scanFiles(files, job, prog){
     return {model:M, unknown:unknown, pages:pages.map(function(p){ return {label:p.label, kind:p.kind}; })};
   });
 }
-window.TJLReader = {scan:scanFiles, MS_DEFS:MS_DEFS, MS_P:MS_P, msNormalize:msNormalize, rbNormSteps:rbNormSteps, msRowText:msRowText, RB_AX:RB_AX};
+window.TJLReader = {scan:scanFiles, tessWorker:tessWorker, ppOcr:ppOcr, ppTessBox:ppTessBox, MS_DEFS:MS_DEFS, MS_P:MS_P, msNormalize:msNormalize, rbNormSteps:rbNormSteps, msRowText:msRowText, RB_AX:RB_AX};
 })();
