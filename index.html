@@ -855,6 +855,29 @@ body.crew-mode .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))
 .cg-sec .cg-dw .ph img{object-fit:contain;background:#fff}
 .viewer.cv .vimg img{max-width:100%;max-height:100%;object-fit:contain}
 .viewer.cv .cv-sub{padding:8px 14px;font-size:14px;opacity:.85;max-height:22vh;overflow:auto;white-space:pre-wrap}
+/* v2.9.14 setup photos */
+.spb{position:absolute;right:6px;top:6px;max-width:70%;background:var(--primary-dim);color:var(--primary);font-size:10.5px;font-weight:800;border-radius:6px;padding:2px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.spb.crew{background:#0d3f7a;color:#fff}
+.ph .cap.warn{background:linear-gradient(transparent,rgba(120,80,0,.92))}
+.sp-prog{display:flex;align-items:center;gap:8px;margin:0 0 8px}.sp-prog .prog{flex:1}.sp-prog span{font-size:12.5px;font-weight:700;color:var(--text-dim);white-space:nowrap}
+.sp-row{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:6px 2px;border:0;border-top:1px solid var(--border);background:none;text-align:left;color:var(--text)}
+.sp-row:first-of-type{border-top:0}
+.sp-ck{width:26px;height:26px;border-radius:50%;border:2px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:900;flex-shrink:0;color:transparent}
+.sp-ck.on{background:var(--good);border-color:var(--good);color:#fff}
+.sp-ck.miss{border-color:#e8c4c0;background:var(--danger-dim);color:var(--danger)}
+.sp-ck.unc{border-color:#e3c87a;background:var(--warn-dim);color:var(--warn)}
+.sp-ck.oth{border-style:dashed;border-color:var(--accent)}
+.sp-ic{width:26px;text-align:center;font-size:20px;flex-shrink:0}
+.sp-tx{flex:1;min-width:0;display:flex;flex-direction:column}.sp-tx b{font-size:16px;line-height:1.15}.sp-tx small{font-size:12.5px;color:var(--text-dim);margin-top:1px}
+.sp-warn{color:var(--warn);font-weight:700}
+.sp-n{font-size:13px;font-weight:800;border-radius:99px;padding:1px 10px;background:var(--good-dim);color:var(--good);flex-shrink:0}
+.sp-n.z{background:var(--danger-dim);color:var(--danger)}.sp-n.u{background:var(--warn-dim);color:var(--warn)}
+.sp-go{color:var(--text-faint);font-size:22px;padding-left:2px}
+.sp-grp{margin:14px 2px 6px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:800;color:var(--text-faint)}
+.viewer .vsec{display:flex;align-items:center;gap:8px;padding:6px 10px;flex-wrap:wrap}
+.viewer .vsec-chip{background:rgba(255,255,255,.14);border-radius:999px;padding:4px 10px;font-size:13px;font-weight:700}
+.viewer .vsec-chip.unc{background:rgba(231,185,73,.25);color:#f3d58a}.viewer .vsec-chip.crew{background:#0d3f7a}
+.viewer .vsec .btn{margin-left:auto;min-height:40px;font-size:14px}
 </style>
 </head>
 <body>
@@ -879,7 +902,7 @@ body.crew-mode .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.9.13";
+var APP_VERSION = "2.9.14";
 // v2.9.9: the same code also runs the crew viewer (./crew/), view-only. CREW is set by crew/index.html before this script runs.
 var CREW = window.TJL_CREW===true;
 var ASSET = (typeof window.__TJL_ASSET_BASE==="string")? window.__TJL_ASSET_BASE : "";   // "../" in the crew viewer
@@ -907,6 +930,27 @@ var STATUSES = [
   {k:"active", label:"Active"}, {k:"setup", label:"Setup"}, {k:"hold", label:"On hold"}, {k:"done", label:"Done"}
 ];
 var PHOTO_PRESETS = ["Mold front view (A - cavity side)","Mold rear view (B - core side)","Mold side view (left)","Mold side view (right)","Mold top view","Mold bottom view","Mold insert detail","Side profile view","Finished part - top view","Finished part - bottom view","Finished part - front edge view","Part","Gate","Runner","Ejector side","Water lines","Hot runner","Setup sheet","Press screen","Defect","Label / box","Other"];
+
+/* ---------- v2.9.14 Setup photos: eight sections. The ids are the SAME as the crew demo's PHOTO_CATS (crew-demo/forms.js),
+   so an accepted crew photo can drop in later:  photo = {id, label:<caption>, cat:<id>, catLabel:<name, "other" only>, from:"crew", by:<name>, addedAt, bytes, w, h}
+   A photo with no cat (every photo made before 2.9.14) is "Uncategorized"; its old label is its caption. ---------- */
+var SP_CATS = [
+  {id:"moldClamps", label:"Mold clamps", icon:"🔩", hint:"Clamps holding the mold in the machine", ex:"e.g. Four clamps, top and bottom, torqued"},
+  {id:"nozzleTip", label:"Nozzle tip", icon:"🎯", hint:"Nozzle tip, radius and orifice", ex:"e.g. Nozzle tip, 0.125 in orifice"},
+  {id:"ejectorRods", label:"Ejector rods & sizes", icon:"📏", hint:"Rods, thread size and length", ex:"e.g. 4 rods, 3/8-16 thread, 8 in long"},
+  {id:"waterHoses", label:"Water hoses", icon:"💧", hint:"Water hoses going into the mold", ex:"e.g. Water in on A side, tagged 1–4 in plug-in order"},
+  {id:"thermoHot", label:"Thermolator & hot runner", icon:"🌡️", hint:"Thermolator and hot runner hookup", ex:"e.g. Thermolator hooked to the B side"},
+  {id:"hydraulics", label:"Hydraulics", icon:"⚙️", hint:"Hydraulic lines and corepull", ex:"e.g. Corepull lines on the operator side"},
+  {id:"airLines", label:"Air lines", icon:"💨", hint:"Air lines and air blast", ex:"e.g. Air blast on the cavity side"},
+  {id:"other", label:"Other", icon:"＋", hint:"Anything else — give it a name", ex:"e.g. Limit switch wiring"}
+];
+var SP_IDS = {}; SP_CATS.forEach(function(c){ SP_IDS[c.id]=c; });
+function spCat(p){ return p && typeof p.cat==="string" && SP_IDS[p.cat] ? p.cat : ""; }
+function spList(j, cat){ return (j.photos||[]).filter(function(p){ return spCat(p)===cat; }); }
+function spNeedsCap(p){ return !!spCat(p) && !String(p.label||"").trim(); }
+function spSecText(p){ var c=SP_IDS[spCat(p)]; if(!c) return "Uncategorized"; return c.id==="other" ? "Other"+(p.catLabel? ": "+p.catLabel : "") : c.label; }
+function spKeep(o){ var k={}; ["cat","catLabel","from","by"].forEach(function(f){ if(o[f]!=null && o[f]!=="") k[f]=o[f]; }); return k; }
+function spOtherNames(j){ var s={}; (j.photos||[]).forEach(function(p){ if(spCat(p)==="other" && p.catLabel) s[p.catLabel]=1; }); return Object.keys(s); }
 var BRAND_DEFAULTS = {company:"Diverse Corporate Technology", tagline:"People • Process • Performance", slogan:"Building Solutions Together", subline:"Quality Products • Efficient Processes • Customer Success", footer:"Precision Molding • Reliable Results • A Stronger Tomorrow", logo:""};
 var LOG_CHIPS = ["Raised hold pressure","Lowered hold pressure","Adjusted temps","Changed cycle time","Material lot change","Mold cleaned / PM","New color","Ran as set — no changes"];
 var UNIT_OPTIONS = ["°F","°C","psi","bar","MPa","s","min","hr","rpm","g","oz","lb","mm","in","%","in/s","mm/s","ton"];
@@ -1081,6 +1125,7 @@ function normalizeJob(j){
     if(s.type==="table"){ s.rows=(s.rows||[]).map(function(r){ return Object.assign({id:uid(), desc:"", qty:""}, r); }); }
   });
   j.photos = (Array.isArray(j.photos)? j.photos : []).filter(function(p){ return p && p.id; });
+  j.photos.forEach(function(p){ if(p.cat!=null && !spCat(p)){ delete p.cat; delete p.catLabel; } else if(spCat(p)!=="other" && p.catLabel!=null) delete p.catLabel; });   // v2.9.14: an unknown / missing section means Uncategorized (older jobs and older backups have none)
   j.photos.forEach(function(p){ if(p.origId!=null && (typeof p.origId!=="string" || !p.origId || p.origId===p.id)){ delete p.origId; delete p.origBytes; delete p.origW; delete p.origH; } });
   if(j.pdfNames && typeof j.pdfNames==="object"){ var pn={}; ["traveler","reference","process"].forEach(function(k){ if(typeof j.pdfNames[k]==="string" && j.pdfNames[k].trim()) pn[k]=j.pdfNames[k].slice(0,200); }); if(Object.keys(pn).length) j.pdfNames=pn; else delete j.pdfNames; } else delete j.pdfNames;   // v2.9.6: custom PDF name per layout
   j.runLog = Array.isArray(j.runLog)? j.runLog : [];
@@ -5098,7 +5143,7 @@ function render(){
   if(arrDrag) arrAbort();
   document.body.classList.toggle("setup", v==="setup");
   if(CREW) html=crewView(); else
-  if(v==="detail") html=viewDetail(); else if(v==="setup") html=viewSetup(); else if(v==="log") html=viewLog(); else if(v==="slog") html=viewSlog(); else if(v==="drawings") html=viewDrawings();
+  if(v==="detail") html=viewDetail(); else if(v==="setup") html=viewSetup(); else if(v==="log") html=viewLog(); else if(v==="slog") html=viewSlog(); else if(v==="drawings") html=viewDrawings(); else if(v==="photos") html=viewSpSec();
   else if(v==="print") html=viewPrint(); else if(v==="arrange") html=viewArrange(); else if(v==="templates") html=viewTemplates(); else if(v==="tplms") html=viewTplMs(); else if(v==="settings") html=viewSettings();
   else html=viewList();
   $("app").innerHTML = html;
@@ -5110,6 +5155,42 @@ function render(){
   renderOverlay();
 }
 function autosize(el){ el.style.height="auto"; el.style.height=(el.scrollHeight+2)+"px"; }
+/* ---------- v2.9.14 Setup photos card + section pages ---------- */
+function spCardHtml(j){
+  var main=SP_CATS.filter(function(c){ return c.id!=="other"; }), done=0, unc=spList(j,"").length, needCap=0;
+  var rows=SP_CATS.map(function(c){
+    var L=spList(j,c.id), n=L.length, nc=L.filter(spNeedsCap).length, ok=c.id!=="other" && n>0; if(ok) done++; needCap+=nc;
+    var sub = nc? '<span class="sp-warn">⚠ '+nc+' photo'+(nc>1?'s need':' needs')+' a caption</span>' : (c.id==="other" && n? esc(spOtherNames(j).join(", ")||c.hint) : esc(c.hint));
+    return '<button class="sp-row" data-act="go" data-hash="#/job/'+esc(j.id)+'/photos/'+c.id+'" aria-label="'+esc(c.label)+', '+n+' photo'+(n===1?'':'s')+'">'+
+      '<span class="sp-ck '+(ok?'on':c.id==="other"?'oth':'miss')+'">'+(ok?'✓':c.id==="other"?'':'–')+'</span><span class="sp-ic">'+c.icon+'</span>'+
+      '<span class="sp-tx"><b>'+esc(c.label)+'</b><small>'+sub+'</small></span><span class="sp-n'+(n?'':' z')+'">'+n+'</span><span class="sp-go">›</span></button>';
+  }).join("");
+  if(unc) rows+='<button class="sp-row" data-act="go" data-hash="#/job/'+esc(j.id)+'/photos/unc" aria-label="Uncategorized, '+unc+' photos"><span class="sp-ck unc">!</span><span class="sp-ic">🖼</span><span class="sp-tx"><b>Uncategorized</b><small>'+unc+' photo'+(unc>1?'s':'')+' not in a section yet — sort when you can</small></span><span class="sp-n u">'+unc+'</span><span class="sp-go">›</span></button>';
+  return '<section class="card" id="spCard"><div class="sec-hd"><h2>Setup photos</h2><span class="meta">'+done+' of '+main.length+'</span></div><div class="card-bd">'+
+    '<div class="sp-prog"><div class="prog"><i style="width:'+Math.round(done*100/main.length)+'%"></i></div><span>'+done+' of '+main.length+' sections</span></div>'+
+    '<p class="faint" style="margin:0 0 4px">Tap a section to add or view photos. Every photo needs a caption.</p>'+rows+'</div></section>';
+}
+function spPhotoBtn(p){
+  var nc=spNeedsCap(p);
+  return '<button class="ph" data-act="spView" data-id="'+esc(p.id)+'" aria-label="View photo '+esc(p.label)+'"><img data-pid="'+esc(p.id)+'" alt="'+esc(p.label)+'">'+(p.from==="crew"? '<span class="spb crew">From crew</span>' : '')+
+    '<span class="cap'+(nc?' warn':'')+'">'+(nc? '⚠ Needs a caption' : esc(p.label))+'</span></button>';
+}
+function viewSpSec(){
+  var j=curJob(); if(!j) return viewList();
+  var sub=state.route.sub||"", unc=sub==="unc", c=SP_IDS[sub];
+  if(!unc && !c){ history.replaceState(null,"","#/job/"+j.id); state.route={view:"detail", id:j.id, sub:""}; return viewDetail(); }
+  var L=spList(j, unc? "" : c.id), title=unc? "Uncategorized" : c.label;
+  var h=topbar(backBtn("#/job/"+j.id, j.toolNumber||"Job"), title, [j.partName, j.toolNumber? "Tool "+j.toolNumber : ""].filter(Boolean).join(" · ") || "Job", "");
+  h+='<p class="faint" style="margin:10px 2px 8px">'+(unc? 'These photos are not in a section yet. Their old labels are kept as captions. Open one and tap <b>Move to section</b>.' : esc(c.hint)+'. '+L.length+' photo'+(L.length===1?'':'s')+'.')+'</p>';
+  if(!L.length){
+    h+='<div class="card"><div class="card-bd" style="text-align:center;padding:20px 12px"><div style="font-size:36px">'+(unc? '🖼' : c.icon)+'</div><b style="font-size:17px">'+(unc? 'Nothing here' : 'No photos yet')+'</b><div class="faint" style="margin-top:4px">'+(unc? 'Every photo on this job is in a section.' : 'Add the first photo. A caption is needed on every one.')+'</div></div></div>';
+  } else if(!unc && c.id==="other"){
+    var groups={}, order=[]; L.forEach(function(p){ var k=p.catLabel||""; if(!groups[k]){ groups[k]=[]; order.push(k); } groups[k].push(p); });
+    order.forEach(function(k){ h+='<div class="sp-grp">'+esc(k||"No name yet")+'</div><div class="photogrid">'+groups[k].map(spPhotoBtn).join("")+'</div>'; });
+  } else h+='<div class="photogrid">'+L.map(spPhotoBtn).join("")+'</div>';
+  if(!unc) h+='<div class="btnrow" style="margin-top:12px"><button class="btn primary" data-act="spAdd" data-m="cam">📷 Take photo</button><button class="btn ghost" data-act="spAdd" data-m="lib">🖼️ Gallery</button></div><div class="btnrow" style="margin-top:8px"><button class="btn ghost" data-act="spAdd" data-m="files">📁 Drive / Files</button></div>';
+  return h;
+}
 function topbar(left, title, eyebrow, right){
   return '<div class="topbar no-print"><div class="tb-row">'+(left||"")+'<div class="brand">'+(eyebrow?'<div class="eyebrow">'+esc(eyebrow)+'</div>':'')+'<div class="title">'+esc(title)+'</div></div>'+(right||"")+'</div></div>';
 }
@@ -5206,6 +5287,7 @@ function viewDetail(){
   j.sections.forEach(function(s, si){ h += sectionHtml(j, s, si); });
   h += msCardHtml(j);
   h += photosHtml(j);
+  h += spCardHtml(j);
   h += dwSecHtml(j);
   h += '<div class="btnrow" style="margin-top:14px"><button class="btn ghost" data-act="addSection">＋ Add section</button><button class="btn ghost" data-act="saveTemplate">📑 Save as template</button></div>';
   h += '<p class="hint">Saved automatically on this phone · '+esc(shortId(j))+' · updated '+esc(ago(j.updatedAt))+'</p>';
@@ -5293,7 +5375,7 @@ function photosHtml(j){
   if(n){
     h += '<p class="faint" style="margin:0 0 8px">Printed in this order on the reference sheet (all '+n+' photo'+(n>1?'s':'')+'). Tap <b>↕ Arrange</b> to drag them into place, relabel, replace or rotate.</p>';
     h += '<div class="photogrid">'+j.photos.map(function(p,i){
-      return '<button class="ph" data-act="viewPhoto" data-i="'+i+'" aria-label="View photo '+esc(p.label)+'"><img data-pid="'+esc(p.id)+'" alt="'+esc(p.label)+'"><span class="ord">'+(i+1)+'</span><span class="cap">'+esc(p.label||"Photo")+'</span></button>';
+      return '<button class="ph" data-act="viewPhoto" data-i="'+i+'" aria-label="View photo '+esc(p.label)+'"><img data-pid="'+esc(p.id)+'" alt="'+esc(p.label)+'"><span class="ord">'+(i+1)+'</span>'+(spCat(p)? '<span class="spb'+(p.from==="crew"?' crew':'')+'">'+esc(p.from==="crew"? "From crew" : (SP_IDS[p.cat].id==="other"? (p.catLabel||"Other") : SP_IDS[p.cat].icon+" "+SP_IDS[p.cat].label))+'</span>' : '')+'<span class="cap">'+esc(p.label||"Photo")+'</span></button>';
     }).join("")+'</div><p class="faint" id="photoDriveLine" style="margin:8px 0 0">'+photoLineHtml(j)+'</p><div class="sp"></div>';
   } else h += '<p class="faint center" style="margin:6px 0 12px">No photos yet — mold halves, gate, water lines, setup sheet…</p>';
   h += '<div class="btnrow"><button class="btn primary" data-act="photoCam">📷 Take photo</button><button class="btn ghost" data-act="photoLib">🖼️ Gallery</button><button class="btn ghost" data-act="photoFiles">📁 Drive / Files</button></div>';
@@ -5996,6 +6078,21 @@ function renderModal(){
       '<div class="chipwrap">'+PHOTO_PRESETS.map(function(p){ return '<button class="chip'+(ph&&ph.label===p?' sel':'')+'" data-act="photoPreset" data-v="'+esc(p)+'">'+esc(p)+'</button>'; }).join("")+'</div>'+
       '<div class="field" style="margin-top:12px"><input class="inp" id="plCustom" placeholder="Custom label" value="'+esc(ph&&PHOTO_PRESETS.indexOf(ph.label)<0? ph.label : "")+'"></div>'+
       '<div class="actions"><button class="btn ghost" data-act="photoLabelSkip">'+(m.arr?'Cancel':'Skip')+'</button><button class="btn primary" data-act="photoLabelGo">Save</button></div>';
+  } else if(m.type==="spCaption"){
+    var cph = j && (j.photos||[]).find(function(p){ return p.id===m.pid; }), cc = cph && SP_IDS[spCat(cph)];
+    if(!cph || !cc){ state.modal=null; return renderModal(); }
+    h = '<h3>'+(m.edit? 'Edit caption' : 'Add a caption')+(m.left? ' <span class="faint">('+m.left+' more)</span>':'')+'</h3><div style="display:flex;gap:12px;align-items:center;margin-bottom:10px"><div class="thumb" style="width:84px;height:84px"><img data-pid="'+esc(m.pid)+'" alt=""></div><p class="sub" style="margin:0"><b>'+cc.icon+' '+esc(cc.label)+'</b><br>What does it show? Every setup photo needs a caption.</p></div>'+
+      (cc.id==="other"? '<div class="field"><label class="fl" for="spName">Name for this photo group *</label><input class="inp" id="spName" list="spNames" maxlength="60" value="'+esc(cph.catLabel||"")+'" placeholder="e.g. Controller screen" autocomplete="off"></div><datalist id="spNames">'+spOtherNames(j).map(function(n){ return '<option value="'+esc(n)+'">'; }).join("")+'</datalist>' : '')+
+      '<div class="field"><label class="fl" for="spCap">Caption — what does it show? *</label><textarea class="inp" id="spCap" maxlength="200" placeholder="'+esc(cc.ex)+'">'+esc(cph.label||"")+'</textarea></div>'+
+      '<div class="actions"><button class="btn ghost" data-act="spCapCancel">'+(m.edit? 'Cancel' : 'Later')+'</button><button class="btn primary" data-act="spCapSave">Save</button></div>'+
+      (m.edit? '' : '<p class="faint" style="margin:8px 0 0;font-size:13px">“Later” keeps the photo but marks it <b>Needs a caption</b> until you add one.</p>');
+  } else if(m.type==="spMove"){
+    var mph = j && (j.photos||[]).find(function(p){ return p.id===m.pid; });
+    if(!mph){ state.modal=null; return renderModal(); }
+    h = '<h3>Move to a section</h3><p class="sub">“'+esc(mph.label||"No caption yet")+'” keeps its caption. Pick a section, or leave it uncategorized.</p><div class="chipwrap">'+
+      [{id:"", label:"Uncategorized", icon:"🖼"}].concat(SP_CATS).map(function(c){ return '<button class="chip'+(m.sel===c.id?' sel':'')+'" data-act="spPick" data-v="'+c.id+'">'+c.icon+' '+esc(c.label)+'</button>'; }).join("")+'</div>'+
+      (m.sel==="other"? '<div class="field" style="margin-top:12px"><label class="fl" for="spOther">Name for this photo group *</label><input class="inp" id="spOther" list="spNames" maxlength="60" value="'+esc(m.other||"")+'" placeholder="e.g. Controller screen" autocomplete="off"></div><datalist id="spNames">'+spOtherNames(j).map(function(n){ return '<option value="'+esc(n)+'">'; }).join("")+'</datalist>' : '')+
+      '<div class="actions"><button class="btn ghost" data-act="spMoveCancel">Cancel</button><button class="btn primary" data-act="spMoveGo">Move</button></div>';
   } else if(m.type==="ceBatch"){
     h = ceBatchHtml(j, m);
   } else if(m.type==="arrPhoto" || m.type==="arrMoveTo" || m.type==="arrReplace"){
@@ -6003,11 +6100,13 @@ function renderModal(){
   } else if(m.type==="viewer"){
     var p = (j.photos||[])[m.i];
     if(!p){ state.modal=null; return renderModal(); }
-    root.innerHTML = '<div class="viewer" id="viewer"><div class="vtop"><button class="iconbtn" data-act="closeModal" aria-label="Close">✕</button><div class="vl">'+esc(p.label||"Photo")+' <span style="opacity:.6;font-weight:500">'+(m.i+1)+'/'+j.photos.length+'</span></div><button class="iconbtn" data-act="photoRelabel" aria-label="Relabel">🏷</button><button class="iconbtn" data-act="photoDelete" aria-label="Delete photo">🗑</button></div>'+
+    var vn = vwNav(j, m);
+    root.innerHTML = '<div class="viewer" id="viewer"><div class="vtop"><button class="iconbtn" data-act="closeModal" aria-label="Close">✕</button><div class="vl">'+esc(p.label||(spNeedsCap(p)? "Needs a caption" : "Photo"))+' <span style="opacity:.6;font-weight:500">'+(vn.pos+1)+'/'+vn.total+'</span></div><button class="iconbtn" data-act="photoRelabel" aria-label="Relabel">🏷</button><button class="iconbtn" data-act="photoDelete" aria-label="Delete photo">🗑</button></div>'+
       '<div class="vimg" id="vimg"><img data-pid="'+esc(p.id)+'" alt="'+esc(p.label)+'"></div>'+
+      '<div class="vsec"><span class="vsec-chip'+(spCat(p)?'':' unc')+'">'+(spCat(p)? SP_IDS[spCat(p)].icon+' ' : '🖼 ')+esc(spSecText(p))+'</span>'+(p.from==="crew"? '<span class="vsec-chip crew">From crew'+(p.by? ' · '+esc(p.by) : '')+'</span>' : '')+'<button class="btn ghost" data-act="spMoveOpen" id="spMoveBtn">📂 Move to section</button></div>'+
       '<div class="vtools"><button class="btn primary pro" data-act="ceProFromViewer" id="ceProViewer">✨ Make it professional</button><button class="btn ghost" data-act="ceFromViewer">✨ Clean up</button>'+(p.origId? '<button class="btn ghost" data-act="photoRevert">↺ Revert to original</button>' : '')+'</div>'+
-      (j.photos.length>1? '<div class="vmove"><button class="btn ghost" data-act="photoMove" data-i="'+m.i+'" data-d="-1"'+(m.i?'':' disabled')+'>◀ Move earlier</button><button class="btn ghost" data-act="photoMove" data-i="'+m.i+'" data-d="1"'+(m.i<j.photos.length-1?'':' disabled')+'>Move later ▶</button></div>' : '')+
-      '<div class="vbot"><button class="btn ghost" style="flex:1" data-act="photoNav" data-d="-1"'+(m.i?'':' disabled')+'>‹ Prev</button><span style="opacity:.7;font-size:13px;min-width:80px;text-align:center">'+esc(fmtBytes(p.bytes||0))+'</span><button class="btn ghost" style="flex:1" data-act="photoNav" data-d="1"'+(m.i<j.photos.length-1?'':' disabled')+'>Next ›</button></div></div>';
+      (j.photos.length>1 && !m.ids? '<div class="vmove"><button class="btn ghost" data-act="photoMove" data-i="'+m.i+'" data-d="-1"'+(m.i?'':' disabled')+'>◀ Move earlier</button><button class="btn ghost" data-act="photoMove" data-i="'+m.i+'" data-d="1"'+(m.i<j.photos.length-1?'':' disabled')+'>Move later ▶</button></div>' : '')+
+      '<div class="vbot"><button class="btn ghost" style="flex:1" data-act="photoNav" data-d="-1"'+(vn.pos?'':' disabled')+'>‹ Prev</button><span style="opacity:.7;font-size:13px;min-width:80px;text-align:center">'+esc(fmtBytes(p.bytes||0))+'</span><button class="btn ghost" style="flex:1" data-act="photoNav" data-d="1"'+(vn.pos<vn.total-1?'':' disabled')+'>Next ›</button></div></div>';
     hydratePhotos(root); bindSwipe();
     hasBlob(p.id).then(function(have){ var vt=root.querySelector(".vtools"); if(have || !vt || state.modal!==m || $("viewerPdfBtn")) return; vt.insertAdjacentHTML("afterbegin", '<button class="btn primary" data-act="findDrivePdf" id="viewerPdfBtn">📄 Open Drive PDF</button><button class="btn ghost" data-act="restoreJob" id="viewerRestoreBtn">♻️ Restore images from Drive</button>'); });
     return;
@@ -6045,7 +6144,7 @@ function renderModal(){
   }
   root.innerHTML = sheet(h);
   hydratePhotos(root);
-  var f = root.querySelector("#pasteBox, #nfLabel, #nsTitle, #nfTool");
+  var f = root.querySelector("#pasteBox, #nfLabel, #nsTitle, #nfTool, #spName, #spCap, #spOther");
   if(f) setTimeout(function(){ f.focus(); }, 60);
 }
 function operators(){ var o={}; if(state.meta.operator) o[state.meta.operator]=1; state.jobs.forEach(function(j){ (j.runLog||[]).forEach(function(e){ if(e.operator) o[e.operator]=1; }); }); return Object.keys(o); }
@@ -6061,14 +6160,17 @@ function closeModal(){
     dropScanMetas(prev.scanFiles.filter(function(s){ return s && s.id && !keptScan[s.id]; }));
     prev.scanFiles=[];
   }
-  if(prev && prev.type==="photoLabel" && !prev.arr && prev.backTo==null && state.cleanOffer && !state.photoQueue.length) offerCleanup();
+  if(prev && (prev.type==="photoLabel" || prev.type==="spCaption") && !prev.arr && prev.backTo==null && state.cleanOffer && !state.photoQueue.length) offerCleanup();
 }
 function bindSwipe(){
   var el=$("vimg"); if(!el) return; var x0=null;
   el.addEventListener("touchstart", function(e){ if(e.touches.length===1) x0=e.touches[0].clientX; }, {passive:true});
   el.addEventListener("touchend", function(e){ if(x0==null) return; var dx=e.changedTouches[0].clientX-x0; x0=null; if(Math.abs(dx)>60) navPhoto(dx<0?1:-1); }, {passive:true});
 }
-function navPhoto(d){ var j=curJob(); if(!j||!state.modal) return; var i=state.modal.i+d; if(i<0||i>=j.photos.length) return; state.modal.i=i; renderModal(); }
+function vwNav(j, m){ if(m.ids){ var cur=j.photos[m.i], pos=cur? m.ids.indexOf(cur.id) : -1; return {pos:pos<0?0:pos, total:m.ids.length}; } return {pos:m.i, total:j.photos.length}; }
+function navPhoto(d){ var j=curJob(); if(!j||!state.modal) return;
+  if(state.modal.ids){ var vn=vwNav(j, state.modal), np=vn.pos+d; if(np<0||np>=state.modal.ids.length) return; var k=j.photos.findIndex(function(p){ return p.id===state.modal.ids[np]; }); if(k<0) return; state.modal.i=k; renderModal(); return; }
+  var i=state.modal.i+d; if(i<0||i>=j.photos.length) return; state.modal.i=i; renderModal(); }
 
 function setBusy(text, opts){
   state.busy = text? Object.assign({text:text}, opts||{}) : null; renderBusy();
@@ -7129,27 +7231,53 @@ ACT.tMove = function(t){ var j=curJob(); var s=secById(j,t.getAttribute("data-si
 ACT.photoMove = function(t){ var j=curJob(), i=+t.getAttribute("data-i"), d=+t.getAttribute("data-d"); if(i+d<0||i+d>=j.photos.length) return; moveIn(j.photos, i, d); touch(j); saveJobs();
   if(state.modal && state.modal.type==="viewer"){ state.modal.i=i+d; renderModal(); var y0=window.scrollY; render(); window.scrollTo(0,y0); return; }
   var y=window.scrollY; render(); window.scrollTo(0,y); };
-ACT.photoCam = function(){ $("inPhotoCam").click(); };
-ACT.photoLib = function(){ $("inPhotoLib").click(); };
-ACT.photoFiles = function(){ $("inPhotoFiles").click(); };
+ACT.photoCam = function(){ state.addCat=null; $("inPhotoCam").click(); };
+ACT.photoLib = function(){ state.addCat=null; $("inPhotoLib").click(); };
+ACT.photoFiles = function(){ state.addCat=null; $("inPhotoFiles").click(); };
+/* v2.9.14: add from a Setup photos section (the picture goes into that section, then the caption is asked) */
+ACT.spAdd = function(t){ var j=curJob(), c=state.route.sub; if(!j || !SP_IDS[c]) return; state.addCat={jobId:j.id, cat:c}; var m=t.getAttribute("data-m"); $(m==="cam"? "inPhotoCam" : m==="lib"? "inPhotoLib" : "inPhotoFiles").click(); };
+ACT.spView = function(t){ var j=curJob(); if(!j) return; var sub=state.route.sub, L=spList(j, sub==="unc"? "" : sub); var k=j.photos.findIndex(function(p){ return p.id===t.getAttribute("data-id"); }); if(k<0) return; openModal({type:"viewer", i:k, ids:L.map(function(p){ return p.id; })}); };
+ACT.spMoveOpen = function(){ var j=curJob(), m=state.modal; if(!j || !m) return; var p=j.photos[m.i]; if(!p) return; openModal({type:"spMove", pid:p.id, sel:spCat(p), other:p.catLabel||"", backTo:m.i, ids:m.ids}); };
+ACT.spPick = function(t){ var m=state.modal; if(!m) return; var o=$("spOther"); if(o) m.other=o.value; m.sel=t.getAttribute("data-v"); renderModal(); };
+ACT.spMoveCancel = function(){ var m=state.modal; if(m && m.backTo!=null) openModal({type:"viewer", i:m.backTo, ids:m.ids}); else closeModal(); };
+ACT.spMoveGo = function(){
+  var j=curJob(), m=state.modal; if(!j || !m) return; var p=j.photos.find(function(x){ return x.id===m.pid; }); if(!p) return closeModal();
+  var o=$("spOther"), name=o? o.value.trim() : (m.other||"").trim();
+  if(m.sel==="other" && !name){ if(o) o.focus(); showToast("Give this group a name, like “Controller screen”"); return; }
+  var was={cat:p.cat, catLabel:p.catLabel};
+  if(m.sel){ p.cat=m.sel; if(m.sel==="other") p.catLabel=name; else delete p.catLabel; } else { delete p.cat; delete p.catLabel; }
+  touch(j); saveJobs();
+  if(m.sel && !String(p.label||"").trim()){ openModal({type:"spCaption", pid:p.id, edit:true}); render(); return; }   // a section photo needs a caption
+  closeModal(); render();
+  showToast("Moved to "+spSecText(p), {act:function(){ if(was.cat!=null) p.cat=was.cat; else delete p.cat; if(was.catLabel!=null) p.catLabel=was.catLabel; else delete p.catLabel; touch(j); saveJobs(); render(); }});
+};
+ACT.spCapSave = function(){
+  var j=curJob(), m=state.modal; if(!j || !m) return; var p=j.photos.find(function(x){ return x.id===m.pid; }); if(!p) return closeModal();
+  var cap=($("spCap").value||"").trim(), nm=$("spName")? $("spName").value.trim() : null;
+  if(nm!==null && !nm){ $("spName").focus(); showToast("Give this group a name, like “Controller screen”"); return; }
+  if(!cap){ $("spCap").focus(); showToast("Add a caption — what does the photo show?"); return; }
+  p.label=cap; if(nm!==null) p.catLabel=nm; touch(j); saveJobs(); nextPhotoLabel();
+};
+ACT.spCapCancel = function(){ nextPhotoLabel(); };
 function addPhotos(files){
   var j=curJob(); if(!j || !files.length) return;
-  var list=Array.prototype.slice.call(files), ids=[];
+  var list=Array.prototype.slice.call(files), ids=[], addCat=(state.addCat && state.addCat.jobId===j.id && SP_IDS[state.addCat.cat])? state.addCat.cat : ""; state.addCat=null;
   setBusy("Compressing "+list.length+" photo"+(list.length>1?"s":"")+"…");
-  list.reduce(function(p, f){ return p.then(function(){ return compressPhoto(f).then(function(r){ var id=uid(); return putPhoto(id, r.blob).then(function(){ j.photos.push({id:id, label:"", addedAt:nowIso(), bytes:r.blob.size, w:r.w, h:r.h}); ids.push(id); }); }); }); }, Promise.resolve())
-  .then(function(){ setBusy(null); touch(j); saveJobs(); askPersist(); render(); autoPhotoUpload(j, ids); if(ids.length){ state.cleanOffer = state.meta.offerCleanup===false ? null : ids.slice(); state.photoQueue=ids.slice(1); openModal({type:"photoLabel", pid:ids[0], left:state.photoQueue.length}); } })
+  list.reduce(function(p, f){ return p.then(function(){ return compressPhoto(f).then(function(r){ var id=uid(); return putPhoto(id, r.blob).then(function(){ var rec={id:id, label:"", addedAt:nowIso(), bytes:r.blob.size, w:r.w, h:r.h}; if(addCat) rec.cat=addCat; j.photos.push(rec); ids.push(id); }); }); }); }, Promise.resolve())
+  .then(function(){ setBusy(null); touch(j); saveJobs(); askPersist(); render(); autoPhotoUpload(j, ids); if(ids.length){ state.cleanOffer = state.meta.offerCleanup===false ? null : ids.slice(); state.photoQueue=ids.slice(1); openModal(capModal(j, ids[0], state.photoQueue.length)); } })
   .catch(function(e){ setBusy(null); saveJobs(); render(); showToast("Photo failed: "+(e.message||e), {err:true}); });
 }
 function setPhotoLabel(label){ var j=curJob(), arr=state.modal && state.modal.arr; var p=j.photos.find(function(x){ return x.id===state.modal.pid; });
   if(p && arr && p.label!==label){ arrPushUndo(j, "Label changed"); p.label=label; touch(j); saveJobs(); nextPhotoLabel(); arrToast("Label: "+label); return; }
   if(p){ p.label=label; touch(j); saveJobs(); } nextPhotoLabel(); }
-function nextPhotoLabel(){ var back=state.modal && state.modal.backTo; if(state.photoQueue.length){ var id=state.photoQueue.shift(); openModal({type:"photoLabel", pid:id, left:state.photoQueue.length}); } else if(back!=null){ openModal({type:"viewer", i:back}); } else closeModal(); render(); }
+function capModal(j, pid, left){ var ph=(j.photos||[]).find(function(p){ return p.id===pid; }); return spCat(ph)? {type:"spCaption", pid:pid, left:left} : {type:"photoLabel", pid:pid, left:left}; }
+function nextPhotoLabel(){ var back=state.modal && state.modal.backTo, ids=state.modal && state.modal.ids, j=curJob(); if(state.photoQueue.length && j){ var id=state.photoQueue.shift(); openModal(capModal(j, id, state.photoQueue.length)); } else if(back!=null){ openModal({type:"viewer", i:back, ids:ids}); } else closeModal(); render(); }
 ACT.photoPreset = function(t){ setPhotoLabel(t.getAttribute("data-v")); };
 ACT.photoLabelGo = function(){ var v=$("plCustom").value.trim(); if(v) setPhotoLabel(v); else nextPhotoLabel(); };
 ACT.photoLabelSkip = function(){ nextPhotoLabel(); };
 ACT.viewPhoto = function(t){ openModal({type:"viewer", i:+t.getAttribute("data-i")}); };
 ACT.photoNav = function(t){ navPhoto(+t.getAttribute("data-d")); };
-ACT.photoRelabel = function(){ var j=curJob(); var i=state.modal.i; openModal({type:"photoLabel", pid:j.photos[i].id, backTo:i}); };
+ACT.photoRelabel = function(){ var j=curJob(); var i=state.modal.i, ids=state.modal.ids, ph=j.photos[i]; if(spCat(ph)) openModal({type:"spCaption", pid:ph.id, edit:true, backTo:i, ids:ids}); else openModal({type:"photoLabel", pid:ph.id, backTo:i}); };
 ACT.photoDelete = function(){ var j=curJob(), i=state.modal.i, p=j.photos[i]; j.photos.splice(i,1); touch(j); saveJobs(); closeModal(); render();
   showToast("Photo deleted", {act:function(){ j.photos.splice(i,0,p); saveJobs(); render(); }, onExpire:function(){ blobIdsOf(p).forEach(function(id){ if(!photoReferenced(id)) delPhoto(id); }); }}); };
 
@@ -7323,7 +7451,7 @@ function arrReplaceFile(f){
     setBusy("Replacing picture…");
     return compressPhoto(r.file).then(function(c){ var id=uid(); return putPhoto(id, c.blob).then(function(){
       setBusy(null);
-      arrApply("Picture replaced", function(j){ var i=arrIdx(j,pid); if(i<0) return false; var o=j.photos[i]; j.photos[i]={id:id, label:o.label, addedAt:o.addedAt||nowIso(), replacedAt:nowIso(), bytes:c.blob.size, w:c.w, h:c.h}; }, id);
+      arrApply("Picture replaced", function(j){ var i=arrIdx(j,pid); if(i<0) return false; var o=j.photos[i]; j.photos[i]=Object.assign({id:id, label:o.label, addedAt:o.addedAt||nowIso(), replacedAt:nowIso(), bytes:c.blob.size, w:c.w, h:c.h}, spKeep(o)); }, id);
     }); });
   }).catch(function(e){ setBusy(null); showToast("Replace failed: "+(e.message||e), {err:true}); });
 }
