@@ -8,7 +8,7 @@
 "use strict";
 var D = window.CrewDemo = {};   // the shared screens (app-logic.js / ui.js) use this name
 var R = window.TJLReader, FORMS = window.CrewForms;
-D.VERSION = "2.9.20"; D.REAL = true;
+D.VERSION = "2.9.21"; D.REAL = true;
 D.USERS = {};
 var IDB_NAME = "tjlCrewLog";   // this phone's crew-log copy (drafts, my entries, photos waiting to send). Never the main app's "toolingJobLogPhotos" or tjl2.*
 var dbp = null;
@@ -27,45 +27,67 @@ D.kvSet = function(k, v){ return tx("kv", "readwrite", function(s){ s.put(v, k);
 D.blobPut = function(id, blob){ return tx("blobs", "readwrite", function(s){ s.put(blob, id); }); };
 D.blobDel = function(id){ urlCache[id] && URL.revokeObjectURL(urlCache[id]); delete urlCache[id]; return tx("blobs", "readwrite", function(s){ s.delete(id); }); };
 /* Allen's job photos (read-only, the same Storage files the /crew/ viewer shows): ids look like "ow:t:<jobId>:<pictureId>:<version>" (thumb) or "ow:f:..." (full size).
-   v2.9.20: every failure is remembered per picture (D.owFail) so the tile itself can say why, loads are shared (no 7 requests per redraw) and
-   never wait forever; a file that isn't a real picture is reported instead of showing a broken box. */
+   v2.9.21: prefer a download URL (small metadata call, or a token already on the job) and a plain <img src> — no CORS XHR for the pixels,
+   which Brave Shields and some ad blockers stall. Fall back to getBlob if the URL route fails. */
 D.photoErr = ""; D.owFail = {}; var owPending = {};
+function stApiBase(){
+  var emu=window.__TJL_FB_EMU, bucket=(FB.app&&FB.app.options&&FB.app.options.storageBucket)||(FB_CONFIG&&FB_CONFIG.storageBucket)||"";
+  return (emu&&emu.st? "http://"+emu.host+":"+emu.st : "https://firebasestorage.googleapis.com")+"/v0/b/"+bucket+"/o/";
+}
+function stObj(path){ return stApiBase()+encodeURIComponent(path); }
+function stUrlFromTok(path, tok){ return tok? stObj(path)+"?alt=media&token="+encodeURIComponent(tok) : ""; }
+function stTimeout(p, ms){ return new Promise(function(res, rej){ var t=setTimeout(function(){ var e=new Error("timed out after "+Math.round(ms/1000)+" s"); e.code="timeout"; rej(e); }, ms); p.then(function(v){ clearTimeout(t); res(v); }, function(e){ clearTimeout(t); rej(e); }); }); }
+function stBlockedMsg(){ return navigator.onLine? "Storage never answered. If this keeps happening, check the Storage → Firestore permission in Google Cloud (Firebase Rules Firestore Service Agent), or try Sync now in the main app so pictures can load by a simple image link." : "timed out — no signal"; }
 function owWhy(e){
-  var code=String((e && (e.code||e.name)) || ""), msg=String((e && e.message) || e || "");
-  if(/unauthorized|permission|403|forbidden/i.test(code+" "+msg)) return "not allowed (Storage refused the crew account)";
-  if(/object-not-found|404/i.test(code+" "+msg)) return "file not found in Storage";
-  if(/timeout/i.test(code+" "+msg)) return "timed out — slow or no signal";
-  if(/retry-limit|network|unavailable|failed to fetch/i.test(code+" "+msg)) return "no signal / network error";
+  var code=String((e && (e.code||e.name)) || ""), msg=String((e && e.message) || e || ""), http=e && e.http, all=code+" "+msg+" "+(http||"");
+  if(http) return "Storage error "+http+(http==412||http==503? " (Storage couldn’t check crew access in Firestore — grant Firebase Rules Firestore Service Agent in Google Cloud IAM)" : "")+(msg && !/Storage said|status/i.test(msg)? " — "+msg : "");
+  if(/unauthorized|permission|403|forbidden/i.test(all)) return "not allowed (Storage refused the crew account"+(http? ", HTTP "+http : "")+")";
+  if(/object-not-found|404/i.test(all)) return "file not found in Storage";
+  if(/timeout/i.test(all)) return stBlockedMsg();
+  if(/retry-limit|network|unavailable|failed to fetch/i.test(all)) return navigator.onLine? stBlockedMsg() : "no signal / network error";
   if(/not-a-picture/i.test(code)) return msg;
   return (code? code.replace(/^storage\//,"")+": " : "")+msg.replace(/^Firebase Storage:\s*/,"").slice(0,110);
 }
-function owTimeout(p, ms){ return new Promise(function(res, rej){ var t=setTimeout(function(){ var e=new Error("timed out after "+Math.round(ms/1000)+" s"); e.code="timeout"; rej(e); }, ms); p.then(function(v){ clearTimeout(t); res(v); }, function(e){ clearTimeout(t); rej(e); }); }); }
-function owCheckPicture(b){   // is it really a picture this phone can show?
+function stHeaders(){ if(!FB.user||!FB.user.getIdToken) return Promise.resolve({}); return FB.user.getIdToken().then(function(t){ return {Authorization:"Bearer "+t}; }); }
+function stDownloadUrl(path, ms){
+  return stHeaders().then(function(h){ return stTimeout(fetch(stObj(path), {headers:h}), ms||8000).then(function(r){
+    if(!r.ok){ var e=new Error("Storage said "+r.status); e.http=r.status; e.code=r.status===404? "storage/object-not-found" : r.status===401||r.status===403? "storage/unauthorized" : "storage/http-"+r.status; throw e; }
+    return r.json();
+  }).then(function(meta){ var tok=String(meta.downloadTokens||"").split(",")[0]; if(!tok){ var e=new Error("no download token"); e.code="no-token"; throw e; } return stUrlFromTok(path, tok); }); });
+}
+function owPath(id){ var m=/^ow:([tf]):([^:]+):([^:]+):([^:]+)$/.exec(id); if(!m) return null; return {path:"jobs/"+m[2]+"/"+m[3]+"."+m[4]+(m[1]==="t"? "_t" : "")+".jpg", jobId:m[2], pic:m[3], th:m[1]==="t"}; }
+function stUrlForOw(p){
+  var j=D.job(p.jobId), tok=j && j.mediaTok && j.mediaTok[p.pic], t=tok && (p.th? tok.t : tok.f);
+  if(t) return Promise.resolve(stUrlFromTok(p.path, t));
+  return stDownloadUrl(p.path, 8000);
+}
+function owCheckPicture(b){
   if(!b || !b.size){ var e0=new Error("the file in Storage is empty"); e0.code="not-a-picture"; return Promise.reject(e0); }
   return new Promise(function(res, rej){ var u=URL.createObjectURL(b), im=new Image();
     im.onload=function(){ URL.revokeObjectURL(u); res(b); };
     im.onerror=function(){ URL.revokeObjectURL(u); var e=new Error("the file in Storage isn’t a picture ("+(b.type||"unknown type")+", "+b.size+" bytes)"); e.code="not-a-picture"; rej(e); };
     im.src=u; });
 }
-function ownerPhotoBlob(id){
-  var m=/^ow:([tf]):([^:]+):([^:]+):([^:]+)$/.exec(id); if(!m){ D.owFail[id]="bad picture id"; return Promise.resolve(null); }
+function ownerPhotoBlob(id){   // fallback only (SDK getBlob / CORS XHR) — used if a download URL can’t be obtained
+  var p=owPath(id); if(!p){ D.owFail[id]="bad picture id"; return Promise.resolve(null); }
   if(!FB.F || !FB.st){ D.owFail[id]="pictures aren’t available on this phone (Storage didn’t start)"; return Promise.resolve(null); }
+  return stTimeout(FB.F.getBlob(FB.F.sref(FB.st, p.path)), 12000).then(owCheckPicture);
+}
+function ownerPhotoSrc(id){
+  if(urlCache[id]) return Promise.resolve(urlCache[id]);
   if(owPending[id]) return owPending[id];
-  var path="jobs/"+m[2]+"/"+m[3]+"."+m[4]+(m[1]==="t"? "_t" : "")+".jpg", key=location.origin+"/__tjl-crewlog-media/"+path;
-  var pr=(window.caches? caches.open("tjl-crewlog-media").catch(function(){ return null; }) : Promise.resolve(null)).then(function(ch){
-    return (ch? ch.match(key).catch(function(){ return null; }) : Promise.resolve(null)).then(function(r){
-      if(r) return r.blob();
-      return owTimeout(FB.F.getBlob(FB.F.sref(FB.st, path)), 30000).then(owCheckPicture).then(function(b){ if(ch) ch.put(key, new Response(b, {headers:{"Content-Type":"image/jpeg"}})).catch(function(){}); return b; });
-    });
-  }).then(function(b){ delete D.owFail[id]; return b; })
-  .catch(function(e){ var w=owWhy(e); D.owFail[id]=w; D.photoErr=w; D.owFailAt=Date.now(); try{ console.warn("crew-log picture failed", path, e); }catch(x){} return null; })
-  .then(function(b){ delete owPending[id]; return b; });
+  var p=owPath(id); if(!p){ D.owFail[id]="bad picture id"; return Promise.resolve(""); }
+  if(!FB.F){ D.owFail[id]="pictures aren’t available on this phone (Storage didn’t start)"; return Promise.resolve(""); }
+  var pr=stUrlForOw(p).then(function(u){ urlCache[id]=u; delete D.owFail[id]; return u; })
+    .catch(function(){ return ownerPhotoBlob(id).then(function(b){ if(!b) return ""; var u=URL.createObjectURL(b); urlCache[id]=u; delete D.owFail[id]; return u; }); })
+    .then(function(u){ delete owPending[id]; if(u) return u; if(!D.owFail[id]) D.owFail[id]=D.photoErr||stBlockedMsg(); D.photoErr=D.owFail[id]; D.owFailAt=Date.now(); return ""; })
+    .catch(function(e){ delete owPending[id]; D.owFail[id]=owWhy(e); D.photoErr=D.owFail[id]; D.owFailAt=Date.now(); return ""; });
   owPending[id]=pr; return pr;
 }
-D.blobGet = function(id){ if(id && id.slice(0,3)==="ow:") return ownerPhotoBlob(id); return idb().then(function(d){ return new Promise(function(res, rej){ var q=d.transaction("blobs").objectStore("blobs").get(id); q.onsuccess=function(){ res(q.result||null); }; q.onerror=function(){ rej(q.error); }; }); }); };
+D.blobGet = function(id){ return idb().then(function(d){ return new Promise(function(res, rej){ var q=d.transaction("blobs").objectStore("blobs").get(id); q.onsuccess=function(){ res(q.result||null); }; q.onerror=function(){ rej(q.error); }; }); }); };
 D.clearAll = function(){ return tx("kv", "readwrite", function(s){ s.clear(); }).then(function(){ return tx("blobs", "readwrite", function(s){ s.clear(); }); }); };
 var urlCache = {};
-D.blobUrl = function(id){ if(urlCache[id]) return Promise.resolve(urlCache[id]); return D.blobGet(id).then(function(b){ if(!b) return ""; urlCache[id]=URL.createObjectURL(b); return urlCache[id]; }); };
+D.blobUrl = function(id){ if(id && id.slice(0,3)==="ow:") return ownerPhotoSrc(id); if(urlCache[id]) return Promise.resolve(urlCache[id]); return D.blobGet(id).then(function(b){ if(!b) return ""; urlCache[id]=URL.createObjectURL(b); return urlCache[id]; }); };
 D.blobUrlNow = function(id){ return urlCache[id]||""; };
 
 /* ---------- utils ---------- */
@@ -284,7 +306,7 @@ D.mapJob = function(id, raw){
   var pns=splitParts(f.part_no), mt=raw.machineType==="TMC" || raw.machineType==="Yizumi"? raw.machineType : ((D.db && D.db.ui.mt || {})[id] || "");
   return {id:id, status:"official", mainStatus:raw.status||"active", toolNumber:raw.toolNumber||"", partName:raw.partName||f.description||"", description:f.description||"", partNumber:pns[0]||"", partNumbers:pns,
     customer:raw.customer||"", machineNumber:String(raw.press||""), machineType:mt, typeFromAllen:!!(raw.machineType==="TMC" || raw.machineType==="Yizumi"), createdBy:"allen", createdAt:tsMs(raw.createdAt),
-    media:(raw._media && typeof raw._media==="object")? raw._media : {}, ownerPhotos:(Array.isArray(raw.photos)? raw.photos : []).filter(function(p){ return p && p.id; }).map(function(p){ return {id:String(p.id), label:String(p.label||"Photo")}; }),
+    media:(raw._media && typeof raw._media==="object")? raw._media : {}, mediaTok:(raw._mediaTok && typeof raw._mediaTok==="object")? raw._mediaTok : {}, ownerPhotos:(Array.isArray(raw.photos)? raw.photos : []).filter(function(p){ return p && p.id; }).map(function(p){ return {id:String(p.id), label:String(p.label||"Photo")}; }),
     ms:{rows:rows, notes:String(ms.notes||"")}, sheet:sheet, robot:{hasRobot:Object.keys(steps).length>0, steps:steps, extras:[]}, settingsLog:[], example:!!raw.example};
 };
 D.setMachineType = function(jobId, t){ D.db.ui.mt[jobId]=t; var j=D.job(jobId); if(j && !j.typeFromAllen) j.machineType=t; D.save(); };

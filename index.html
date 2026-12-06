@@ -934,7 +934,7 @@ body.crew-mode .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.9.20";
+var APP_VERSION = "2.9.21";
 // v2.9.9: the same code also runs the crew viewer (./crew/), view-only. CREW is set by crew/index.html before this script runs.
 var CREW = window.TJL_CREW===true;
 var ASSET = (typeof window.__TJL_ASSET_BASE==="string")? window.__TJL_ASSET_BASE : "";   // "../" in the crew viewer
@@ -1044,14 +1044,16 @@ function delPhoto(id){ revokeUrl(id); return idb("readwrite", function(st){ st.d
 var urlCache = {};
 function photoUrl(id){
   if(urlCache[id]) return Promise.resolve(urlCache[id]);
+  if(CREW) return crewPhotoSrc(id).then(function(u){ if(u) urlCache[id]=u; return u||""; });
   return getPhoto(id).then(function(b){ if(!b) return ""; urlCache[id]=URL.createObjectURL(b); return urlCache[id]; });
 }
-function revokeUrl(id){ if(urlCache[id]){ try{ URL.revokeObjectURL(urlCache[id]); }catch(e){} delete urlCache[id]; } }
+function revokeUrl(id){ if(urlCache[id] && String(urlCache[id]).slice(0,5)==="blob:"){ try{ URL.revokeObjectURL(urlCache[id]); }catch(e){} } delete urlCache[id]; }
 function hydratePhotos(root){
   (root||document).querySelectorAll("img[data-pid]").forEach(function(img){
-    photoUrl(img.getAttribute("data-pid")).then(function(u){
-      if(u){ img.classList.remove("noblob"); img.src=u; }
-      else { img.removeAttribute("src"); img.classList.add("noblob"); if(CREW){ crewPicFail(img, img.getAttribute("data-pid")); } else if(!img.alt) img.alt="Missing from phone storage"; }
+    var pid=img.getAttribute("data-pid");
+    photoUrl(pid).then(function(u){
+      if(u){ img.classList.remove("noblob"); if(CREW){ var timer=setTimeout(function(){ if(img.onerror) img.onerror(); }, 15000); img.onerror=function(){ img.onerror=null; clearTimeout(timer); var why=navigator.onLine? "the picture didn’t load (no image from Storage). Try Sync now in the main app, or check the Storage → Firestore permission in Google Cloud." : "the picture didn’t load (no signal)"; crew.picFail[pid]=why; crew.photoErr=why; crewPicFail(img, pid); }; img.onload=function(){ clearTimeout(timer); var b=img.closest(".ph, .thumb, figure, .vimg"); if(b) b.classList.remove("picfail"); }; } img.src=u; }
+      else { img.removeAttribute("src"); img.classList.add("noblob"); if(CREW){ crewPicFail(img, pid); } else if(!img.alt) img.alt="Missing from phone storage"; }
     });
   });
 }
@@ -11237,7 +11239,7 @@ function crewPayload(j){
   var c=clone(j); c.pendingChanges=[]; delete c._touched;
   c.sections=(c.sections||[]).filter(function(s){ return !s.hidden; });   // v2.9.15: hidden sections stay on the owner's phone
   // v2.9.10: photo + drawing details go along; _media lists the pictures that are in Storage ({picture id: version})
-  var have=(crew.st.media||{})[j.id]||{}, med={}; crewMediaList(j).forEach(function(m){ if(have[m.id]) med[m.id]=have[m.id]; }); c._media=med;
+  var have=(crew.st.media||{})[j.id]||{}, med={}, toks=(crew.st.tok||{})[j.id]||{}, mt={}; crewMediaList(j).forEach(function(m){ if(have[m.id]){ med[m.id]=have[m.id]; if(toks[m.id] && toks[m.id].f) mt[m.id]=toks[m.id]; } }); c._media=med; if(Object.keys(mt).length) c._mediaTok=mt;   // v2.9.21: download tokens so the crew can use <img src> without a CORS XHR
   (c.photos||[]).forEach(function(p){ delete p.drive; delete p.driveId; });
   slRuns(c).forEach(function(r){ r.thumbs=[]; (r.robot||[]).forEach(function(b){ delete b.thumb; }); });
   return JSON.stringify(c, function(k,v){ return (typeof v==="string" && v.length>2000 && v.slice(0,5)==="data:")? "" : v; });
@@ -11251,7 +11253,7 @@ function crewSync(force){
   if(crew.sync.busy){ crew.sync.again=true; return crew.sync.busy; }
   var F=FB.F, pub=crew.st.pub||{}, todo=[], fails=[], mplan=null, bs=crewBrandPayload(), bh=crewHash(bs), done=0;
   crew.sync.err=""; crew.sync.prog=null; crew.sync.msg="Checking for changes…"; crewRefresh();
-  var p = crewMediaPlan(crewShareable()).then(function(plan){ mplan=plan; return crewMediaUpload(plan, fails); }).then(function(){
+  var p = crewMediaPlan(crewShareable()).then(function(plan){ mplan=plan; return crewMediaUpload(plan, fails); }).then(function(){ return crewTokFill(crewShareable()); }).then(function(){
     crewShareable().forEach(function(j){ var s=crewPayload(j), h=crewHash(s); if(force || pub[j.id]!==h) todo.push({j:j, s:s, h:h}); });
     crew.sync.prog=null; crew.sync.msg = todo.length? "Sharing "+todo.length+" job"+(todo.length>1?"s":"")+"…" : "Up to date"; crewRefresh();
   });
@@ -11321,7 +11323,7 @@ function crewMediaUpOne(t, plan){
       return F.uploadBytes(F.sref(FB.st, crewMediaPath(t.jobId, m.id, t.v, false)), fb, meta)
         .then(function(){ return F.uploadBytes(F.sref(FB.st, crewMediaPath(t.jobId, m.id, t.v, true)), tb, meta); })
         .then(function(){ var all=crew.st.media||(crew.st.media={}), h=all[t.jobId]||(all[t.jobId]={}); h[m.id]=t.v; crewSave();
-          if(t.old && t.old!==t.v) plan.del.push({jobId:t.jobId, id:m.id, v:t.old}); });
+          if(t.old && t.old!==t.v) plan.del.push({jobId:t.jobId, id:m.id, v:t.old}); return crewTokOne(t.jobId, m.id, t.v); });
     }); });
   });
 }
@@ -11364,10 +11366,50 @@ function crewGetPhoto(pid){
   var pr = open.then(function(c){
     return (c? c.match(key).catch(function(){ return null; }) : Promise.resolve(null)).then(function(r){
       if(r) return r.blob();
-      return crewTimeout(FB.F.getBlob(FB.F.sref(FB.st, path)), 30000).then(crewCheckPicture).then(function(b){ if(c) c.put(key, new Response(b, {headers:{"Content-Type":"image/jpeg"}})).catch(function(){}); return b; });
+      return crewTimeout(FB.F.getBlob(FB.F.sref(FB.st, path)), 12000).then(crewCheckPicture).then(function(b){ if(c) c.put(key, new Response(b, {headers:{"Content-Type":"image/jpeg"}})).catch(function(){}); return b; });
     });
-  }).then(function(b){ delete crew.picFail[pid]; return b; }).catch(function(e){ delete crewBlobP[path]; crew.photoErr=crewPicWhy(e); crew.picFail[pid]=crew.photoErr; crew.picFailAt=Date.now(); crewPhotoErrShow(); return null; });   // v2.9.19: say why, don't just stay blank
+  }).then(function(b){ delete crew.picFail[pid]; return b; }).catch(function(e){ delete crewBlobP[path]; crew.photoErr=crewPicWhy(e); crew.picFail[pid]=crew.photoErr; crew.picFailAt=Date.now(); crewPhotoErrShow(); return null; });
   crewBlobP[path]=pr; return pr;
+}
+/* v2.9.21: a download URL (token already on the job, or a short metadata call) → plain <img src>. No CORS XHR for the pixels. getBlob is the fallback. */
+function stApiBase(){
+  var emu=window.__TJL_FB_EMU, bucket=(FB.app&&FB.app.options&&FB.app.options.storageBucket)||(FB_CONFIG&&FB_CONFIG.storageBucket)||"";
+  return (emu&&emu.st? "http://"+emu.host+":"+emu.st : "https://firebasestorage.googleapis.com")+"/v0/b/"+bucket+"/o/";
+}
+function stObj(path){ return stApiBase()+encodeURIComponent(path); }
+function stUrlFromTok(path, tok){ return tok? stObj(path)+"?alt=media&token="+encodeURIComponent(tok) : ""; }
+function stHeaders(){ if(!FB.user||!FB.user.getIdToken) return Promise.resolve({}); return FB.user.getIdToken().then(function(t){ return {Authorization:"Bearer "+t}; }); }
+function stDownloadUrl(path, ms){
+  return stHeaders().then(function(h){ return crewTimeout(fetch(stObj(path), {headers:h}), ms||8000).then(function(r){
+    if(!r.ok){ var e=new Error("Storage said "+r.status); e.http=r.status; e.code=r.status===404? "storage/object-not-found" : r.status===401||r.status===403? "storage/unauthorized" : "storage/http-"+r.status; throw e; }
+    return r.json();
+  }).then(function(meta){ var tok=String(meta.downloadTokens||"").split(",")[0]; if(!tok){ var e=new Error("no download token"); e.code="no-token"; throw e; } return stUrlFromTok(path, tok); }); });
+}
+function crewTokPull(u){ var m=/[?&]token=([^&]+)/.exec(u||""); return m? decodeURIComponent(m[1]) : ""; }
+function crewTokOne(jobId, id, v){
+  return stDownloadUrl(crewMediaPath(jobId, id, v, false), 8000).then(function(uf){
+    return stDownloadUrl(crewMediaPath(jobId, id, v, true), 8000).then(function(ut){
+      var all=crew.st.tok||(crew.st.tok={}), h=all[jobId]||(all[jobId]={}); h[id]={f:crewTokPull(uf), t:crewTokPull(ut)}; crewSave();
+    });
+  }).catch(function(){});
+}
+function crewTokFill(jobs){
+  if(!FB.st || !FB.user) return Promise.resolve();
+  var tasks=[];
+  jobs.forEach(function(j){ var have=(crew.st.media||{})[j.id]||{}, haveT=(crew.st.tok||{})[j.id]||{};
+    Object.keys(have).forEach(function(id){ if(!(haveT[id] && haveT[id].f)) tasks.push({jobId:j.id, id:id, v:have[id]}); }); });
+  if(!tasks.length) return Promise.resolve();
+  crew.sync.msg="Preparing pictures for the crew…"; crewRefresh();
+  return tasks.reduce(function(p, t){ return p.then(function(){ return crewTokOne(t.jobId, t.id, t.v); }); }, Promise.resolve());
+}
+function crewPhotoSrc(pid){
+  pid=String(pid||""); var th=pid.slice(0,2)==="t:", id=th? pid.slice(2) : pid, f=crewMediaFind(id);
+  if(!f) return Promise.resolve("");
+  var path=crewMediaPath(f.jobId, id, f.v, th), j=getJob(f.jobId), tok=j && j._mediaTok && j._mediaTok[id], t=tok && (th? tok.t : tok.f);
+  var urlP = t? Promise.resolve(stUrlFromTok(path, t)) : stDownloadUrl(path, 8000);
+  return urlP.then(function(u){ delete crew.picFail[pid]; return u; }).catch(function(){
+    return crewGetPhoto(pid).then(function(b){ return b? blobToDataUrl(b).then(function(u){ return u; }) : ""; });  // data URL also avoids a second CORS XHR if we already have the blob
+  }).catch(function(e){ crew.photoErr=crewPicWhy(e); crew.picFail[pid]=crew.photoErr; crew.picFailAt=Date.now(); crewPhotoErrShow(); return ""; });
 }
 function crewTimeout(p, ms){ return new Promise(function(res, rej){ var t=setTimeout(function(){ var e=new Error("timed out after "+Math.round(ms/1000)+" s"); e.code="timeout"; rej(e); }, ms); p.then(function(v){ clearTimeout(t); res(v); }, function(e){ clearTimeout(t); rej(e); }); }); }
 function crewCheckPicture(b){   // v2.9.20: a file that isn't a real picture is reported, not shown as a broken box
@@ -11381,8 +11423,10 @@ function crewPicWhy(e){
   var code=String((e && (e.code||e.name))||""), msg=String((e && e.message)||e||"");
   if(/unauthorized|permission|403|forbidden/i.test(code+" "+msg)) return "not allowed (Storage refused this account)";
   if(/object-not-found|404/i.test(code+" "+msg)) return "file not found in Storage";
-  if(/timeout/i.test(code+" "+msg)) return "timed out — slow or no signal";
-  if(/retry-limit|network|unavailable|failed to fetch/i.test(code+" "+msg)) return "no signal / network error";
+  var http=e && e.http, all=code+" "+msg+" "+(http||"");
+  if(http) return "Storage error "+http+(http==412||http==503? " (Storage couldn’t check crew access in Firestore — grant Firebase Rules Firestore Service Agent in Google Cloud IAM)" : "");
+  if(/timeout/i.test(all)) return navigator.onLine? "Storage never answered. If this keeps happening, check the Storage → Firestore permission in Google Cloud (Firebase Rules Firestore Service Agent), or try Sync now in the main app so pictures can load by a simple image link." : "timed out — no signal";
+  if(/retry-limit|network|unavailable|failed to fetch/i.test(all)) return navigator.onLine? "Storage never answered. If this keeps happening, check the Storage → Firestore permission in Google Cloud (Firebase Rules Firestore Service Agent), or try Sync now in the main app so pictures can load by a simple image link." : "no signal / network error";
   if(/not-a-picture/i.test(code)) return msg;
   return (code? code.replace(/^storage\//,"")+": " : "")+msg.replace(/^Firebase Storage:\s*/,"").slice(0,110);
 }

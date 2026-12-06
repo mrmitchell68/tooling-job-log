@@ -22,8 +22,9 @@ function owTile(im, why){   // v2.9.20: say it on the picture itself
   var t=$("#owPhotoErr"); if(t) t.innerHTML='<b>⚠ Allen’s pictures can’t be opened:</b> '+H(why)+' <button class="btn ghost" data-act="owRetry" style="margin-top:6px">Try again</button>';
 }
 function owShow(im, u, id){
-  im.onerror=function(){ im.onerror=null; delete D.owFail[id]; D.owFail[id]="the picture file is damaged"; owTile(im, D.owFail[id]); };
-  im.onload=function(){ var b=im.closest("button, .vi"); if(b){ b.classList.remove("owload"); } };
+  var timer=setTimeout(function(){ if(im.onerror) im.onerror(); }, 15000);
+  im.onerror=function(){ im.onerror=null; clearTimeout(timer); var why=navigator.onLine? "the picture didn’t load (no image from Storage). Try Sync now in the main app, or check the Storage → Firestore permission in Google Cloud." : "the picture didn’t load (no signal)"; D.owFail[id]=why; D.photoErr=why; D.owFailAt=Date.now(); owTile(im, why); };
+  im.onload=function(){ clearTimeout(timer); var b=im.closest("button, .vi"); if(b){ b.classList.remove("owload"); } };
   im.src=u;
 }
 function hydrate(root){ $$("img[data-blob]", root||document).forEach(function(im){ var id=im.getAttribute("data-blob"); if(!id){ return; }
