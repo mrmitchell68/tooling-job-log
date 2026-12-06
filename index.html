@@ -98,6 +98,36 @@ button{cursor:pointer}
 .star{width:44px;height:44px;border:0;background:none;font-size:22px;color:var(--text-faint);padding:0}
 .star.on{color:var(--accent)}
 .empty{text-align:center;color:var(--text-dim);padding:48px 16px}
+.ci-dot{position:absolute;top:6px;right:6px;width:9px;height:9px;border-radius:50%;background:#e07a1f}
+.iconbtn{position:relative}
+.ci-row{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--border)}
+.ci-row:first-child{border-top:0}
+.ci-row.off{opacity:.55}
+.ci-row b{font-size:15px}
+.ci-t{display:inline-block;margin-left:6px;font-size:12px;font-weight:700;padding:1px 7px;border-radius:999px}
+.ci-t.fill{background:var(--good-dim);color:var(--good)} .ci-t.same{background:var(--surface-2);color:var(--text-dim)} .ci-t.conf{background:var(--warn-dim);color:var(--warn)}
+.ci-nv{margin-top:3px;font-weight:700;white-space:pre-wrap;overflow-wrap:anywhere}
+.ci-nv.lo,.ci-ov .lo{color:#b85c00}
+.ci-lo{margin-top:4px;font-size:13px;color:#b85c00;font-weight:600}
+.ci-ov{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+.ci-ov>div{border:2px solid var(--border);border-radius:10px;padding:6px 8px;font-weight:700;overflow-wrap:anywhere;white-space:pre-wrap}
+.ci-ov small{display:block;font-size:11px;font-weight:700;color:var(--text-dim);text-transform:uppercase}
+.ci-ov .k{border-color:var(--primary);background:var(--primary-dim)} .ci-ov .x{text-decoration:line-through;opacity:.6}
+.ci-seg{grid-template-columns:1fr 1fr;margin-top:6px}
+.ci-seg button.sel{background:var(--primary);border-color:var(--primary);color:var(--primary-ink)}
+.ci-ck{display:flex;gap:6px;align-items:center;margin-top:4px;font-size:14px}
+.ci-ph{width:72px;height:72px;flex:none;border-radius:8px;overflow:hidden;background:var(--surface-2);display:flex;align-items:center;justify-content:center;font-size:11px}
+.ci-ph img{width:100%;height:100%;object-fit:cover}
+.ci-sw{flex:none;min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface);font-weight:700}
+.ci-sw.on{background:var(--good-dim);border-color:var(--good);color:var(--good)}
+.ci-tg{display:block;width:100%;text-align:left;padding:10px 12px;margin-top:6px;border:2px solid var(--border);border-radius:10px;background:var(--surface);font-size:15px}
+.ci-tg small{display:block;color:var(--text-dim);font-size:12.5px}
+.ci-tg.sel{border-color:var(--primary);background:var(--primary-dim)}
+.ci-match{margin-top:8px;font-size:14.5px}
+.ci-hd{font-size:16px}
+.banner.ci-ok{background:var(--good-dim);color:var(--good);border-color:transparent}
+.ci-chk{border:2px solid #e07a1f}
+
 .empty .big{font-size:40px}
 .fab{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom,0px));height:64px;min-width:64px;padding:0 22px;border-radius:32px;border:0;background:var(--primary);color:var(--primary-ink);font-size:18px;font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,.28);z-index:45;display:flex;align-items:center;gap:8px}
 .fab .plus{font-size:30px;line-height:1;margin-top:-2px}
@@ -892,6 +922,7 @@ body.crew-mode .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))
   <input type="file" id="inPhotoFiles" accept="image/*,application/pdf,.jpg,.jpeg,.png,.webp,.gif" multiple>
   <input type="file" id="inScanFiles" accept="image/*,application/pdf,.pdf,.jpg,.jpeg,.png,.webp" multiple>
   <input type="file" id="inImport" accept="application/json,.json">
+  <input type="file" id="inCrew" accept="application/json,.json,.tjlcrew">
   <input type="file" id="inPhotoRecovery" accept="application/json,.json">
   <input type="file" id="inLogo" accept="image/*">
   <input type="file" id="inSlRobot" accept="image/*">
@@ -902,7 +933,7 @@ body.crew-mode .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.9.15";
+var APP_VERSION = "2.9.16";
 // v2.9.9: the same code also runs the crew viewer (./crew/), view-only. CREW is set by crew/index.html before this script runs.
 var CREW = window.TJL_CREW===true;
 var ASSET = (typeof window.__TJL_ASSET_BASE==="string")? window.__TJL_ASSET_BASE : "";   // "../" in the crew viewer
@@ -1152,6 +1183,7 @@ function normalizeJob(j){
   hideLegacy(j);   // v2.9.15
   j.scanFiles = (Array.isArray(j.scanFiles)? j.scanFiles : []).filter(function(s){ return s && s.id; }).map(scanMetaCopy);
   j.machineSettings = msNormalize(j.machineSettings); // older jobs: empty machine settings
+  if(j.crewChecks!=null && !Array.isArray(j.crewChecks)) delete j.crewChecks; if(j.crewImported!=null && !Array.isArray(j.crewImported)) delete j.crewImported;   // v2.9.16 (absent on older jobs)
   return j;
 }
 function scanMetaCopy(s){ var o={id:s.id, name:s.name||"scan", type:s.type||"", bytes:s.bytes||0}; if(s.batch) o.batch=s.batch; if(s.at) o.at=s.at; if(s.docName) o.docName=s.docName; return o; }
@@ -5140,6 +5172,7 @@ function parseRoute(){
   if(p[0]==="templates" && p[1] && p[2]==="ms") return {view:"tplms", tid:decodeURIComponent(p[1])};
   if(p[0]==="templates") return {view:"templates"};
   if(p[0]==="settings") return {view:"settings"};
+  if(p[0]==="crew-inbox" && !CREW) return {view:"crewin", sub:p[1]||""};   // v2.9.16
   if(CREW && (p[0]==="jobs" || p[0]==="account")) return {view:p[0]};
   if(p[0]==="new") return {view:"list", openNew:true};
   return {view:"list"};
@@ -5165,7 +5198,7 @@ function render(){
   document.body.classList.toggle("setup", v==="setup");
   if(CREW) html=crewView(); else
   if(v==="detail") html=viewDetail(); else if(v==="setup") html=viewSetup(); else if(v==="log") html=viewLog(); else if(v==="slog") html=viewSlog(); else if(v==="drawings") html=viewDrawings(); else if(v==="photos") html=viewSpSec();
-  else if(v==="print") html=viewPrint(); else if(v==="arrange") html=viewArrange(); else if(v==="templates") html=viewTemplates(); else if(v==="tplms") html=viewTplMs(); else if(v==="settings") html=viewSettings();
+  else if(v==="print") html=viewPrint(); else if(v==="arrange") html=viewArrange(); else if(v==="templates") html=viewTemplates(); else if(v==="tplms") html=viewTplMs(); else if(v==="settings") html=viewSettings(); else if(v==="crewin") html=viewCrewIn();
   else html=viewList();
   $("app").innerHTML = html;
   $("app").querySelectorAll("textarea[data-auto]").forEach(autosize);
@@ -5248,7 +5281,7 @@ function backupDue(){
   return days>=14 ? days : 0;
 }
 function viewList(){
-  var right = '<button class="iconbtn" data-act="go" data-hash="#/templates" aria-label="Templates" title="Templates">📑</button>'+
+  var right = (CREW? '' : '<button class="iconbtn" data-act="go" data-hash="#/crew-inbox" aria-label="Crew inbox" title="Crew inbox">📥'+(CI.items.filter(function(x){ return !x.done; }).length? '<span class="ci-dot"></span>' : '')+'</button>')+'<button class="iconbtn" data-act="go" data-hash="#/templates" aria-label="Templates" title="Templates">📑</button>'+
               '<button class="iconbtn" data-act="go" data-hash="#/settings" aria-label="Backup & settings" title="Backup & settings">⚙️</button>';
   var h = '<div class="topbar no-print"><div class="tb-row"><div class="brand"><div class="eyebrow">Shop floor · v2</div><div class="title">Tooling Job Log</div></div>'+right+'</div>';
   h += '<div class="search"><span class="mag">🔍</span><input id="searchInput" type="search" enterkeyhint="search" autocomplete="off" placeholder="Tool #, customer, part, material, machine…" value="'+esc(state.search)+'">'+(state.search?'<button class="clr" data-act="clearSearch" aria-label="Clear">✕</button>':'')+'</div>';
@@ -5303,6 +5336,7 @@ function viewDetail(){
   h += '<div class="full" id="machBox">'+machBoxHtml(j, "job")+'</div>';
   h += '<div class="full"><span class="fl">Status</span><div class="seg">'+STATUSES.map(function(s){ return '<button class="'+s.k+(j.status===s.k?' sel':'')+'" data-act="setStatus" data-v="'+s.k+'">'+esc(s.label)+'</button>'; }).join("")+'</div></div>';
   h += '</div></div></div>';
+  if(!CREW) h += ciChecksHtml(j);   // v2.9.16 unsure crew values
   h += datalists();
   h += '<div id="pendingBox">'+pendingHtml(j)+'</div><div id="crewNotesBox">'+crewOwnerNotesHtml(j)+'</div><div id="missingBox"></div>';
   visSecs(j).forEach(function(s, si){ h += sectionHtml(j, s, si); });
@@ -5903,6 +5937,7 @@ function viewSettings(){
   h += '<button data-act="photoRecoveryCheck"><span class="ic">🔎</span><span>Check photo storage<small>Read-only count of present and missing image records</small></span></button>';
   h += '<button data-act="photoRecoveryPick"><span class="ic">🖼️</span><span>Recover missing photos only<small>Select a verified photo-recovery file; existing images and job details stay untouched</small></span></button>';
   h += '<button data-act="importPick"><span class="ic">📥</span><span>Import / merge a backup<small>Adds new jobs; newer copy wins for the same job</small></span></button>';
+  if(!CREW) h += '<button data-act="go" data-hash="#/crew-inbox"><span class="ic">👷</span><span>Crew inbox<small>Bring in values and setup photos the crew gathered</small></span></button>';
   if(origN) h += '<button data-act="forgetOriginals"><span class="ic">🧹</span><span>Forget kept originals ('+origN+')<small>Frees '+fmtBytes(origB)+'; cleaned-up photos can no longer be reverted</small></span></button>';
   h += '</div>';
   h += '</div></div>';
@@ -7951,9 +7986,11 @@ function importFile(file){
   setBusy("Reading backup…");
   file.text().then(function(txt){
     var o = JSON.parse(txt);
+    if(ciValid(o)){ var cn=ciAdd(o, "file"); return {crew:cn}; }   // v2.9.16: a crew file → Crew inbox, never merged as a backup
     if(!o || o.app!=="tooling-job-log" || !Array.isArray(o.jobs)) throw new Error("That file isn't a Tooling Job Log backup.");
     return mergeBackup(o);
   }).then(function(r){
+    if(r && r.crew!=null){ setBusy(null); go("#/crew-inbox"); showToast("That’s a crew file — it’s in the Crew inbox to review"); return; }
     setBusy(null); render(); askPersist();
     openModal({type:"info", title:"Import complete", html:'<dl class="kvlist"><dt>New jobs added</dt><dd>'+r.added+'</dd><dt>Jobs updated (newer copy)</dt><dd>'+r.updated+'</dd><dt>Skipped (yours is newer/same)</dt><dd>'+r.skipped+'</dd><dt>Templates added</dt><dd>'+r.tpl+'</dd><dt>Photos restored</dt><dd>'+r.photos+'</dd></dl>'});
   }).catch(function(e){ setBusy(null); showToast("Import failed: "+(e.message||e), {err:true}); });
@@ -10618,6 +10655,193 @@ function ceBgPhoto(f){
 }
 
 /* ---------- events ---------- */
+/* ---------- v2.9.16 Crew inbox: bring what the crew gathered (values, robot steps, setup photos) into the right job and section.
+   Source today: a crew file ("crew-bundle", made by the crew app's "Send to Allen"). Later the Firebase crew inbox feeds the SAME list (ciAdd).
+   Rules: match by tooling number / part number (leading zeros ignored) / description; empty boxes fill by themselves; a box that already has a
+   different value is shown old vs new and KEEPS the old one unless you pick the new one; nothing is ever deleted; unsure crew reads stay flagged. ---------- */
+var CI = {items:[]};
+var CI_PART_SECS = {moldInfo:1};
+var CI_SHEET = {part_number:{part:1}, part_name:{hdr:"partName"}, customer:{hdr:"customer"}, machine_no:{hdr:"press"},
+  color:{field:"color"}, material_common:{field:"material"}, cavities_no:{field:"cavities"}, machine_cycle:{field:"mach_cycle"}, date_recorded:{field:"date"}, dryer_temp:{field:"dryer"}};
+var CI_HDR = {toolNumber:"Tooling number", partName:"Part name / description", customer:"Customer", press:"Machine number", machineType:"Machine type"};
+function ciId(s){ return String(s||"").toLowerCase().replace(/\d+/g, function(d){ return d.replace(/^0+(?=\d)/,""); }).replace(/[\s\-_.\/#,:]+/g,""); }
+function ciSplitParts(s){ return String(s||"").split(/[,;\n]+|\s{2,}/).map(function(x){ return x.trim(); }).filter(Boolean); }
+function ciJobParts(j){ var h=bestField(j, "part_no"); return ciSplitParts(h && h.f.value); }
+function ciText(v){ return String(v==null? "" : v).trim(); }
+function ciSame(a, b){ return ciText(a).toLowerCase().replace(/\s+/g," ")===ciText(b).toLowerCase().replace(/\s+/g," "); }
+function ciValid(o){ return o && o.kind==="crew-bundle" && Array.isArray(o.jobs); }
+// add a bundle to the inbox (file now; Firebase later)
+function ciAdd(o, src){
+  if(!ciValid(o)) throw new Error("That file isn’t a crew file from the crew app.");
+  var n=0; o.jobs.forEach(function(cj){ if(!cj || typeof cj!=="object") return; cj.values=Array.isArray(cj.values)? cj.values : []; cj.photos=Array.isArray(cj.photos)? cj.photos : [];
+    var key=(cj.crewJobId||"")+"|"+(o.exportedAt||""); if(CI.items.some(function(x){ return x.key===key; })) return;
+    var it={key:key, cj:cj, blobs:o.blobs||{}, from:ciText(o.from)||"crew", demo:!!o.demo, src:src||"file", at:o.exportedAt||"", target:null, dec:{}, done:null};
+    var m=ciMatches(cj); it.target=m.length && m[0].sc>=2? m[0].job.id : "new"; CI.items.push(it); n++; });
+  return n;
+}
+function ciMatches(cj){
+  var tn=ciId(cj.toolNumber), pns=(cj.partNumbers||[]).map(ciId).filter(Boolean), ds=[cj.description, cj.partName].map(normKey).filter(Boolean);
+  return state.jobs.map(function(j){ var why=[], sc=0;
+    if(tn && ciId(j.toolNumber)===tn){ sc+=3; why.push("tooling number"); }
+    var jp=ciJobParts(j).map(ciId); if(pns.length && pns.some(function(p){ return jp.indexOf(p)>=0; })){ sc+=2; why.push("part number"); }
+    var dh=bestField(j, "description"), jd=[j.partName, dh && dh.f.value].map(normKey).filter(Boolean); if(ds.length && ds.some(function(d){ return jd.indexOf(d)>=0; })){ sc+=1; why.push("description"); }
+    return {job:j, sc:sc, why:why}; }).filter(function(m){ return m.sc>0; }).sort(function(a,b){ return b.sc-a.sc; });
+}
+// one plan row per box the crew filled.  st: fill (empty box) · add (adds to what's there) · same · conflict (box already has something else) · done (imported before)
+function ciPlan(it){
+  var cj=it.cj, j=it.target==="new"? null : getJob(it.target), out=[], seen={}, done=(j && j.crewImported)||[];
+  function meta(v){ return {lo:v && v.conf!=null && v.conf<0.6, checked:!!(v && v.checked), by:v && v.by || "", entryId:v && v.entryId || ""}; }
+  function push(o){ if(seen[o.id]) return; seen[o.id]=1; if(o.entryId && done.indexOf(o.entryId)>=0) o.st="done"; out.push(o); }
+  function scalar(id, sec, label, oldV, newV, apply, m){ newV=ciText(newV); if(!newV) return; oldV=ciText(oldV);
+    push(Object.assign({id:id, sec:sec, label:label, oldT:oldV, newT:newV, st:!oldV? "fill" : (ciSame(oldV,newV) || ((id==="hdr:toolNumber" || id==="hdr:press") && ciId(oldV)===ciId(newV)))? "same" : "conflict", apply:apply}, m||{})); }
+  // job header (who / which machine)
+  var hdr={toolNumber:cj.toolNumber, partName:cj.partName||cj.description, customer:cj.customer, press:cj.machineNumber, machineType:machTypeOf(cj.machineType)};
+  (cj.values||[]).forEach(function(v){ var k=String(v.key||"").split(":"); if(k[0]==="sheet" && CI_SHEET[k[1]] && CI_SHEET[k[1]].hdr && !ciText(hdr[CI_SHEET[k[1]].hdr])) hdr[CI_SHEET[k[1]].hdr]=v.text||v.value; });
+  Object.keys(CI_HDR).forEach(function(k){ scalar("hdr:"+k, "Job", CI_HDR[k], j? j[k] : "", hdr[k], function(J, nv){ if(k==="machineType") nv=machTypeOf(nv); if(J[k]) recordChange(J, CI_HDR[k], J[k], nv, ""); J[k]=nv; }); });
+  // part numbers: merged, never removed
+  var pns=(cj.partNumbers||[]).slice(); (cj.values||[]).forEach(function(v){ if(v.key==="sheet:part_number") pns=pns.concat(ciSplitParts(v.text||v.value)); });
+  var have=j? ciJobParts(j) : [], addP=[], hk={}; have.forEach(function(p){ hk[ciId(p)]=1; }); pns.forEach(function(p){ p=ciText(p); if(p && !hk[ciId(p)]){ hk[ciId(p)]=1; addP.push(p); } });
+  if(addP.length) push({id:"f:part_no", sec:ROLE_TITLES.partinfo, label:"Part number", oldT:have.join(", "), newT:have.concat(addP).join(", "), st:have.length? "add" : "fill",
+    apply:function(J){ var h=ciField(J, "part_no", "Part number", ""), cur=ciSplitParts(h.value), k2={}; cur.forEach(function(p){ k2[ciId(p)]=1; }); addP.forEach(function(p){ if(!k2[ciId(p)]) cur.push(p); }); h.value=cur.join(", "); }});
+  else if(pns.length) push({id:"f:part_no", sec:ROLE_TITLES.partinfo, label:"Part number", oldT:have.join(", "), newT:have.join(", "), st:"same"});
+  if(cj.description && normKey(cj.description)!==normKey(hdr.partName)){ var dh=j && bestField(j, "description"); scalar("f:description", ROLE_TITLES.partinfo, "Description", dh && dh.f.value, cj.description, function(J, nv){ ciSetField(J, "description", "Description", "", nv); }); }
+  // values the crew logged
+  (cj.values||[]).forEach(function(v){
+    var k=String(v.key||"").split(":"), src=k[0], pid=k.slice(1).join(":"), m=meta(v);
+    if(src==="ms" && MS_P[pid]){ var P=MS_P[pid], ov=j? msNormalize(j.machineSettings).rows[pid] : null, nv=v.value||{}; ov=ov||{vals:P.staged? ["","",""] : [""], extra:"", same:false};
+      var nvals=(Array.isArray(nv.vals)? nv.vals : []).map(ciText), oldTxt=msRowText(ov, P), newRow={vals:nvals, extra:ciText(nv.extra), same:!!nv.same}, newTxt=msRowText(newRow, P); if(!newTxt) return;
+      var anyFill=false, anyConf=false; (P.staged? [0,1,2] : [0]).forEach(function(s){ var a=ciText(ov.vals[s]), b=nvals[s]; if(!b) return; if(!a) anyFill=true; else if(!ciSame(a,b)) anyConf=true; });
+      if(P.staged && newRow.extra){ if(!ciText(ov.extra)) anyFill=true; else if(!ciSame(ov.extra, newRow.extra)) anyConf=true; }
+      if(P.check) { anyFill=!msIsCheckOn(ov.vals[0]) && msIsCheckOn(nvals[0]); anyConf=false; }
+      push(Object.assign({id:"ms:"+pid, sec:"Machine settings · "+P.sec.title, label:P.label, oldT:oldTxt, newT:newTxt, st:anyConf? "conflict" : anyFill? "fill" : "same", partial:anyConf && anyFill, ms:{id:pid, row:newRow}}, m)); return; }
+    if(src==="rb"){ var nr=v.value||{}, ev=j? rbEff(j, slRuns(j).length-1)[pid] : null, ax=[], cf=false, fl=false;
+      RB_AX.forEach(function(a){ var b=rbCleanVal((nr.v||{})[a]); if(!b) return; var o=ev && ev.v[a]? ev.v[a].v : ""; ax.push({a:a, o:o, n:b}); if(!o) fl=true; else if(!ciSame(o,b)) cf=true; });
+      if(!ax.length) return; var tx=function(list, w){ return list.filter(function(x){ return x[w]; }).map(function(x){ return RB_AXL[x.a]+" "+x[w]; }).join(" · "); };
+      push(Object.assign({id:"rb:"+pid, sec:"Robot program steps", label:"Step "+pid+(nr.t? " "+nr.t : (ev && ev.t? " "+ev.t : "")), oldT:tx(ax,"o"), newT:tx(ax,"n"), st:cf? "conflict" : fl? "fill" : "same", partial:cf && fl, rb:{n:pid, t:ciText(nr.t), ax:ax, oldT:ev && ev.t || ""}}, m)); return; }
+    if(src==="rbx"){ var x=v.value||{}, nm=ciText(x.name)||pid; scalar("x:robot:"+normKey(nm), "Robot — other parameters", nm, ciCustomOld(j, "Robot — other parameters", nm), [ciText(x.value), ciText(x.unit)].filter(Boolean).join(" "),
+      function(J, nvv){ ciSetCustom(J, "Robot — other parameters", nm, nvv); }, m); return; }
+    if(src==="msnotes"){ var add=ciText(v.value), on=j? ciText(msNormalize(j.machineSettings).notes) : ""; if(!add) return;
+      push(Object.assign({id:"msnotes", sec:"Machine settings", label:"Machine settings notes", oldT:on, newT:on.indexOf(add)>=0? on : (on? on+"\n" : "")+add, st:on.indexOf(add)>=0? "same" : on? "add" : "fill",
+        apply:function(J){ var ms=J.machineSettings=msNormalize(J.machineSettings), cur=ciText(ms.notes); if(cur.indexOf(add)<0) ms.notes=(cur? cur+"\n" : "")+add; }}, m)); return; }
+    if(src==="sheet"){ var map=CI_SHEET[pid]||{}, txt=ciText(v.text)||(typeof v.value==="string"? ciText(v.value) : ""); if(!txt || map.hdr || map.part) return;
+      var unit=ciText(v.unit), shown=txt+(unit && txt.indexOf(unit)<0? " "+unit : "");
+      if(map.field){ var fh=j && bestField(j, map.field), d=PARTINFO_DEFS.concat(SPEC_DEFS).filter(function(x){ return x[2]===map.field; })[0]||[v.label, unit, map.field];
+        scalar("f:"+map.field, ROLE_TITLES.partinfo, d[0], fh && (fh.f.value? fh.f.value+(fh.f.unit? " "+fh.f.unit : "") : ""), shown, function(J, nvv){ ciSetField(J, map.field, d[0], d[1], nvv); }, m); return; }
+      var secT=CI_PART_SECS[v.sec]? ROLE_TITLES.partinfo : (ciText(v.secTitle)||"Crew sheet values"), lab=ciText(v.label)||pid;
+      scalar("x:"+normKey(secT)+":"+normKey(lab), secT, lab, ciCustomOld(j, secT, lab), shown, function(J, nvv){ ciSetCustom(J, secT, lab, nvv); }, m); }
+  });
+  (cj.photos||[]).forEach(function(p, i){ var cat=SP_IDS[p.cat]? p.cat : ""; var at=(j && (j.photos||[]).some(function(x){ return x.crewEntry && x.crewEntry===p.entryId; }));
+    push({id:"ph:"+i, sec:"Setup photos", label:(cat? SP_IDS[cat].label+(cat==="other" && p.catLabel? " · "+p.catLabel : "") : "Uncategorized"), oldT:"", newT:ciText(p.caption)||"(no caption)", st:at? "done" : "add", photo:p, cat:cat, by:p.by||"", entryId:p.entryId||""}); });
+  return out;
+}
+function ciField(J, key, label, unit){ var h=bestField(J, key) || findField(J, null, label); if(h) return h.f;
+  var pi=secByRole(J, "partinfo"); if(!pi){ pi={id:uid(), type:"fields", role:"partinfo", title:ROLE_TITLES.partinfo, fields:[]}; J.sections.unshift(pi); }
+  var f=F(label, unit, key, ""); pi.fields.push(f); return f; }
+function ciSetField(J, key, label, unit, nv){ var f=ciField(J, key, label, unit), old=f.value? f.value+(f.unit? " "+f.unit : "") : "";
+  var m=unit && nv.slice(-unit.length-1)===" "+unit? nv.slice(0, -unit.length-1) : nv; if(old) recordChange(J, f.label||label, old, nv, ""); f.value=m; if(unit && !f.unit) f.unit=unit; }
+function ciCustomSec(J, title, make){ if(normKey(title)===normKey(ROLE_TITLES.partinfo)) return secByRole(J, "partinfo") || (make? (J.sections.unshift({id:uid(), type:"fields", role:"partinfo", title:ROLE_TITLES.partinfo, fields:[]}), J.sections[0]) : null);
+  var s=visSecs(J).filter(function(x){ return x.type==="fields" && normKey(x.title)===normKey(title); })[0]; if(s || !make) return s||null;
+  s={id:uid(), type:"fields", title:title, fields:[], crew:true}; var pi=J.sections.indexOf(secByRole(J, "partinfo")); J.sections.splice(pi>=0? pi+1 : 0, 0, s); return s; }
+function ciCustomOld(j, title, label){ if(!j) return ""; var s=ciCustomSec(j, title, false), f=s && (s.fields||[]).filter(function(x){ return normKey(x.label)===normKey(label); })[0]; return f? ciText(f.value)+(f.unit? " "+f.unit : "") : ""; }
+function ciSetCustom(J, title, label, nv){ var s=ciCustomSec(J, title, true), f=(s.fields||[]).filter(function(x){ return normKey(x.label)===normKey(label); })[0];
+  if(!f){ f=F(label, "", "", ""); s.fields.push(f); } var old=ciText(f.value)+(f.unit? " "+f.unit : ""); if(old) recordChange(J, label, old, nv, ""); f.value=nv; f.unit=""; }
+function ciUse(it, r){ if(r.st==="done" || r.st==="same") return false; var d=it.dec[r.id]; return d!=null? d : r.st!=="conflict"; }
+// write the chosen rows into the job (makes the job first when it's a new one)
+function ciApply(it){
+  var rows=ciPlan(it), J=it.target==="new"? null : getJob(it.target), isNew=!J, n=0, photos=0, checks=[], at=nowIso();
+  if(isNew){ J=normalizeJob(newJob({})); state.jobs.unshift(J); }
+  J.crewImported=Array.isArray(J.crewImported)? J.crewImported : []; J.crewChecks=Array.isArray(J.crewChecks)? J.crewChecks : [];
+  var Mrows=[], Msteps=[], q=Promise.resolve();
+  rows.forEach(function(r){
+    var use=ciUse(it, r); if(r.st==="done" || r.st==="same") return;
+    if(r.ms){ var P=MS_P[r.ms.id], ov=msNormalize(J.machineSettings).rows[r.ms.id]||{vals:P.staged? ["","",""] : [""], extra:"", same:false}, nv=r.ms.row, vals=[], chg=false;
+      (P.staged? [0,1,2] : [0]).forEach(function(s){ var a=ciText(ov.vals[s]), b=ciText(nv.vals[s]); vals[s]=(b && (!a || use))? b : a; if(vals[s]!==a) chg=true; });
+      var ex=ciText(ov.extra); if(P.staged && nv.extra && (!ex || use)){ if(ex!==nv.extra) chg=true; ex=nv.extra; }
+      if(P.check){ vals=[msIsCheckOn(nv.vals[0]) || msIsCheckOn(ov.vals[0])? "yes" : ""]; chg=vals[0]!==ciText(ov.vals[0]); }
+      if(!chg) return; Mrows.push({id:r.ms.id, selected:true, state:"read", vals:vals, extra:ex, same:P.staged && (use? nv.same : ov.same), conf:1}); n++; ciFlag(r, J, checks, at); ciMark(J, r); return; }
+    if(r.rb){ var v={}, any=false; r.rb.ax.forEach(function(x){ if(!x.o || (use && !ciSame(x.o, x.n))){ v[x.a]=x.n; any=true; } });
+      if(!any) return; Msteps.push({n:r.rb.n, t:r.rb.oldT? "" : r.rb.t, selected:true, vals:v}); n++; ciFlag(r, J, checks, at); ciMark(J, r); return; }
+    if(r.photo){ if(!use) return; var p=r.photo, du=it.blobs[p.file];
+      if(!du) return; q=q.then(function(){ return dataUrlToBlob(du).then(compressPhoto).then(function(c){ var id=uid(); return putPhoto(id, c.blob).then(function(){
+        var rec={id:id, label:ciText(p.caption), addedAt:nowIso(), bytes:c.blob.size, w:c.w, h:c.h, from:"crew", by:ciText(p.by), crewEntry:p.entryId||""}; if(r.cat){ rec.cat=r.cat; if(r.cat==="other" && p.catLabel) rec.catLabel=ciText(p.catLabel); }
+        J.photos.push(rec); photos++; ciMark(J, r); }); }); }); return; }
+    if(!use || !r.apply) return; r.apply(J, r.newT); n++; ciFlag(r, J, checks, at); ciMark(J, r);
+  });
+  if(Mrows.length || Msteps.length){ var M={rows:Mrows, robot:{steps:Msteps}, screenIds:[{id:"crew", title:"Crew import"+(it.from? " · "+it.from : "")}]};
+    var keep=state.scanTarget; state.scanTarget=isNew? {newJob:true} : null; msApplyReview(J, M, []); state.scanTarget=keep;
+    var run=slLogReview(J, M, true); if(run) run.note=("Imported from the crew"+(it.from? " ("+it.from+")" : "")+" "+todayStr()).slice(0,500); }
+  return q.then(function(){
+    J.crewChecks=J.crewChecks.concat(checks); if(J.crewImported.length>3000) J.crewImported=J.crewImported.slice(-3000);
+    touch(J); saveJobs(); it.done={jobId:J.id, n:n, photos:photos, isNew:isNew, at:at}; return it.done; });
+}
+function ciMark(J, r){ if(r.entryId && J.crewImported.indexOf(r.entryId)<0) J.crewImported.push(r.entryId); }
+function ciFlag(r, J, checks, at){ if(!r.lo) return; checks.push({id:uid(), at:at, where:r.sec, label:r.label, value:r.newT, by:r.by||"", checked:!!r.checked}); }
+/* ---------- screens ---------- */
+function ciStLabel(r, use){ return r.st==="fill"? '<span class="ci-t fill">Fills an empty box</span>' : r.st==="add"? '<span class="ci-t fill">Adds</span>' : r.st==="same"? '<span class="ci-t same">Same as yours</span>' : r.st==="done"? '<span class="ci-t same">Already imported</span>'
+  : '<span class="ci-t conf">Different from yours'+(r.partial? ' · empty boxes still fill' : '')+'</span>'; }
+function ciRowHtml(it, r){
+  var use=ciUse(it, r), lo=r.lo? '<div class="ci-lo">🟠 The crew’s reader wasn’t sure'+(r.checked? ' — the crew checked it against the screen' : '')+'. It stays flagged on the job until you check it.</div>' : '';
+  var by=r.by? '<span class="faint"> · '+esc(r.by)+'</span>' : '';
+  if(r.photo){ var du=it.blobs[r.photo.file]; return '<div class="ci-row'+(r.st==="done"? ' off' : '')+'"><div class="ci-ph">'+(du? '<img src="'+esc(du)+'" alt="">' : '<span>no photo</span>')+'</div><div class="grow"><b>'+esc(r.label)+'</b>'+by+'<div>“'+esc(r.newT)+'”</div>'+ciStLabel(r)+'</div>'+
+    (r.st==="done"? '' : '<button class="ci-sw'+(use? ' on' : '')+'" data-act="ciDec" data-k="'+esc(r.id)+'" aria-pressed="'+use+'">'+(use? 'Add ✓' : 'Skip')+'</button>')+'</div>'; }
+  var h='<div class="ci-row'+(r.st==="same"||r.st==="done"? ' off' : '')+(r.st==="conflict"? ' conf' : '')+'"><div class="grow"><b>'+esc(r.label)+'</b>'+by+ciStLabel(r);
+  if(r.st==="conflict") h+='<div class="ci-ov"><div class="'+(use? 'x' : 'k')+'"><small>Yours</small>'+esc(r.oldT)+'</div><div class="'+(use? 'k' : 'x')+(r.lo? ' lo' : '')+'"><small>Crew</small>'+esc(r.newT)+'</div></div>'+
+    '<div class="seg ci-seg"><button class="'+(!use? 'sel' : '')+'" data-act="ciDec" data-k="'+esc(r.id)+'" data-v="0">Keep yours</button><button class="'+(use? 'sel' : '')+'" data-act="ciDec" data-k="'+esc(r.id)+'" data-v="1">Use crew’s</button></div>';
+  else h+='<div class="ci-nv'+(r.lo? ' lo' : '')+'">'+esc(r.newT)+'</div>'+(r.st==="fill"||r.st==="add"? '<label class="ci-ck"><input type="checkbox" data-cichk="'+esc(r.id)+'"'+(use? ' checked' : '')+'> Bring this in</label>' : '');
+  return h+lo+'</div></div>';
+}
+function viewCrewIn(){
+  var sub=state.route.sub;
+  if(sub!=="" && CI.items[+sub]) return viewCrewReview(CI.items[+sub], +sub);
+  var h=topbar(backBtn("#/","Jobs"), "Crew inbox", "Bring in what the crew gathered", "");
+  h+='<div class="card"><div class="card-bd"><p style="margin:0 0 8px">The crew taps <b>Send to Allen</b> in the crew app and sends you the file (text, email or Drive). Open it here. Each job is matched to yours by tooling number, part number (leading zeros don’t matter) and description — or you start a new job. You see every value before it goes in.</p>'+
+    '<button class="btn primary" data-act="ciPick">📥 Open a crew file</button><p class="faint" style="margin:8px 0 0">Empty boxes fill in by themselves. If your job already has a different value you choose; it keeps yours unless you pick the crew’s. Nothing is deleted. Back up first if you’re unsure.</p></div></div>';
+  if(!CI.items.length) h+='<div class="empty"><div style="font-size:34px">📭</div>Nothing waiting. Open a crew file to start.</div>';
+  CI.items.forEach(function(it, i){ var cj=it.cj, rows=ciPlan(it), todo=rows.filter(function(r){ return r.st!=="same" && r.st!=="done"; }), lo=rows.filter(function(r){ return r.lo && r.st!=="same" && r.st!=="done"; }).length, cf=rows.filter(function(r){ return r.st==="conflict"; }).length;
+    var tj=it.target==="new"? null : getJob(it.target), m=ciMatches(cj)[0];
+    h+='<div class="card ci-card"><div class="card-bd"><div class="ci-hd"><b>'+esc(cj.toolNumber||"No tooling number")+'</b> · '+esc(cj.partName||cj.description||"")+'</div><div class="faint">'+esc([(cj.partNumbers||[]).join(", "), cj.customer, cj.machineType? cj.machineType+" "+(cj.machineNumber||"") : (cj.machineNumber? "Machine "+cj.machineNumber : "")].filter(Boolean).join(" · "))+'</div>'+
+      '<div class="faint">From '+esc(it.from)+(it.demo? ' (sample data)' : '')+(it.at? ' · '+esc(fmtDate(it.at)) : '')+'</div>'+
+      (it.done? '<div class="banner ci-ok" style="margin-top:8px"><span>✓</span><span class="grow">Imported '+it.done.n+' value'+(it.done.n===1?'':'s')+' and '+it.done.photos+' photo'+(it.done.photos===1?'':'s')+' into '+(it.done.isNew? 'a new job' : 'the job')+'.</span><button class="btn ghost" data-act="go" data-hash="#/job/'+esc(it.done.jobId)+'">Open</button></div>'
+       : '<div class="ci-match">'+(tj? '🔗 Goes into <b>'+esc(jobTitle(tj))+'</b>'+(m && m.job===tj? ' — same '+esc(m.why.join(" and ")) : '') : m? '➕ New job · <span style="color:var(--warn)">possible match: '+esc(jobTitle(m.job))+' (same '+esc(m.why.join(", "))+')</span>' : '➕ No match — starts a new job')+'</div>'+
+         '<div class="faint">'+todo.length+' to bring in'+(cf? ' · '+cf+' different from yours' : '')+(lo? ' · <span style="color:#b85c00">🟠 '+lo+' unsure</span>' : '')+'</div>'+
+         '<div class="btnrow" style="margin-top:8px"><button class="btn primary" data-act="go" data-hash="#/crew-inbox/'+i+'">Review ›</button><button class="btn ghost" data-act="ciDrop" data-i="'+i+'">Remove</button></div>')+'</div></div>'; });
+  h+='<p class="faint" style="margin:12px 4px">Coming later: once crew sharing is switched on, crew entries arrive in this inbox by themselves — same review.</p>';
+  return h;
+}
+function viewCrewReview(it, i){
+  var cj=it.cj, rows=ciPlan(it), ms=ciMatches(cj), tj=it.target==="new"? null : getJob(it.target);
+  var h=topbar(backBtn("#/crew-inbox","Crew inbox"), cj.toolNumber||"Crew job", "Review before it goes in", "");
+  if(it.done) return h+'<div class="banner ci-ok"><span>✓</span><span class="grow">Already imported.</span><button class="btn ghost" data-act="go" data-hash="#/job/'+esc(it.done.jobId)+'">Open job</button></div>';
+  h+='<div class="card"><div class="sec-hd"><h2>Which job?</h2></div><div class="card-bd">';
+  ms.slice(0,4).forEach(function(m){ h+='<button class="ci-tg'+(it.target===m.job.id? ' sel' : '')+'" data-act="ciTarget" data-t="'+esc(m.job.id)+'"><b>'+esc(jobTitle(m.job))+'</b> '+esc(m.job.partName||"")+'<small>Same '+esc(m.why.join(", "))+'</small></button>'; });
+  h+='<button class="ci-tg'+(it.target==="new"? ' sel' : '')+'" data-act="ciTarget" data-t="new"><b>➕ Start a new job</b><small>'+esc([cj.toolNumber, cj.partName].filter(Boolean).join(" · ")||"from the crew’s details")+'</small></button>';
+  if(!ms.length) h+='<p class="faint" style="margin:6px 0 0">No job with this tooling number, part number or description.</p>';
+  else if(it.target==="new") h+='<p style="color:var(--warn);margin:6px 0 0">⚠ A job with the same '+esc(ms[0].why.join(", "))+' already exists. Starting a new one makes two jobs.</p>';
+  h+='</div></div>';
+  var groups={}, order=[]; rows.forEach(function(r){ if(!groups[r.sec]){ groups[r.sec]=[]; order.push(r.sec); } groups[r.sec].push(r); });
+  order.forEach(function(s){ h+='<div class="card"><div class="sec-hd"><h2>'+esc(s)+'</h2></div><div class="card-bd">'+groups[s].map(function(r){ return ciRowHtml(it, r); }).join("")+'</div></div>'; });
+  var n=rows.filter(function(r){ return ciUse(it, r); }).length;
+  h+='<div class="btnrow" style="margin:14px 0 30px"><button class="btn ghost" data-act="go" data-hash="#/crew-inbox">Back</button><button class="btn primary" data-act="ciImport" data-i="'+i+'"'+(n? '' : ' disabled')+'>'+(it.target==="new"? 'Create job · ' : 'Import ')+n+' item'+(n===1?'':'s')+'</button></div>';
+  return h;
+}
+function ciChecksHtml(j){ var L=Array.isArray(j.crewChecks)? j.crewChecks : []; if(!L.length) return "";
+  return '<section class="card ci-chk"><div class="sec-hd"><h2>🟠 Crew values to check</h2><span class="meta">'+L.length+'</span></div><div class="card-bd"><p class="faint" style="margin:0 0 6px">The crew’s reader wasn’t sure about these. Compare with the machine, fix the value if needed, then tap Checked.</p>'+
+    L.map(function(c){ return '<div class="ci-row"><div class="grow"><b>'+esc(c.label)+'</b> <span class="faint">· '+esc(c.where)+'</span><div class="ci-nv lo">'+esc(c.value)+'</div><small class="faint">'+esc([c.by? "From "+c.by : "", c.checked? "crew checked it" : "", fmtDate(c.at)].filter(Boolean).join(" · "))+'</small></div><button class="btn ghost" data-act="ciChecked" data-id="'+esc(c.id)+'">Checked ✓</button></div>'; }).join("")+'</div></section>'; }
+function ciOpenFile(file){
+  setBusy("Reading crew file…");
+  file.text().then(function(t){ var o=JSON.parse(t); return ciAdd(o, "file"); }).then(function(n){ setBusy(null); if(state.route.view!=="crewin") go("#/crew-inbox"); else render(); showToast(n? n+" crew job"+(n>1?"s":"")+" ready to review" : "Those crew jobs are already in the inbox"); })
+    .catch(function(e){ setBusy(null); showToast("Couldn’t open: "+(e && e.message || e), {err:true}); });
+}
+ACT.ciPick = function(){ $("inCrew").click(); };
+ACT.ciDrop = function(t){ CI.items.splice(+t.getAttribute("data-i"), 1); render(); };
+ACT.ciTarget = function(t){ var it=CI.items[+state.route.sub]; if(!it) return; it.target=t.getAttribute("data-t"); it.dec={}; render(); };
+ACT.ciDec = function(t){ var it=CI.items[+state.route.sub]; if(!it) return; var k=t.getAttribute("data-k"), r=ciPlan(it).filter(function(x){ return x.id===k; })[0]; if(!r) return;
+  it.dec[k]=t.hasAttribute("data-v")? t.getAttribute("data-v")==="1" : !ciUse(it, r); var y=window.scrollY; render(); window.scrollTo(0, y); };
+ACT.ciImport = function(t){ var it=CI.items[+t.getAttribute("data-i")]; if(!it || it.done) return; setBusy("Bringing it in…");
+  ciApply(it).then(function(d){ setBusy(null); askPersist(); showToast((d.isNew? "New job created · " : "")+d.n+" value"+(d.n===1?"":"s")+" and "+d.photos+" photo"+(d.photos===1?"":"s")+" brought in"); go("#/job/"+d.jobId); })
+    .catch(function(e){ setBusy(null); saveJobs(); showToast("Import stopped: "+(e && e.message || e), {err:true}); render(); }); };
+ACT.ciChecked = function(t){ var j=curJob(); if(!j) return; var id=t.getAttribute("data-id"); j.crewChecks=(j.crewChecks||[]).filter(function(c){ return c.id!==id; }); touch(j); saveJobs(); render(); };
+
 document.addEventListener("click", function(e){
   if(e.target.id==="scrim"){ closeModal(); return; }
   var t = e.target.closest("[data-act]"); if(!t) return;
@@ -10669,6 +10893,7 @@ document.addEventListener("input", function(e){
 });
 document.addEventListener("change", function(e){
   var t=e.target, j=curJob();
+  if(t.hasAttribute && t.hasAttribute("data-cichk")){ var cit=CI.items[+state.route.sub]; if(cit){ cit.dec[t.getAttribute("data-cichk")]=t.checked; var yy=window.scrollY; render(); window.scrollTo(0,yy); } return; }
   if(t.id==="slSave" && state.modal){ state.modal.slSave=t.checked; rvRerender(); return; }
   if((t.name==="slRun" || t.name==="slRobRun" || t.name==="rbRun") && state.modal){ state.modal.slNew=t.value==="new"; return; }
   if(t.hasAttribute && t.hasAttribute("data-slnote")){ var sr=j && slFind(j, t.getAttribute("data-slnote")); if(sr){ sr.note=String(t.value||"").trim().slice(0,500); touch(j); saveJobs(); } return; }
@@ -10712,6 +10937,7 @@ $("inReplace").addEventListener("change", function(){ var f=this.files[0]; this.
 $("inCleanBg").addEventListener("change", function(){ var f=this.files[0]; this.value=""; if(f) ceBgPhoto(f); });
 $("inPhotoRecovery").addEventListener("change", function(){ var f=this.files[0]; this.value=""; if(f) prRecover(f); });
 $("inImport").addEventListener("change", function(){ var f=this.files[0]; this.value=""; if(f) importFile(f); });
+$("inCrew").addEventListener("change", function(){ var f=this.files[0]; this.value=""; if(f) ciOpenFile(f); });
 $("inDrawing").addEventListener("change", function(){ var f=Array.prototype.slice.call(this.files||[]); this.value=""; if(f.length) dwAddFiles(f); });
 $("inSlRobot").addEventListener("change", function(){ var f=Array.prototype.slice.call(this.files); this.value=""; takeImageFiles(f).then(function(imgs){ if(imgs[0]) slRobotRead(imgs[0]); }); });
 $("inLogo").addEventListener("change", function(){ var f=this.files[0]; this.value=""; if(!f) return; compressLogo(f).then(function(u){ state.meta.brand=state.meta.brand||{}; state.meta.brand.logo=u; if(saveMeta()!==false){ render(); showToast("Logo saved ("+fmtBytes(Math.round(u.length*0.75))+")"); } }).catch(function(e){ showToast("Logo failed: "+(e.message||e), {err:true}); }); });

@@ -91,6 +91,7 @@ function after(){
 function jobsList(){
   var own=D.isOwner();
   var h='<input class="search" type="search" placeholder="Search tooling #, part, customer, machine…" value="'+H(S.q)+'" data-in="q">';
+  if(own) h+='<div class="btnrow" style="margin-top:10px"><button class="btn ghost" data-act="sendAllen" data-id="">📤 Send all accepted work to Allen’s main app</button></div>';
   if(!own) h+='<div class="banner info"><span class="bi">👥</span><div>These jobs are shared with the whole crew. What you log goes to Allen as a dated entry; nothing changes in his job until he accepts it.</div></div>';
   return h+'<div id="jobList">'+jobCards()+'</div><div style="height:70px"></div>';
 }
@@ -311,6 +312,7 @@ function overview(j){
   Object.keys(by).forEach(function(u){ h+='<div class="kv"><span class="l">Entries by '+H(uname(u))+'</span><span class="v">'+by[u]+'</span></div>'; });
   h+='</div></div>';
   if(pend.length) h+='<div class="btnrow" style="margin-top:10px"><button class="btn primary" data-act="tab" data-t="feed">Review '+pend.length+' waiting →</button></div>';
+  if(D.isOwner() && j.status!=="new" && j.status!=="rejected") h+='<div class="btnrow" style="margin-top:10px"><button class="btn ghost" data-act="sendAllen" data-id="'+j.id+'">📤 Send to Allen’s main app</button></div><div class="hint">Packs the accepted values and photos into one crew file. Open it in the main app → 📥 Crew inbox.</div>';
   h+='<div class="fl">Photo checklist</div>'+tiles(j, true);
   var recent=D.db.entries.filter(function(e){ return e.jobId===j.id && e.status!=="deleted"; }).sort(function(a,b){ return b.at-a.at; }).slice(0,3);
   if(recent.length){ h+='<div class="fl">Latest</div>'; recent.forEach(function(e){ h+=entryCard(e, false); }); }
@@ -430,6 +432,41 @@ function makePdf(j){
     while(y<cv.height){ var h=nextEnd(y)-y, c=document.createElement("canvas"); c.width=cv.width; c.height=h; var g=c.getContext("2d"); g.fillStyle="#fff"; g.fillRect(0,0,c.width,h); g.drawImage(cv, 0, y, cv.width, h, 0, 0, cv.width, h);
       if(!first) pdf.addPage(); pdf.addImage(c.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, pw, h*ratio); first=false; y+=h; if(cv.height-y<40) break; }
     return pdf.output("blob"); }, function(e){ host.remove(); throw e; });
+}
+/* v2.9.16 — "Send to Allen": the ACCEPTED crew entries (latest per field) + accepted setup photos, as one .json crew file the main app's
+   📥 Crew inbox reads. Pending / rejected / deleted entries, notes and files are never included. The same bundle shape is what a future
+   Firebase upload would carry. */
+function bundleConf(sc){ if(!sc) return null; if(sc.ax){ var m=null; Object.keys(sc.ax).forEach(function(a){ var c=sc.ax[a]; if(typeof c==="number" && (m==null || c<m)) m=c; }); if(m!=null) return m; } return typeof sc.conf==="number"? sc.conf : null; }
+function blobToDataUrl(b){ return new Promise(function(res){ if(!b){ res(null); return; } var r=new FileReader(); r.onload=function(){ res(r.result); }; r.onerror=function(){ res(null); }; r.readAsDataURL(b); }); }
+function crewBundle(jobs){
+  var blobs={}, waits=[], out={app:"tooling-job-log-crew", kind:"crew-bundle", format:1, exportedAt:new Date().toISOString(), from:"Crew app", demo:true, jobs:[], blobs:blobs};
+  jobs.forEach(function(j){
+    var acc=D.db.entries.filter(function(e){ return e.jobId===j.id && e.status==="accepted"; }).sort(function(a,b){ return a.at-b.at; }), last={};
+    acc.forEach(function(e){ var k=e.kind==="robotExtra"? "rbx:"+String(e.name||"").toLowerCase() : D.entryKey(e); if(k && (e.kind==="value" || e.kind==="robot" || e.kind==="robotExtra")) last[k]=e; });
+    var cj={crewJobId:j.id, status:j.status, toolNumber:j.toolNumber||"", partName:j.partName||"", description:j.description||"", partNumbers:(j.partNumbers||[]).slice(), customer:j.customer||"", machineType:j.machineType||"", machineNumber:j.machineNumber||"", values:[], photos:[]};
+    Object.keys(last).forEach(function(k){ var e=last[k], sc=e.scanned, base={conf:bundleConf(sc), checked:!!(sc && sc.checked), by:uname(e.by), at:new Date(e.at).toISOString(), why:e.why||"", entryId:e.id};
+      if(e.kind==="robotExtra"){ cj.values.push(Object.assign({key:"rbx:"+e.name, label:e.name, value:{name:e.name, value:e.value, unit:e.unit||""}, text:e.value+(e.unit? " "+e.unit : "")}, base)); return; }
+      var kk=k.split(":"), v={key:k, label:D.keyLabel? D.keyLabel(j, k) : k, value:D.clone(e["new"]), text:D.keyText(j, k, e["new"])};
+      if(kk[0]==="sheet"){ var pd=D.paramDef(j, "sheet", kk.slice(1).join(":")); v.unit=(pd.def && pd.def.unit)||""; v.sec=pd.sec? pd.sec.id : ""; v.secTitle=pd.sec? pd.sec.title : ""; }
+      cj.values.push(Object.assign(v, base)); });
+    D.db.entries.filter(function(e){ return e.jobId===j.id && e.kind==="photo" && e.status==="accepted" && e.blob; }).forEach(function(e){
+      cj.photos.push({entryId:e.id, file:e.id, cat:e.cat||"other", catLabel:e.catLabel||"", caption:e.caption||"", by:uname(e.by), at:new Date(e.at).toISOString()});
+      waits.push(D.blobGet(e.blob).then(blobToDataUrl).then(function(u){ if(u) blobs[e.id]=u; })); });
+    if(cj.values.length || cj.photos.length) out.jobs.push(cj);
+  });
+  return Promise.all(waits).then(function(){ out.jobs.forEach(function(cj){ cj.photos=cj.photos.filter(function(p){ return blobs[p.file]; }); }); return out; });
+}
+function sendToAllen(jobs){
+  busy(true, "Packing the crew file…", "", 30);
+  return crewBundle(jobs).then(function(o){ busy(false);
+    var nv=0, np=0; o.jobs.forEach(function(cj){ nv+=cj.values.length; np+=cj.photos.length; });
+    if(!o.jobs.length){ toast("Nothing accepted to send yet"); return o; }
+    var name=(jobs.length===1? (jobs[0].toolNumber||"job").replace(/[^\w.-]+/g, "-")+" " : "")+"crew file "+D.today()+".json", b=new Blob([JSON.stringify(o)], {type:"application/json"}), f;
+    S.lastBundle=o; try{ f=new File([b], name, {type:"application/json"}); }catch(e){}
+    var done=function(){ toast("Crew file ready — "+nv+" value"+(nv===1?"":"s")+", "+np+" photo"+(np===1?"":"s")); };
+    if(f && navigator.canShare && navigator.canShare({files:[f]})) return navigator.share({files:[f], title:name}).then(done).catch(function(e){ if(e && e.name!=="AbortError"){ saveBlob(b, name); done(); } }).then(function(){ return o; });
+    saveBlob(b, name); done(); return o;
+  }).catch(function(e){ busy(false); toast("Couldn’t pack the file: "+(e && e.message || e)); });
 }
 function saveBlob(b, name){ var a=document.createElement("a"), u=URL.createObjectURL(b); a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(u); }, 4000); }
 function pdfDo(kind){
@@ -720,6 +757,7 @@ var A={
     if(v("edWhy")!=null) patch.why=v("edWhy").trim(); patch.changeDate=v("edDate")||e.changeDate;
     var oldBlob=e.blob, ch=D.edit(e, patch, (v("edNote")||"").trim()); if(ch && patch.blob && oldBlob && oldBlob!==patch.blob) D.blobDel(oldBlob);
     S.ed=null; closeModal(function(){ render(); toast(ch? "Saved · written to the audit trail" : "No changes"); }); },
+  sendAllen:function(t){ var id=t.getAttribute("data-id"); sendToAllen(id? [D.job(id)] : D.db.jobs.filter(function(j){ return j.status!=="new" && j.status!=="rejected"; })); },
   acceptJob:function(t){ var j=D.job(t.getAttribute("data-id")); D.acceptJob(j); render(); toast(j.toolNumber+" added to your jobs"); },
   rejectJob:function(t){ var j=D.job(t.getAttribute("data-id")), dc=D.dupCheck(j, j.id); openModal('<h3>Reject job '+H(j.toolNumber)+'?</h3><div class="qchips" id="rjChips">'+(dc.matches.length? ['Duplicate of '+dc.matches[0].job.toolNumber] : []).concat(["Not our job","Wrong tooling number"]).map(function(x){ return '<button data-act="rjChip">'+H(x)+'</button>'; }).join("")+'</div><span class="fl">Reason</span><textarea class="inp" id="rjText"></textarea><div class="btnrow" style="margin-top:12px"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn danger" data-act="rjJobGo" data-id="'+j.id+'">Reject job</button></div>'); },
   rjJobGo:function(t){ var j=D.job(t.getAttribute("data-id")); D.rejectJob(j, $("#rjText").value.trim()); closeModal(function(){ render(); toast("Job rejected"); }); },
