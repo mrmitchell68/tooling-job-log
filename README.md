@@ -542,3 +542,9 @@ The test branch does not replace the installed production app.
 
 Run the mapping and JavaScript syntax checks with
 `node tools/check-mold-profiles.cjs`.
+
+**Files / Google Drive (2.9.27 test):** In Mold Settings → Smart Mold Scan,
+pick a PDF or an image with the phone's system file picker. Select Drive
+under Browse when Android offers it, or download the file to Downloads
+first. This option does not require signing the app in to Drive or grant it
+access to other files. Recognized information is shown for review before applying.

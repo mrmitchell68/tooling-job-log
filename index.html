@@ -952,7 +952,7 @@ body.crew-mode .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.9.26";
+var APP_VERSION = "2.9.27";
 // v2.9.9: the same code also runs the crew viewer (./crew/), view-only. CREW is set by crew/index.html before this script runs.
 var CREW = window.TJL_CREW===true;
 var ASSET = (typeof window.__TJL_ASSET_BASE==="string")? window.__TJL_ASSET_BASE : "";   // "../" in the crew viewer
@@ -4457,7 +4457,7 @@ function aiReadScreen(im, prog){
 }
 /*AI-END*/
 // one image (file or canvas) → oriented, prepped, OCR'd page; a machine settings sheet is also read cell by cell
-function msScanImage(src, label, prog, smart){
+function msScanImage(src, label, prog, smart, localOnly){
   var isBlob = !(src instanceof HTMLCanvasElement), base=null;
   function readAt(o){
     return prepForOcr(o.canvas || src, {keepRaw:true}).then(function(c){
@@ -4470,7 +4470,7 @@ function msScanImage(src, label, prog, smart){
   return (isBlob? loadImage(src) : Promise.resolve(src)).then(function(im){
     base=im;
     // v2.9.2: AI reader (Settings → Screen reading) gets the photo first; a failure or "not a machine screen" → the phone reader below
-    if(smart || !isBlob || !aiReady()) return im;
+    if(smart || localOnly || !isBlob || !aiReady()) return im;
     return aiReadScreen(im, prog).then(function(res){ if(res && !res.unknown){ screenRes=res; screenSeen=true; } return im; },
       function(e){ console.warn("AI reader failed", e); showToast("AI reader not available ("+((e && e.message)||"error")+") — used the phone reader", {err:true, ms:8000}); return im; });
   }).then(function(im){
@@ -4503,7 +4503,7 @@ function msScanImage(src, label, prog, smart){
   }).then(function(r){
     if(screenRes){
       if(screenRes.robot) screenRes.photo=label;
-      if(smart && base && screenRes.screen){
+      if((smart || localOnly) && base && screenRes.screen){
         var w=base.naturalWidth||base.width,h=base.naturalHeight||base.height,scale=Math.min(1,1200/Math.max(w,h));
         var th=mkCanvas(Math.round(w*scale),Math.round(h*scale));
         th.getContext("2d").drawImage(base,0,0,th.width,th.height);
@@ -6344,6 +6344,8 @@ function renderModal(){
     h+='<div class="card-bd"><p>Photograph one or more '+esc(brand)+' screens. Use a straight-on photo without glare. Nothing from a screen is saved to settings until you check the row and apply it.</p>'+
       '<button class="btn primary" data-act="msSmartPick" data-kind="cam">Take a photo</button> '+
       '<button class="btn" data-act="msSmartPick" data-kind="img">Choose photos</button> '+
+      '<button class="btn" data-act="msSmartPick" data-kind="files">Files / Google Drive</button>'+
+      '<p class="faint">Choose a PDF or image. On Android, open Browse and choose Drive if it appears, or download the file from Drive and select it from Downloads.</p>'+
       '<button class="linkbtn" data-act="scanMenu">Scan a setup sheet instead</button></div>';
   } else if(m.type==="scanMenu"){
     h = '<h3>Scan to fill</h3><p class="sub">Read a process sheet, setup sheet or traveler. You’ll review every value before anything changes.</p><div class="menu">'+
@@ -7448,7 +7450,11 @@ ACT.msSame = function(t){
 };
 ACT.msAdd4 = function(t){ var own=t.getAttribute("data-msown"), id=t.getAttribute("data-p"); state.msExtra=state.msExtra||{}; state.msExtra[own+"|"+id]=1; msRerenderKeep(); var el=document.querySelector('[data-msowner="'+own+'"] input[data-msv="'+id+'"][data-msi="x"]'); if(el) el.focus(); };
 ACT.msScan = function(){ var j=curJob(); if(!j) return; openModal({type:msBrand(j,j.machineSettings)?"smartScanMenu":"scanMenu"}); };
-ACT.msSmartPick = function(t){ var j=curJob(); if(!j) return; startScan(t.getAttribute("data-kind"),{jobId:j.id,smart:true,brand:msBrand(j,j.machineSettings)}); };
+ACT.msSmartPick = function(t){
+  var j=curJob(); if(!j) return;
+  var kind=t.getAttribute("data-kind");
+  startScan(kind,{jobId:j.id,smart:true,docs:kind==="files"});
+};
 function msChooseProfile(t){
   if(!t.hasAttribute || !t.hasAttribute("data-msprofile")) return false;
   var o=msOwner(t.getAttribute("data-msown")); if(!o) return true;
@@ -8393,7 +8399,7 @@ ACT.cancelScan = function(){ state.scanCancelled=true; setBusy(null); if(tessWor
 function checkCancel(){ if(state.scanCancelled) throw {cancelled:true}; }
 function runScanFiles(files){
   var raw = Array.prototype.slice.call(files); if(!raw.length) return;
-  state.scanCancelled=false; var pages=[], total=0, smart=state.scanTarget && state.scanTarget.smart;
+  state.scanCancelled=false; var pages=[], total=0, smart=state.scanTarget && state.scanTarget.smart, docs=smart && state.scanTarget.docs;
   setBusy("Preparing…", {cancel:true, pct:2});
   ocrProgressCb = function(m){
     if(!state.busy) return;
@@ -8424,7 +8430,7 @@ function runScanFiles(files){
           for(var i=1;i<=n;i++) (function(i){ ps = ps.then(function(){ checkCancel(); return doc.getPage(i).then(function(page){
             return pdfTextLines(page).then(function(lines){
               var chars = lines.reduce(function(a,l){ return a+l.text.trim().length; }, 0);
-              if(chars>=25){ pages.push({lines:lines, kind:"pdf-text"}); state.busy && (state.busy.text="Reading PDF text — page "+i+" of "+n, state.busy.pct=Math.round(i/n*100)); renderBusy(); return; }
+              if(chars>=25 && !(docs && msIsForm(lines.map(function(l){return l.text;}).join(" ")))){ pages.push({lines:lines, kind:"pdf-text"}); state.busy && (state.busy.text="Reading PDF text — page "+i+" of "+n, state.busy.pct=Math.round(i/n*100)); renderBusy(); return; }
               var vp=page.getViewport({scale:window.__pdfScale||3}); var c=document.createElement("canvas"); c.width=vp.width; c.height=vp.height;
               if(state.busy){ state.busy.text="Rendering PDF page "+i+" of "+n+"…"; renderBusy(); }
               return page.render({canvasContext:c.getContext("2d"), viewport:vp}).promise.then(function(){ checkCancel(); if(state.busy){ state.busy.page=i; state.busy.pages=n; } return msScanImage(c, "PDF p"+i, scanProg); }).then(function(r){ pages.push(r); });
@@ -8436,7 +8442,7 @@ function runScanFiles(files){
       }
       total++;
       if(state.busy){ state.busy.page=(state.busy.page||0)+1; state.busy.pages=list.length; }
-      return msScanImage(file, file.name, scanProg, smart).then(function(r){ checkCancel(); pages.push(r); });
+      return msScanImage(file, file.name, scanProg, smart && !docs, smart).then(function(r){ checkCancel(); pages.push(r); });
     });
     });
     return chain;
@@ -8466,7 +8472,7 @@ function finishScan(pages, summary, scanFiles){
   var smart=state.scanTarget && state.scanTarget.smart;
   pages=pages.map(function(p){
     var detected=p.ms && p.ms.screen && window.TJLMoldProfiles.brandOf(p.ms.screen.id);
-    if((detected && selectedBrand && detected!==selectedBrand) || (smart && !detected)){
+    if((detected && selectedBrand && detected!==selectedBrand) || (smart && !state.scanTarget.docs && !detected)){
       return Object.assign({},p,{ms:null,unknownScreen:true,label:(p.label||"photo")+(detected?" ("+detected+"; job is "+selectedBrand+")":"")});
     }
     return p;
@@ -8513,7 +8519,10 @@ ACT.rvApply = function(){
   if(!job || !m) return;
   if(state.driveBusy){ showToast("Wait for the Drive save to finish"); return; }
   var smart=state.scanTarget && state.scanTarget.smart;
-  if(smart && !(m.ms && m.ms.rows.some(function(r){ return r.selected && r.vals.some(function(v){return String(v||"").trim();}); }))){
+  var hasSelectedRow=m.ms && m.ms.rows.some(function(r){ return r.selected && r.vals.some(function(v){return String(v||"").trim();}); });
+  var hasSelectedDoc=state.scanTarget && state.scanTarget.docs && ((m.items||[]).some(function(i){return i.selected;}) ||
+    (m.ms && ((m.ms.corePull && m.ms.corePull.selected) || (m.ms.screenNotes && m.ms.screenNotes.selected))));
+  if(smart && !hasSelectedRow && !hasSelectedDoc){
     showToast("Check at least one row before applying.",{err:true}); return;
   }
   var n = applyReview(job, m.items) + msApplyReview(job, m.ms, m.items);
