@@ -19,6 +19,12 @@ tests/                 Playwright end-to-end tests (test.py, test_refsheet.py, t
 
 All URLs are relative, so it runs from any path: `https://<user>.github.io/<repo>/`, a subfolder, or localhost.
 
+## What's new in 2.9.25 — Every shared job shows up in the crew apps
+
+- The crew log and the crew viewer no longer skip a shared job if one field in it is an unexpected shape (for example a list that isn’t a list, or an older backup). That field is ignored and the job still appears, with its tooling number and part name.
+- If a job truly can’t be read, it still shows as a row (tooling number and part name from the shared copy) with a short note, instead of disappearing. The same is logged in the browser console.
+- Both crew apps show a **N jobs** count, so you can compare it with **N jobs shared** in Settings → Crew sharing. Example jobs still in the shared copy are counted and labelled. The main app’s “jobs shared” count is the jobs you are sharing now (ones no longer on this phone, or example jobs with sharing off, are listed separately as before).
+
 ## What's new in 2.9.24 — Add your own Setup photo category (main app and crew log)
 
 - **Setup photos → ＋ Add category** opens a small sheet: a name and **Save for all future jobs** (on by default). On = the category is on this job and on every job you create after that, and goes to the crew apps with the shared job. Off = this job only.

@@ -145,18 +145,33 @@ function jobsList(){
   if(!own) h+='<div class="banner info"><span class="bi">👥</span><div>These are Allen’s jobs, shared with the crew. What you log goes to Allen as a dated entry; nothing changes in his job until he brings it in.</div></div>';
   if(!D.db.jobsAt && !D.sync.jobsErr) h+='<div class="empty">Getting Allen’s jobs…</div>';
   else if(!D.db.jobs.length) h+='<div class="empty">No jobs shared yet. Allen shares them from his app (Settings → Crew sharing → Sync).</div>';
+  else h+=jobCountHtml();
   return h+'<div id="jobList">'+jobCards()+'</div><div style="height:70px"></div>';
+}
+function jobCountHtml(){
+  var all=(D.db.jobs||[]).filter(function(j){ return j.status==="official" || j.createdBy==="allen"; });
+  var n=all.length, b=all.filter(function(j){ return j.broken; }).length, ex=all.filter(function(j){ return j.example && !j.broken; }).length;
+  var extra=(b? ' · '+b+' couldn’t be read fully' : '')+(ex? ' · '+ex+' example'+(ex===1?'':'s') : '');
+  return '<p class="hint" id="jobCount" style="margin:8px 2px 0">'+n+' job'+(n===1?'':'s')+extra+'</p>';
 }
 function jobCards(){
   var own=D.isOwner(), q=S.q.trim().toLowerCase();
-  var L=D.visibleJobs().filter(function(j){ return own || j.status!=="rejected"; }).filter(function(j){ if(!q) return true; return [j.toolNumber, j.partName, j.partNumber, j.customer, "machine "+j.machineNumber, j.machineType].concat(j.partNumbers||[]).join(" ").toLowerCase().indexOf(q)>=0 || (D.normId(q) && D.normId(j.toolNumber).indexOf(D.normId(q))>=0); });
+  var L=D.visibleJobs().filter(function(j){ return own || j.status!=="rejected"; }).filter(function(j){
+    if(!q) return true;
+    try{
+      var hay=[j.toolNumber, j.partName, j.partNumber, j.customer, "machine "+j.machineNumber, j.machineType].concat(Array.isArray(j.partNumbers)? j.partNumbers : []).join(" ").toLowerCase();
+      return hay.indexOf(q)>=0 || (D.normId(q) && D.normId(j.toolNumber).indexOf(D.normId(q))>=0);
+    }catch(e){ return String(j.toolNumber||"").toLowerCase().indexOf(q)>=0 || String(j.partName||"").toLowerCase().indexOf(q)>=0; }
+  });
   if(!L.length) return '<div class="empty">No jobs match.</div>';
-  return L.map(jobCard).join("");
+  return L.map(function(j){ try{ return jobCard(j); }catch(e){ console.warn("Crew log: couldn’t draw job "+(j && j.id), e); return '<button class="jobcard" data-act="openJob" data-id="'+H(j && j.id || "")+'"><div class="thumb">⚠️</div><div class="jm"><div class="tool">'+H((j && j.toolNumber) || "No tool #")+'</div><div class="part">'+H((j && j.partName) || "Couldn’t draw this job")+'</div></div></button>'; } }).join("");
 }
 function jobCard(j){
   var own=D.isOwner(), pend=D.pending(j.id).length, cl=D.checklist(j.id), others=D.othersIn(j.id), ph=D.jobPhotos(j.id, false)[0], dr=D.draft(j.id), dc=dr? D.draftCount(j, dr) : 0;
   var last=D.db.entries.filter(function(e){ return e.jobId===j.id && e.at; }).sort(function(a,b){ return b.at-a.at; })[0];
   var chips=[];
+  if(j.broken) chips.push('<span class="chip bad">Couldn’t read fully</span>');
+  if(j.example) chips.push('<span class="chip">Example</span>');
   if(j.status==="new") chips.push('<span class="chip acc">New · from '+H(uname(j.createdBy))+'</span>');
   if(j.status==="rejected") chips.push('<span class="chip bad">Rejected</span>');
   others.forEach(function(o){ chips.push('<span class="chip" style="background:#fff1e6;color:#8a4200;border-color:#f0b37a">● '+H(o.user.name)+(o.mode==="editing"? " editing" : " has it open")+'</span>'); });
@@ -178,7 +193,8 @@ function activeWarn(j, o){
 function tabsFor(){ return D.isOwner()? ["overview","feed","settings","robot","photos","notes","log","audit","pdf"] : ["feed","settings","robot","photos","notes"]; }
 function jobView(j){
   var own=D.isOwner(), tab=S.route.tab||(own? "overview" : "feed"), o=D.othersIn(j.id), h=syncBanner();
-  if(!j.machineType) return h+'<div class="card"><div class="card-bd"><b>Which machine is this job on?</b><div class="hint">Allen hasn’t set the machine type for this job yet. Pick it so you get the right screens. It goes to Allen with your entries.</div><div class="seg2" style="margin-top:10px"><button data-act="setMt" data-t="TMC"><span class="dot r"></span> TMC</button><button data-act="setMt" data-t="Yizumi"><span class="dot b"></span> Yizumi</button></div></div></div>';
+  if(j.broken) h+='<div class="banner warn"><span class="bi">⚠️</span><div>This job didn’t load fully. The tool number and name are from the shared copy. It should show up right after Allen syncs it again.</div></div>';
+  if(!j.machineType && !j.broken) return h+'<div class="card"><div class="card-bd"><b>Which machine is this job on?</b><div class="hint">Allen hasn’t set the machine type for this job yet. Pick it so you get the right screens. It goes to Allen with your entries.</div><div class="seg2" style="margin-top:10px"><button data-act="setMt" data-t="TMC"><span class="dot r"></span> TMC</button><button data-act="setMt" data-t="Yizumi"><span class="dot b"></span> Yizumi</button></div></div></div>';
   if(j.status==="accepted") h+='<div class="banner info"><span class="bi">✓</span><div>Allen added this job to his list. It shows as his job here after his next sync.</div></div>';
   if(o.length) h+='<div class="banner active"><span class="bi">●</span><div>Active job: '+whoLine(o)+'.</div></div>';
   if(j.status==="new") h+='<div class="banner warn"><span class="bi">🆕</span><div>'+(own? "<b>"+H(uname(j.createdBy))+"</b> started this job. Add it to your job list or reject it." : "New job — waiting for Allen to add it to his list. The crew can already log to it.")+'</div></div>';

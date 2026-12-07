@@ -944,7 +944,7 @@ body.crew-mode .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.9.24";
+var APP_VERSION = "2.9.25";
 // v2.9.9: the same code also runs the crew viewer (./crew/), view-only. CREW is set by crew/index.html before this script runs.
 var CREW = window.TJL_CREW===true;
 var ASSET = (typeof window.__TJL_ASSET_BASE==="string")? window.__TJL_ASSET_BASE : "";   // "../" in the crew viewer
@@ -1205,14 +1205,14 @@ function newJob(over){
   return Object.assign(j, over||{});
 }
 function normalizeJob(j){
-  j.sections = Array.isArray(j.sections)? j.sections : [];
+  j.sections = (Array.isArray(j.sections)? j.sections : []).filter(function(s){ return s && typeof s==="object"; });
   j.sections.forEach(function(s){
     if(!s.id) s.id=uid();
     if(s.type==="list") s.type="steps";
-    if(s.type==="fields"){ s.fields=(s.fields||[]).map(function(f){ return Object.assign({id:uid(), label:"", value:"", unit:"", key:""}, f); }); }
-    if(s.type==="steps"){ s.items=(s.items||[]).map(function(it){ return Object.assign({id:uid(), text:"", done:false}, it); }); }
+    if(s.type==="fields"){ s.fields=(Array.isArray(s.fields)? s.fields : []).map(function(f){ return Object.assign({id:uid(), label:"", value:"", unit:"", key:""}, f||{}); }); }
+    if(s.type==="steps"){ s.items=(Array.isArray(s.items)? s.items : []).map(function(it){ return Object.assign({id:uid(), text:"", done:false}, it||{}); }); }
     if(s.type==="notes" && s.text==null) s.text="";
-    if(s.type==="table"){ s.rows=(s.rows||[]).map(function(r){ return Object.assign({id:uid(), desc:"", qty:""}, r); }); }
+    if(s.type==="table"){ s.rows=(Array.isArray(s.rows)? s.rows : []).map(function(r){ return Object.assign({id:uid(), desc:"", qty:""}, r||{}); }); }
   });
   j.photos = (Array.isArray(j.photos)? j.photos : []).filter(function(p){ return p && p.id; });
   j.photoCats=spCleanList(j.photoCats); if(!j.photoCats.length) delete j.photoCats;   // v2.9.24: this job's own categories
@@ -1222,16 +1222,16 @@ function normalizeJob(j){
   j.photos.forEach(function(p){ if(p.origId!=null && (typeof p.origId!=="string" || !p.origId || p.origId===p.id)){ delete p.origId; delete p.origBytes; delete p.origW; delete p.origH; } });
   if(j.pdfNames && typeof j.pdfNames==="object"){ var pn={}; ["traveler","reference","process"].forEach(function(k){ if(typeof j.pdfNames[k]==="string" && j.pdfNames[k].trim()) pn[k]=j.pdfNames[k].slice(0,200); }); if(Object.keys(pn).length) j.pdfNames=pn; else delete j.pdfNames; } else delete j.pdfNames;   // v2.9.6: custom PDF name per layout
   j.runLog = Array.isArray(j.runLog)? j.runLog : [];
-  slNormalize(j);   // v2.9.7 settings log (absent on older jobs)
-  dwNormalize(j);   // v2.9.8 mold drawings (absent on older jobs)
+  try{ slNormalize(j); }catch(e){ console.warn("Job "+(j && j.id)+" settingsLog", e); }   // v2.9.7 settings log (absent on older jobs)
+  try{ dwNormalize(j); }catch(e){ console.warn("Job "+(j && j.id)+" drawings", e); }   // v2.9.8 mold drawings (absent on older jobs)
   j.pendingChanges = Array.isArray(j.pendingChanges)? j.pendingChanges : [];
   if(!STATUSES.some(function(s){ return s.k===j.status; })) j.status = j.status==="complete" ? "done" : "active";
   ["toolNumber","partName","customer","press"].forEach(function(k){ if(j[k]==null) j[k]=""; });
   j.machineType = machTypeOf(j.machineType);   // v2.9.12: "TMC" | "Yizumi" | "" (older jobs and older backups stay blank until edited)
-  if((j.schema||0) < SCHEMA) migrateJob(j);
-  hideLegacy(j);   // v2.9.15
-  j.scanFiles = (Array.isArray(j.scanFiles)? j.scanFiles : []).filter(function(s){ return s && s.id; }).map(scanMetaCopy);
-  j.machineSettings = msNormalize(j.machineSettings); // older jobs: empty machine settings
+  try{ if((j.schema||0) < SCHEMA) migrateJob(j); }catch(e){ console.warn("Job "+(j && j.id)+" migrate", e); }
+  try{ hideLegacy(j); }catch(e){ console.warn("Job "+(j && j.id)+" hideLegacy", e); }   // v2.9.15
+  j.scanFiles = (Array.isArray(j.scanFiles)? j.scanFiles : []).filter(function(s){ return s && s.id; }).map(function(s){ try{ return scanMetaCopy(s); }catch(e){ return {id:s && s.id, name:"scan", type:"", bytes:0}; } });
+  try{ j.machineSettings = msNormalize(j.machineSettings); }catch(e){ console.warn("Job "+(j && j.id)+" machineSettings", e); j.machineSettings=msEmpty(); } // older jobs: empty machine settings
   if(j.crewChecks!=null && !Array.isArray(j.crewChecks)) delete j.crewChecks; if(j.crewImported!=null && !Array.isArray(j.crewImported)) delete j.crewImported;   // v2.9.16 (absent on older jobs)
   return j;
 }
@@ -1507,7 +1507,7 @@ function msNormalize(ms){
   var o = (ms && typeof ms==="object") ? ms : {};
   var out = msEmpty();
   if(o.header) ["partNumber","machine","date"].forEach(function(k){ if(o.header[k]!=null) out.header[k]=String(o.header[k]); });
-  Object.keys(o.rows||{}).forEach(function(id){
+  Object.keys((o.rows && typeof o.rows==="object")? o.rows : {}).forEach(function(id){
     var r=o.rows[id]; if(!r) return;
     var vals = (Array.isArray(r.vals)? r.vals : []).map(function(x){ return x==null? "" : String(x); });
     if(MS_P[id] && MS_P[id].staged){ while(vals.length<3) vals.push(""); vals=vals.slice(0,3); } else vals=[vals[0]||""];
@@ -11759,7 +11759,7 @@ function crewBodyHtml(){
     h += '<div class="crew-step"><span class="n">2</span><div class="grow"><b>'+(crew.role==="unclaimed"? 'Become the owner and share jobs' : 'Turn on sharing')+'</b><div class="faint">'+crewShareable().length+' job'+(crewShareable().length===1?'':'s')+' will be shared (text, settings, notes, photos and drawings)</div></div><button class="btn primary" data-act="crewTurnOn" id="crewOnBtn"'+(fresh?'':' disabled')+'>Turn on</button></div>';
     return h;
   }
-  var s=crew.sync, n=Object.keys(crew.st.pub||{}).length;
+  var s=crew.sync, n=crewShareable().filter(function(j){ return (crew.st.pub||{})[j.id]; }).length;
   h += '<div class="crew-sync"><div class="grow"><b id="crewSyncMsg">'+esc(s.busy? (s.msg||"Sharing…") : (s.err? "Not shared: "+s.err : (s.msg||"Up to date")))+'</b><div class="faint">'+n+' job'+(n===1?'':'s')+' shared'+(crew.st.lastSyncAt? ' · last '+esc(ago(crew.st.lastSyncAt)) : '')+' · '+crewMediaCount()+' picture'+(crewMediaCount()===1?'':'s')+'. Changes share by themselves when there’s a signal.</div>'+(s.busy && s.prog && s.prog.total? '<div class="prog" id="crewProg" style="margin-top:6px"><i style="width:'+Math.round(s.prog.done*100/s.prog.total)+'%"></i></div>' : '')+'</div><button class="smallbtn" data-act="crewSyncNow" id="crewSyncBtn">Sync now</button></div>';
   h += '<label class="prefrow"><input type="checkbox" id="crewExamples" data-crew-examples="1"'+(crew.st.examples?' checked':'')+'><span>Share the example jobs too<small>Off: only your real jobs are shared</small></span></label>';
   var orph=crewOrphans();
@@ -11927,10 +11927,49 @@ function crewCheckRequest(){
     });
   }).catch(function(e){ crew.boot="error"; crew.bootErr=crewErrText(e); render(); });
 }
+function crewPlaceholderJob(id, data, raw, why){
+  data=data||{}; raw=(raw && typeof raw==="object" && !Array.isArray(raw))? raw : {};
+  console.warn("Crew: couldn’t read job "+id+(why? " ("+why+")" : ""), why||"");
+  var j=newJob({
+    id:String(id||""),
+    toolNumber:String(raw.toolNumber||data.toolNumber||""),
+    partName:String(raw.partName||data.partName||""),
+    customer:String(raw.customer||data.customer||""),
+    press:String(raw.press||data.press||""),
+    machineType:machTypeOf(raw.machineType||data.machineType||""),
+    status:data.status||raw.status||"active",
+    example:!!(raw.example||data.example)
+  });
+  if(!STATUSES.some(function(s){ return s.k===j.status; })) j.status="active";
+  j._broken=true; j._brokenWhy=String(why||"Couldn’t read this job");
+  j._media={}; j._pubAt=tsIso(data.publishedAt); if(raw.updatedAt||data.updatedAt) j.updatedAt=raw.updatedAt||data.updatedAt;
+  return j;
+}
+// v2.9.25: always returns a job; a bad field is skipped, a job that can’t be read at all still shows as a placeholder
+function crewReadJob(d){
+  var data=(d && d.data)? (d.data()||{}) : (d||{}), id=(d && d.id)||data.id||"", raw=null, why="";
+  try{
+    if(typeof data.data==="string") raw=JSON.parse(data.data);
+    else if(data.data && typeof data.data==="object") raw=data.data;
+    else if(data.data==null) why="missing job data";
+    else why="job data isn’t text";
+  }catch(e){ why="job data isn’t valid JSON"; console.warn("Crew: couldn’t parse job "+id, e); }
+  if(raw && (typeof raw!=="object" || Array.isArray(raw))){ why="job data isn’t a job object"; raw=null; }
+  if(raw){
+    try{
+      if(!raw.id) raw.id=id;
+      var j=normalizeJob(raw);
+      j._media=(raw._media && typeof raw._media==="object")? raw._media : {};
+      j._pubAt=tsIso(data.publishedAt);
+      return j;
+    }catch(e){ why="couldn’t normalize this job"; console.warn("Crew: couldn’t read job "+id, e); }
+  }
+  return crewPlaceholderJob(id, data, raw, why||"Couldn’t read this job");
+}
 function crewStartData(){
   var F=FB.F;
   crew.dataUnsub.push(F.onSnapshot(fcol("jobs"), function(qs){
-    state.jobs = qs.docs.map(function(d){ try{ var raw=JSON.parse(d.data().data), j=normalizeJob(raw); j._media=(raw._media && typeof raw._media==="object")? raw._media : {}; j._pubAt=tsIso(d.data().publishedAt); return j; }catch(e){ return null; } }).filter(Boolean);
+    state.jobs = qs.docs.map(function(d){ try{ return crewReadJob(d); }catch(e){ console.warn("Crew: job "+d.id+" recovered as a placeholder", e); return crewPlaceholderJob(d.id, d.data()||{}, null, e && e.message); } });
     crewMediaChanged(); crew.jobsLoaded=true; crewRerender();
   }, function(e){ crew.bootErr=crewErrText(e); crewRerender(); }));
   crew.dataUnsub.push(F.onSnapshot(F.query(fcol("notes"), F.orderBy("createdAt","desc"), F.limit(400)), function(qs){ crew.notes=qs.docs.map(noteDoc); crewRerender(); }, function(){}));
@@ -11976,6 +12015,11 @@ function crewTabs(j, on){
   var b=function(k,label,hash){ return '<button class="btn '+(on===k?'primary':'ghost')+'" data-act="go" data-hash="#/job/'+esc(j.id)+hash+'" aria-selected="'+(on===k)+'" role="tab">'+label+'</button>'; };
   return '<div class="cf-tabs no-print" role="tablist">'+b("feed","Feed","")+b("photos","Photos","/photos")+b("print","Print","/print")+'</div>';
 }
+function crewJobsCountHtml(){
+  var n=state.jobs.length, b=state.jobs.filter(function(j){ return j._broken; }).length, ex=state.jobs.filter(function(j){ return j.example && !j._broken; }).length;
+  var extra=(b? ' · '+b+' couldn’t be read fully' : '')+(ex? ' · '+ex+' example'+(ex===1?'':'s') : '');
+  return '<p class="muted" id="jobCount" style="margin:8px 4px 0">'+n+' job'+(n===1?'':'s')+extra+'</p>';
+}
 function crewView(){
   var v=state.route.view, me=crew.me||{}, u=FB.user;
   if(crew.boot==="loading" || crew.boot==="checking") return '<div class="crew-auth"><div class="crew-brand"><div class="eyebrow">Crew · view only</div><div class="title">Tooling Job Log</div></div><p class="muted" style="text-align:center">'+(crew.boot==="checking"? 'Checking your access…' : 'Loading…')+'</p></div>';
@@ -11998,9 +12042,10 @@ function crewView(){
   if(v==="jobs"){
     var js=state.jobs.slice().sort(function(a,b){ var pa=(a.press||"~"), pb=(b.press||"~"); if(pa!==pb) return pa.localeCompare(pb, undefined, {numeric:true}); return (a.toolNumber||"").localeCompare(b.toolNumber||"", undefined, {numeric:true}); });
     var h2=crewTop("Crew · view only","Jobs");
+    h2+=crewJobsCountHtml();
     if(!js.length) h2+='<div class="empty"><div class="big">📋</div>Allen hasn’t shared any jobs yet.</div>';
     else { h2+='<div class="jobs" style="margin-top:12px">'; js.forEach(function(x){ var on=openNotesFor(x.id).length;
-      h2+='<div class="jobcard card-tap" data-act="openJob" data-id="'+esc(x.id)+'" role="button" tabindex="0"><div class="thumb">'+crewThumbHtml(x)+'</div><div class="jm"><div class="tool">'+esc(x.toolNumber||"No tool #")+(x.example?' <span class="exbadge">Example</span>':'')+'</div><div class="part">'+esc(x.partName||"Untitled part")+'</div><div class="sub">'+esc([x.customer,x.press].filter(Boolean).join(" · ")||"—")+'</div></div><div class="jright">'+statusPill(x.status)+(on? '<span class="crew-badge" title="Notes waiting for Allen">'+on+'</span>' : '')+'</div></div>'; });
+      h2+='<div class="jobcard card-tap" data-act="openJob" data-id="'+esc(x.id)+'" role="button" tabindex="0"><div class="thumb">'+(x._broken? '⚠️' : crewThumbHtml(x))+'</div><div class="jm"><div class="tool">'+esc(x.toolNumber||"No tool #")+(x.example?' <span class="exbadge">Example</span>':'')+(x._broken?' <span class="exbadge">Couldn’t read fully</span>':'')+'</div><div class="part">'+esc(x.partName||"Untitled part")+'</div><div class="sub">'+esc([x.customer,x.press].filter(Boolean).join(" · ")||"—")+'</div></div><div class="jright">'+statusPill(x.status)+(on? '<span class="crew-badge" title="Notes waiting for Allen">'+on+'</span>' : '')+'</div></div>'; });
       h2+='</div>'; }
     return h2+crewBottom("jobs");
   }
@@ -12009,6 +12054,7 @@ function crewView(){
   if(j && v==="print") return viewPrint();
   if(j){
     var fe=crewFeed(j.id), h3=crewTop((j.press||"Job")+" · view only", (j.toolNumber||"Job")+" · "+(j.partName||""), ["#/jobs","Jobs"])+crewTabs(j,"feed");
+    if(j._broken) h3+='<div class="banner warn"><span>⚠️</span><span class="grow">This job didn’t load fully. The tool number and name are from the shared copy. It should show up right after Allen syncs it again.</span></div>';
     h3+='<div class="card"><div class="card-bd crew-jobhd"><div class="grow"><b>'+esc(j.partName||"Untitled part")+'</b>'+(j.example?' <span class="exbadge">Example</span>':'')+'<div class="faint">'+esc([j.customer, fieldVal(j,"material")].filter(Boolean).join(" · ")||"—")+'</div></div>'+statusPill(j.status)+'</div></div>';
     h3+='<a class="btn primary block tall" style="margin-top:12px;text-decoration:none;display:flex;align-items:center;justify-content:center" href="../crew-log/#job='+encodeURIComponent(j.id)+'" id="crewLogLink">✍️ Log settings, robot steps or photos</a>';   // v2.9.18 crew log
     h3+='<button class="btn ghost block" style="margin-top:8px" data-act="go" data-hash="#/job/'+esc(j.id)+'/note" id="crewNewNote">＋ Write a change note</button>';
@@ -12016,6 +12062,7 @@ function crewView(){
     return h3;
   }
   var all=crewFeed(null).slice(0,80), h4=crewTop("Crew · signed in as "+(me.name||""), "Recent changes");
+  h4+=crewJobsCountHtml();
   h4+='<div class="crew-feed">'+(all.length? all.map(function(it){ return crewFeedItemHtml(it, true); }).join("") : '<div class="empty"><div class="big">🗒️</div>No changes yet. Open a job from <b>Jobs</b> to read it or post a note.</div>')+'</div>';
   return h4+crewBottom("feed");
 }
@@ -12032,7 +12079,7 @@ function crewSigninHtml(){
 }
 function crewNoteHtml(j){
   var me=crew.me||{}, labels={};
-  j.sections.forEach(function(s){ (s.fields||[]).forEach(function(f){ if(f.label) labels[f.label]=1; }); });
+  (Array.isArray(j.sections)? j.sections : []).forEach(function(s){ (s && Array.isArray(s.fields)? s.fields : []).forEach(function(f){ if(f && f.label) labels[f.label]=1; }); });
   try{ msSummaryLines(j.machineSettings).forEach(function(x){ var l=String(x).split(":")[0].replace(/^[•\s]+/,"").trim(); if(l && l.length<50) labels[l]=1; }); }catch(e){}
   var h=crewTop((j.toolNumber||"Job")+" · "+(j.partName||""), "New change note", ["#/job/"+j.id, "Cancel"]);
   h+='<div class="card"><div class="card-bd">';
@@ -12089,7 +12136,7 @@ function crewInit(){
 }
 
 window.__tessW=function(){ return tessWorker(); }; window.__yzPrep=function(i){ return yzPrep(i); };
-window.__tjl = {crew:{st:function(){ return crew.st; }, state:function(){ return crew; }, sync:function(f){ return crewSync(f); }, payload:function(j){ return crewPayload(j); }, fb:function(){ return FB; }}, state:state, pfield:function(j,k){ return pfield(j,k); }, secByRole:function(j,r){ return secByRole(j,r); }, saveJobs:function(){ saveJobs(); }, render:function(){ render(); }, googleClientId:GOOGLE_CLIENT_ID, ms:{screenRead:function(i,p){return mscrRead(i,p);}, reviewModel:function(r,j){ return msReviewModel(r,j); }, sectionItems:function(j,M,it){ return msSectionItems(j,M,it); }, newJob:function(o){ return newJob(o); }, bestField:function(j,k){ return bestField(j,k); }, reviewHtml:function(M){ return msReviewHtml(M); }, screenLooks:function(i){return mscrLooksLikeScreen(i);}, boxes:function(i){ var m=mscrMask(mscrLocate(i),MSCR_W); return {img:m.c.toDataURL('image/jpeg',0.85),W:m.W,H:m.H,yellow:m.yellow,dark:m.dark,boxes:mscrBoxes(m).map(function(b){return [Math.round(b.cx),Math.round(b.cy),Math.round(b.w),Math.round(b.h)];})}; }, yzRead:function(i,p){return yzRead(i,p);}, aiToResult:function(o){return aiToResult(o,null);}, aiSystem:function(){return aiSystem();}, aiSchema:function(){return aiSchema();}, aiReady:function(){return aiReady();}, yzReadPP:function(i,p){return yzReadPP(i,p);}, yzReadBest:function(i,p){return yzReadBest(i,p);}, yzMerge:function(a,b){return yzMerge(a,b);}, ppOcr:function(c){return ppOcr(c);}, yzLooks:function(i){return yzLooksLikeScreen(i);}, yzRectify:function(i){return yzRectify(i);}, yzPrep:function(i){return yzPrep(i);}, tess:function(){return tessWorker();}, yzDefs:YZ_DEFS, rbGeo:function(i){ return rbReadGeo(i); }, rbParse:function(l){ return rbParseLines(l); }, scan:msScanImage, extract:msExtract, orient:orientForOcr, normalize:msNormalize, defs:MS_DEFS, rowText:msRowText, isForm:msIsForm}, phone:{storeAlbumHandle:storeAlbumHandle, albumName:albumName, readPhoneSaved:readPhoneSaved},
+window.__tjl = {crew:{st:function(){ return crew.st; }, state:function(){ return crew; }, sync:function(f){ return crewSync(f); }, payload:function(j){ return crewPayload(j); }, fb:function(){ return FB; }, readJob:crewReadJob, placeholder:crewPlaceholderJob}, state:state, normalizeJob:normalizeJob, newJob:newJob, pfield:function(j,k){ return pfield(j,k); }, secByRole:function(j,r){ return secByRole(j,r); }, saveJobs:function(){ saveJobs(); }, render:function(){ render(); }, googleClientId:GOOGLE_CLIENT_ID, ms:{screenRead:function(i,p){return mscrRead(i,p);}, reviewModel:function(r,j){ return msReviewModel(r,j); }, sectionItems:function(j,M,it){ return msSectionItems(j,M,it); }, newJob:function(o){ return newJob(o); }, bestField:function(j,k){ return bestField(j,k); }, reviewHtml:function(M){ return msReviewHtml(M); }, screenLooks:function(i){return mscrLooksLikeScreen(i);}, boxes:function(i){ var m=mscrMask(mscrLocate(i),MSCR_W); return {img:m.c.toDataURL('image/jpeg',0.85),W:m.W,H:m.H,yellow:m.yellow,dark:m.dark,boxes:mscrBoxes(m).map(function(b){return [Math.round(b.cx),Math.round(b.cy),Math.round(b.w),Math.round(b.h)];})}; }, yzRead:function(i,p){return yzRead(i,p);}, aiToResult:function(o){return aiToResult(o,null);}, aiSystem:function(){return aiSystem();}, aiSchema:function(){return aiSchema();}, aiReady:function(){return aiReady();}, yzReadPP:function(i,p){return yzReadPP(i,p);}, yzReadBest:function(i,p){return yzReadBest(i,p);}, yzMerge:function(a,b){return yzMerge(a,b);}, ppOcr:function(c){return ppOcr(c);}, yzLooks:function(i){return yzLooksLikeScreen(i);}, yzRectify:function(i){return yzRectify(i);}, yzPrep:function(i){return yzPrep(i);}, tess:function(){return tessWorker();}, yzDefs:YZ_DEFS, rbGeo:function(i){ return rbReadGeo(i); }, rbParse:function(l){ return rbParseLines(l); }, scan:msScanImage, extract:msExtract, orient:orientForOcr, normalize:msNormalize, defs:MS_DEFS, rowText:msRowText, isForm:msIsForm}, phone:{storeAlbumHandle:storeAlbumHandle, albumName:albumName, readPhoneSaved:readPhoneSaved},
   doc:{url:DOC_SCRIPT_URL, readQueue:readDocQueue, readUploaded:readDocUploaded, readSent:readDocSent, baseName:docBaseName, renameable:function(){ return renameableDocs().map(function(d){ return {sent:d.sentName, name:d.docName}; }); }, flush:flushDocQueue, docsForCtx:docsForCtx, buildDocPdf:buildDocPdf, buildDocParts:buildDocParts, exists:docExists, uploadAll:uploadAllDocs, limits:function(){ return {page:DOC_PAGE_MAX, part:DOC_PART_BYTES, asis:DOC_PDF_ASIS, side:DOC_MAX_SIDE}; }}, parseLines:parseLines, buildReview:buildReview, render:render, scan:{buildSynIndex:buildSynIndex, labelUnitHint:labelUnitHint, parseNumber:parseNumber, defForLabel:defForLabel, reconcileFields:reconcileFields},
   photo:{readQueue:readPhotoQueue, readUploaded:readPhotoUploaded, readOk:readPhotoOk, flush:flushPhotoQueue, name:photoDriveName, prep:photoUploadBlob, info:docServerInfo, items:function(){ return photoItemsFor(state.jobs, false).map(function(it){ return {job:it.job.id, id:it.photo.id, name:it.photo.driveName||""}; }); }, terms:jobSearchTerms, find:findDocs, missing:jobMissing},
   restore:{need:restoreNeed, run:runRestore, pick:restorePickFiles, stem:restoreStem, partOf:restorePartOf, fileId:driveFileId, getFile:getDriveFile, pages:restorePagesOf, last:function(){ return state.restoreLast||null; }},
