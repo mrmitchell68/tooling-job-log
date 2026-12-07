@@ -8,7 +8,7 @@
 "use strict";
 var D = window.CrewDemo = {};   // the shared screens (app-logic.js / ui.js) use this name
 var R = window.TJLReader, FORMS = window.CrewForms;
-D.VERSION = "2.9.23"; D.REAL = true;
+D.VERSION = "2.9.24"; D.REAL = true;
 D.USERS = {};
 var IDB_NAME = "tjlCrewLog";   // this phone's crew-log copy (drafts, my entries, photos waiting to send). Never the main app's "toolingJobLogPhotos" or tjl2.*
 var dbp = null;
@@ -280,13 +280,13 @@ function checkRequest(seq){
 }
 
 /* ---------- the local copy for this person ---------- */
-function freshDb(uid){ return {v:1, created:Date.now(), ui:{user:uid, online:true, mt:{}}, jobs:[], entries:[], audit:[], presence:{}, drafts:{}, outbox:{}, sug:{add:{}, hidden:{}}, typed:{}}; }
+function freshDb(uid){ return {v:1, created:Date.now(), ui:{user:uid, online:true, mt:{}, cats:{}}, jobs:[], entries:[], audit:[], presence:{}, drafts:{}, outbox:{}, sug:{add:{}, hidden:{}}, typed:{}}; }
 function start(me, isOwner){
   D.USERS[me.id]=me; D.auth.isOwner=!!isOwner;
   return D.kvGet("db:"+me.id).then(function(s){
     var db=null; if(s){ try{ db=JSON.parse(s); }catch(e){} }
     if(!db || db.v!==1) db=freshDb(me.id);
-    db.ui=db.ui||{}; db.ui.user=me.id; db.ui.online=true; db.ui.mt=db.ui.mt||{}; db.presence={}; db.outbox={};
+    db.ui=db.ui||{}; db.ui.user=me.id; db.ui.online=true; db.ui.mt=db.ui.mt||{}; db.ui.cats=db.ui.cats||{}; db.presence={}; db.outbox={};
     ["jobs","entries","audit"].forEach(function(k){ if(!Array.isArray(db[k])) db[k]=[]; });
     ["drafts","sug","typed"].forEach(function(k){ if(!db[k] || typeof db[k]!=="object") db[k]={}; }); db.sug.add=db.sug.add||{}; db.sug.hidden=db.sug.hidden||{};
     D.db=db; D.auth.state="in"; listen(); changed(); D.syncSoon();
@@ -307,7 +307,7 @@ D.mapJob = function(id, raw){
   return {id:id, status:"official", mainStatus:raw.status||"active", toolNumber:raw.toolNumber||"", partName:raw.partName||f.description||"", description:f.description||"", partNumber:pns[0]||"", partNumbers:pns,
     customer:raw.customer||"", machineNumber:String(raw.press||""), machineType:mt, typeFromAllen:!!(raw.machineType==="TMC" || raw.machineType==="Yizumi"), createdBy:"allen", createdAt:tsMs(raw.createdAt),
     media:(raw._media && typeof raw._media==="object")? raw._media : {}, mediaTok:(raw._mediaTok && typeof raw._mediaTok==="object")? raw._mediaTok : {}, ownerPhotos:(Array.isArray(raw.photos)? raw.photos : []).filter(function(p){ return p && p.id; }).map(function(p){ return {id:String(p.id), label:String(p.label||"Photo")}; }),
-    ms:{rows:rows, notes:String(ms.notes||"")}, sheet:sheet, robot:{hasRobot:Object.keys(steps).length>0, steps:steps, extras:[]}, settingsLog:[], example:!!raw.example};
+    photoCats:D.cleanCats(raw.photoCats), ms:{rows:rows, notes:String(ms.notes||"")}, sheet:sheet, robot:{hasRobot:Object.keys(steps).length>0, steps:steps, extras:[]}, settingsLog:[], example:!!raw.example};
 };
 D.setMachineType = function(jobId, t){ D.db.ui.mt[jobId]=t; var j=D.job(jobId); if(j && !j.typeFromAllen) j.machineType=t; D.save(); };
 D.USERS.allen = userRec("allen", "Allen", "owner");

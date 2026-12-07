@@ -74,7 +74,25 @@ D.entryTitle = function(e){
   if(e.kind==="file") return "File · "+e.name;
   return e.kind;
 };
-D.catLabel = function(e){ if(e.cat==="other") return e.catLabel||"Other"; var c=FORMS.PHOTO_CATS.filter(function(x){ return x.id===e.cat; })[0]; return c? c.label : e.cat; };
+/* v2.9.24 your own photo categories: {id:"c_<name>", label}. The id comes from the name, so the same name is the same category on every phone.
+   A job's list = what Allen shared with the job (job.photoCats) + what this phone added (ui.cats[jobId]) + any category a photo already uses. */
+D.isCustomCat = function(id){ return typeof id==="string" && /^c_[a-z0-9_-]{1,60}$/.test(id); };
+function catKey(s){ return String(s||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim(); }
+D.catId = function(label){ var k=catKey(label).replace(/ /g,"-").slice(0,40); if(!k){ var h=5381, s=String(label||""); for(var i=0;i<s.length;i++) h=((h*33)^s.charCodeAt(i))>>>0; k="x"+h.toString(36); } return "c_"+k; };
+D.cleanCats = function(arr){ var out=[], seen={}; (Array.isArray(arr)? arr : []).forEach(function(c){ if(!c || !D.isCustomCat(c.id) || seen[c.id]) return; var lab=String(c.label==null? "" : c.label).replace(/\s+/g," ").trim().slice(0,40);
+  if(!lab || FORMS.PHOTO_CATS.some(function(b){ return catKey(b.label)===catKey(lab); })) return; seen[c.id]=1; out.push({id:c.id, label:lab}); }); return out.slice(0, 40); };
+D.customCats = function(jobId){ var j=D.job(jobId), L=D.cleanCats(((j && j.photoCats)||[]).concat(((D.db.ui && D.db.ui.cats) || {})[jobId] || []));
+  D.db.entries.forEach(function(e){ if(e.kind==="photo" && e.jobId===jobId && D.isCustomCat(e.cat) && e.catLabel && !L.some(function(c){ return c.id===e.cat; })) L=L.concat(D.cleanCats([{id:e.cat, label:e.catLabel}])); });
+  return L; };
+D.catsFor = function(jobId){ return FORMS.PHOTO_CATS.concat(D.customCats(jobId).map(function(c){ return {id:c.id, label:c.label, icon:"🏷️", hint:"Your own category", custom:true}; })); };
+// adds a category to this job on this phone; ok:false when the name is empty or already a category here
+D.addCat = function(jobId, label){
+  label=String(label||"").replace(/\s+/g," ").trim().slice(0,40); if(!label) return {ok:false, why:"empty"};
+  var dup=D.catsFor(jobId).filter(function(c){ return catKey(c.label)===catKey(label); })[0]; if(dup) return {ok:false, why:"dup", cat:dup};
+  if(D.customCats(jobId).length>=40) return {ok:false, why:"max"};
+  var ui=D.db.ui; ui.cats=ui.cats||{}; var L=ui.cats[jobId]=ui.cats[jobId]||[]; var c={id:D.catId(label), label:label}; L.push(c);
+  D.audit(D.db.ui.user, jobId, "", "category-added", "Added the photo category “"+label+"” to this job"); D.save(); return {ok:true, cat:c}; };
+D.catLabel = function(e){ if(e.cat==="other") return e.catLabel||"Other"; if(D.isCustomCat(e.cat)){ var k=D.customCats(e.jobId).filter(function(x){ return x.id===e.cat; })[0]; return e.catLabel||(k? k.label : "Photo"); } var c=FORMS.PHOTO_CATS.filter(function(x){ return x.id===e.cat; })[0]; return c? c.label : e.cat; };
 D.entryOldText = function(e){ var j=D.job(e.jobId), k=D.entryKey(e); return k && j? D.keyText(j, k, e.old) : ""; };
 D.entryNewText = function(e){ var j=D.job(e.jobId), k=D.entryKey(e); if(e.kind==="robotExtra") return e.value+(e.unit? " "+e.unit : ""); return k && j? D.keyText(j, k, e["new"]) : ""; };
 // the job changed since the crew member saw it (Allen or someone else already changed this value)
@@ -149,6 +167,6 @@ D.rejectJob = function(j, reason){ j.status="rejected"; j.reason=reason; j.decid
 D.pending = function(jobId){ return D.db.entries.filter(function(e){ return e.status==="pending" && (!jobId || e.jobId===jobId); }); };
 D.inboxCount = function(){ return D.pending().length + D.db.jobs.filter(function(j){ return j.status==="new"; }).length; };
 D.jobPhotos = function(jobId, withPending){ return D.db.entries.filter(function(e){ return e.kind==="photo" && e.jobId===jobId && (e.status==="accepted" || (withPending && (e.status==="pending"))); }); };
-D.checklist = function(jobId){ var have={}; D.jobPhotos(jobId, true).forEach(function(e){ have[e.cat]=(have[e.cat]||0)+1; }); var cats=FORMS.PHOTO_CATS.filter(function(c){ return c.id!=="other"; });
+D.checklist = function(jobId){ var have={}; D.jobPhotos(jobId, true).forEach(function(e){ have[e.cat]=(have[e.cat]||0)+1; }); var cats=D.catsFor(jobId).filter(function(c){ return c.id!=="other"; });
   return {have:have, done:cats.filter(function(c){ return have[c.id]; }).length, total:cats.length}; };
 })();

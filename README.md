@@ -19,6 +19,14 @@ tests/                 Playwright end-to-end tests (test.py, test_refsheet.py, t
 
 All URLs are relative, so it runs from any path: `https://<user>.github.io/<repo>/`, a subfolder, or localhost.
 
+## What's new in 2.9.24 — Add your own Setup photo category (main app and crew log)
+
+- **Setup photos → ＋ Add category** opens a small sheet: a name and **Save for all future jobs** (on by default). On = the category is on this job and on every job you create after that, and goes to the crew apps with the shared job. Off = this job only.
+- The crew log's **Photos** tab has the same **＋ Add category** tile; its sheet has no "future jobs" switch (the crew's new category stays on that job on their phone).
+- When you **Import** crew photos that use a category you don't have, the review row shows **Add "<name>" to my list for future jobs** (on by default). The photos land in that section on the job either way.
+- A category's id comes from its name (`c_limit-switches`), so the same name is the same category everywhere. Photos keep the category name with them, so they never fall back to Uncategorized. The Drive copy name uses the category name when a photo has no caption.
+- Backup and Restore carry each job's categories, and a full backup also carries the saved list. Nothing in Firebase (rules, data layout) changed; no existing photo or job is changed.
+
 ## What's new in 2.9.23 — Google Drive sign-in is ready
 
 - The Google sign-in that copies accepted crew photos to **DCT / Spec Photos** is now set up. On your phone, after you update, the **Copy to Drive** button is ready. The first time you use it, Google asks you to allow Tooling Job Log to use your Drive (you may need to tap **Advanced**, then **Go to Tooling Job Log (unsafe)** — that's normal while the app is in Google's testing mode).

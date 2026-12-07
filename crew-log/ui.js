@@ -396,7 +396,8 @@ function officialRobot(j){
 /* ---------- photos: per-job checklist of the 7 categories + Other ---------- */
 function tiles(j, ro){
   var cl=D.checklist(j.id);
-  return '<div class="tiles">'+FORMS.PHOTO_CATS.map(function(c){ var n=cl.have[c.id]||0; return '<button class="tile'+(c.id==="other"?" other":"")+'" data-act="'+(ro? "tab" : "photoCat")+'" data-t="photos" data-c="'+c.id+'"><span class="ic">'+c.icon+'</span>'+H(c.label)+(c.id==="other"? "" : '<span class="cn'+(n?"":" z")+'">'+(n? n : "0")+'</span>')+'</button>'; }).join("")+'</div>';
+  return '<div class="tiles">'+D.catsFor(j.id).map(function(c){ var n=cl.have[c.id]||0; return '<button class="tile'+(c.id==="other"?" other":"")+(c.custom?" new":"")+'" data-act="'+(ro? "tab" : "photoCat")+'" data-t="photos" data-c="'+H(c.id)+'"><span class="ic">'+c.icon+'</span>'+H(c.label)+(c.id==="other"? "" : '<span class="cn'+(n?"":" z")+'">'+(n? n : "0")+'</span>')+'</button>'; }).join("")
+    +(ro? "" : '<button class="tile add" data-act="catAdd"><span class="ic">＋</span>Add category</button>')+'</div>';
 }
 function ownerGallery(j){
   var P=j.ownerPhotos||[]; if(j.status!=="official" || !P.length) return "";
@@ -410,7 +411,7 @@ function photosTab(j){
   var own=D.isOwner(), cl=D.checklist(j.id), h=ownerGallery(j)+'<div class="card"><div class="card-bd"><b>Photo checklist · '+cl.done+' of '+cl.total+'</b><div class="hint" style="margin-bottom:8px">Tap a category to add a photo. Every photo needs a caption.</div>'+tiles(j, false)+'</div></div>';
   var L=D.db.entries.filter(function(e){ return e.kind==="photo" && e.jobId===j.id && e.status!=="deleted" && e.status!=="withdrawn" && (e.status!=="rejected" || own || e.by===D.db.ui.user); }).concat(D.myOutbox().filter(function(e){ return e.kind==="photo" && e.jobId===j.id; }));
   if(!L.length) return h+'<div class="empty">No photos yet.</div>';
-  FORMS.PHOTO_CATS.forEach(function(c){ var P=L.filter(function(e){ return e.cat===c.id; }); if(!P.length) return;
+  D.catsFor(j.id).forEach(function(c){ var P=L.filter(function(e){ return e.cat===c.id; }); if(!P.length) return;
     h+='<div class="fl">'+c.icon+' '+H(c.label)+'</div><div class="gal">'+P.map(function(e){ return '<button data-act="viewPhoto" data-id="'+e.id+'"><img data-blob="'+e.blob+'" alt=""><span class="st">'+(e.status==="accepted"? "" : stChip(e.status))+'</span><span class="cap">'+(c.id==="other"? H(e.catLabel||"Other")+": " : "")+H(e.caption)+'</span></button>'; }).join("")+'</div>'; });
   return h;
 }
@@ -692,12 +693,17 @@ function resizeImg(file){
     im.onload=function(){ var w=im.naturalWidth, h=im.naturalHeight, s=Math.min(1, 1600/Math.max(w, h)), c=document.createElement("canvas"); c.width=Math.round(w*s); c.height=Math.round(h*s); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); c.toBlob(function(b){ b? res(b) : rej(new Error("Couldn’t shrink the photo")); }, "image/jpeg", 0.8); };
     im.onerror=function(){ URL.revokeObjectURL(u); rej(new Error("That file isn’t a picture this phone can open.")); }; im.src=u; });
 }
-function catOptions(sel){ return FORMS.PHOTO_CATS.map(function(c){ return '<option value="'+c.id+'"'+(c.id===sel?" selected":"")+'>'+c.icon+' '+H(c.label)+'</option>'; }).join(""); }
+function catOptions(sel, jobId){ return D.catsFor(jobId).map(function(c){ return '<option value="'+H(c.id)+'"'+(c.id===sel?" selected":"")+'>'+c.icon+' '+H(c.label)+'</option>'; }).join(""); }
+function catForm(){
+  return '<h3>Add a category</h3><div class="hint">This is for this job. '+(D.isOwner()? 'It shows on this phone’s copy of the job.' : 'Allen can add it to his list when he imports the photos.')+'</div>'
+    +'<span class="fl">Category name</span><input class="inp" id="catName" maxlength="40" placeholder="e.g. Limit switches" autocomplete="off">'
+    +'<div class="btnrow" style="margin-top:12px"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn primary" data-act="catAddGo">Add to this job</button></div>';
+}
 function photoForm(){
-  var p=S.ph, c=FORMS.PHOTO_CATS.filter(function(x){ return x.id===p.cat; })[0];
+  var p=S.ph, c=D.catsFor(p.jobId).filter(function(x){ return x.id===p.cat; })[0]||D.catsFor(p.jobId)[0];
   if(!p.url) return '<h3>'+c.icon+' '+H(c.label)+'</h3><div class="hint">'+H(c.hint)+'</div><div class="btnrow" style="margin-top:12px"><button class="btn primary" data-act="phTake">📷 Take photo</button><button class="btn ghost" data-act="phPick">🖼 Choose</button></div><button class="btn ghost w" style="margin-top:8px" data-act="closeModal">Cancel</button>';
   return '<h3>Add photo</h3><img src="'+p.url+'" style="width:100%;max-height:42vh;object-fit:contain;border-radius:10px;background:#111" alt="">'
-    +'<span class="fl">Category</span><select class="inp" id="phCat" data-in="phCat">'+catOptions(p.cat)+'</select>'
+    +'<span class="fl">Category</span><select class="inp" id="phCat" data-in="phCat">'+catOptions(p.cat, p.jobId)+'</select>'
     +'<div id="phOtherBox"'+(p.cat==="other"? "" : " hidden")+'><span class="fl">Name this category *</span><input class="inp" id="phOther" placeholder="e.g. Controller screen, Gate, Conveyor" value="'+H(p.catLabel||"")+'"></div>'
     +'<span class="fl">Caption — what does it show? *</span><textarea class="inp" id="phCap" placeholder="e.g. Water in on A side, tagged 1–4 in plug-in order">'+H(p.caption||"")+'</textarea>'
     +'<span class="fl">Date</span><input type="date" class="inp" id="phDate" value="'+H(p.date||D.today())+'">'
@@ -720,7 +726,7 @@ function editForm(e){
   if(e.kind==="robotExtra") h+='<span class="fl">Name</span><input class="inp" id="edName" value="'+H(e.name)+'"><span class="fl">Value</span><input class="inp" id="edValue" value="'+H(e.value)+'"><span class="fl">Unit</span><input class="inp" id="edUnit" value="'+H(e.unit||"")+'">';
   if(e.kind==="note") h+='<span class="fl">Note</span><textarea class="inp" id="edText" style="min-height:120px">'+H(e.text)+'</textarea>';
   if(e.kind==="photo") h+='<img id="edImg" data-blob="'+e.blob+'" style="width:100%;max-height:36vh;object-fit:contain;border-radius:10px;background:#111;margin-top:8px" alt=""><div class="btnrow" style="margin-top:8px"><button class="btn ghost sm" data-act="edReplace">↻ Replace photo</button><button class="btn dsoft sm" data-act="edDel" data-id="'+e.id+'">🗑 Delete photo</button></div>'
-    +'<span class="fl">Category</span><select class="inp" id="edCat" data-in="edCat">'+catOptions(e.cat)+'</select><div id="edOtherBox"'+(e.cat==="other"? "" : " hidden")+'><span class="fl">Category name</span><input class="inp" id="edOther" value="'+H(e.catLabel||"")+'"></div>'
+    +'<span class="fl">Category</span><select class="inp" id="edCat" data-in="edCat">'+catOptions(e.cat, e.jobId)+'</select><div id="edOtherBox"'+(e.cat==="other"? "" : " hidden")+'><span class="fl">Category name</span><input class="inp" id="edOther" value="'+H(e.catLabel||"")+'"></div>'
     +'<span class="fl">Caption</span><textarea class="inp" id="edCap">'+H(e.caption)+'</textarea>';
   if(e.kind==="file") h+='<span class="fl">Caption</span><textarea class="inp" id="edCap">'+H(e.caption||"")+'</textarea>';
   if(e.kind!=="note" && e.kind!=="photo" && e.kind!=="file") h+='<span class="fl">Why</span><input class="inp" id="edWhy" value="'+H(e.why||"")+'">';
@@ -790,13 +796,17 @@ var A={
   logGo:function(){ if(unresolved(job()).length){ A.logIt(); toast("Check the orange values first."); return; } var why=$("#logWhy").value.trim(), dt=$("#logDate").value||D.today(); if(!why){ $("#logWhy").focus(); toast("Say why — Allen needs the reason."); return; }
     var j=job(), on=D.online(), n=D.logDraft(j, why, dt); D.presenceSet(j.id, "viewing");
     closeModal(function(){ var r={v:"job", jobId:j.id, tab:"feed"}; S.route=r; history.replaceState({r:r, d:S.depth}, ""); render(); toast(on? "Sent "+n+" change"+(n>1?"s":"")+" to Allen" : "Saved "+n+" to your outbox"); }); },
+  catAdd:function(){ openModal(catForm()); setTimeout(function(){ var x=$("#catName"); if(x) x.focus(); }, 60); },
+  catAddGo:function(){ var j=job(), x=$("#catName"), r=D.addCat(j.id, x? x.value : "");
+    if(!r.ok){ if(x) x.focus(); toast(r.why==="dup"? "“"+r.cat.label+"” is already on this job" : r.why==="max"? "That’s the most categories one job can have" : "Type a name for the category"); return; }
+    closeModal(function(){ render(); toast("Added “"+r.cat.label+"” to this job"); }); },
   photoCat:function(t){ S.ph={jobId:job().id, cat:t.getAttribute("data-c"), date:D.today()}; openModal(photoForm()); },
   phTake:function(){ var f=$("#fPhotoCam"); f.value=""; f.click(); },
   phPick:function(){ var f=$("#fPhoto"); f.value=""; f.click(); },
-  phPost:function(){ var p=S.ph, cap=$("#phCap").value.trim(), cat=$("#phCat").value, other=cat==="other"? $("#phOther").value.trim() : "";
+  phPost:function(){ var p=S.ph, cap=$("#phCap").value.trim(), cat=$("#phCat").value, other=cat==="other"? $("#phOther").value.trim() : (D.isCustomCat(cat)? D.catLabel({cat:cat, jobId:p.jobId}) : "");
     if(!cap){ $("#phCap").focus(); toast("Add a caption — what does the photo show?"); return; } if(cat==="other" && !other){ $("#phOther").focus(); toast("Name the category"); return; }
     var id=D.uid("b"); D.blobPut(id, p.blob).then(function(){ var o=D.post({jobId:p.jobId, kind:"photo", cat:cat, catLabel:other, caption:cap, blob:id, changeDate:$("#phDate").value||D.today()}); if(D.isOwner()) D.accept(o, true);
-      if(other) D.rememberTyped("photoOther", other); URL.revokeObjectURL(p.url); S.ph=null; closeModal(function(){ render(); toast(D.isOwner()? "Photo added" : D.online()? "Photo sent to Allen" : "Photo saved to your outbox"); }); }); },
+      if(other && cat==="other") D.rememberTyped("photoOther", other); URL.revokeObjectURL(p.url); S.ph=null; closeModal(function(){ render(); toast(D.isOwner()? "Photo added" : D.online()? "Photo sent to Allen" : "Photo saved to your outbox"); }); }); },
   owRetry:function(){ D.owFail={}; D.owFailAt=0; render(); },
   viewOwnerPhoto:function(t){ var jid=t.getAttribute("data-j"), pid=t.getAttribute("data-p"), j=D.job(jid), p=j && (j.ownerPhotos||[]).filter(function(x){ return x.id===pid; })[0]; if(!p) return;
     openModal('<div class="viewer"><div class="vt"><button data-act="closeModal">✕ Close</button></div><div class="vi"><img data-blob="ow:f:'+H(jid)+':'+H(pid)+':'+H(j.media[pid]||"")+'" alt="'+H(p.label)+'"></div><div class="vc"><b>'+H(p.label)+'</b> · '+H(j.toolNumber)+'<div style="font-size:12.5px;color:#9fb0c0;margin-top:6px">Allen’s job photo</div></div></div>', "full"); },
@@ -823,7 +833,7 @@ var A={
     if(e.kind==="value" || e.kind==="robot"){ var row=$("#edRow [data-k]"); patch["new"]=readRow(row, j, D.entryKey(e), e["new"]); }
     if(e.kind==="robotExtra"){ patch.name=v("edName").trim()||e.name; patch.value=v("edValue").trim(); patch.unit=v("edUnit").trim(); }
     if(e.kind==="note") patch.text=v("edText");
-    if(e.kind==="photo"){ patch.cat=v("edCat"); patch.catLabel=patch.cat==="other"? (v("edOther")||"").trim() : ""; patch.caption=v("edCap").trim(); if(S.ed && S.ed.blob) patch.blob=S.ed.blob; }
+    if(e.kind==="photo"){ patch.cat=v("edCat"); patch.catLabel=patch.cat==="other"? (v("edOther")||"").trim() : (D.isCustomCat(patch.cat)? D.catLabel({cat:patch.cat, jobId:e.jobId}) : ""); patch.caption=v("edCap").trim(); if(S.ed && S.ed.blob) patch.blob=S.ed.blob; }
     if(e.kind==="file") patch.caption=v("edCap").trim();
     if(v("edWhy")!=null) patch.why=v("edWhy").trim(); patch.changeDate=v("edDate")||e.changeDate;
     var oldBlob=e.blob, ch=D.edit(e, patch, (v("edNote")||"").trim()); if(ch && patch.blob && oldBlob && oldBlob!==patch.blob) D.blobDel(oldBlob);
