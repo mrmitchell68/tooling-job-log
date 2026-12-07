@@ -19,6 +19,11 @@ tests/                 Playwright end-to-end tests (test.py, test_refsheet.py, t
 
 All URLs are relative, so it runs from any path: `https://<user>.github.io/<repo>/`, a subfolder, or localhost.
 
+## What's new in 2.9.23 — Google Drive sign-in is ready
+
+- The Google sign-in that copies accepted crew photos to **DCT / Spec Photos** is now set up. On your phone, after you update, the **Copy to Drive** button is ready. The first time you use it, Google asks you to allow Tooling Job Log to use your Drive (you may need to tap **Advanced**, then **Go to Tooling Job Log (unsafe)** — that's normal while the app is in Google's testing mode).
+- Nothing in Drive is changed or deleted. Each accepted crew photo is copied once, into a folder named for the part.
+
 ## What's new in 2.9.22 — A copy of accepted crew photos goes to Drive (DCT / Spec Photos / part name)
 
 - When you bring crew photos into a job (Crew inbox → Import), the app also copies each accepted photo to Google Drive: **DCT / Spec Photos / <part name>**. Skipped or "Not used" photos are never copied.
@@ -26,7 +31,7 @@ All URLs are relative, so it runs from any path: `https://<user>.github.io/<repo
 - Files are named `<part name> - <caption or section> - <date>.jpg`; a name already in the folder gets `-2`, `-3` (nothing is overwritten, renamed, moved or deleted in Drive).
 - Each photo is copied once (the job photo remembers its Drive copy). A **Crew photos in Drive** card on the job (below Photos) shows the result, with **Try again** if it failed. The Crew inbox shows **Copy all to DCT / Spec Photos** for photos accepted earlier.
 - Sign-in is Allen's own Google account (Google's sign-in window; scope `https://www.googleapis.com/auth/drive`, the narrowest one that can find the existing folders and add to them). No API key and no server.
-- **One-time setup needed before it works:** an OAuth Web client id in the tooling-job-log Google Cloud project (authorized JavaScript origin `https://mrmitchell68.github.io`), the Drive API turned on, and the Drive scope on the consent screen with Allen as a test user. Until the client id is in the app (`GOOGLE_CLIENT_ID`), the card says copying needs the one-time setup.
+- (Done in 2.9.23.) The Google client id is now in the app, so Copy to Drive is ready after you update.
 
 ## What's new in 2.9.21 — Pictures load with a normal image link (no hanging Storage download)
 
