@@ -934,14 +934,14 @@ body.crew-mode .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.9.22";
+var APP_VERSION = "2.9.23";
 // v2.9.9: the same code also runs the crew viewer (./crew/), view-only. CREW is set by crew/index.html before this script runs.
 var CREW = window.TJL_CREW===true;
 var ASSET = (typeof window.__TJL_ASSET_BASE==="string")? window.__TJL_ASSET_BASE : "";   // "../" in the crew viewer
 // Public OAuth client id (not a secret). Web client, authorized JavaScript origins:
 //   https://mrmitchell68.github.io   and   http://localhost:8766
 // Leave empty until that client exists — Save-to-Drive is hidden and the button uses the Android share sheet.
-var GOOGLE_CLIENT_ID = "";
+var GOOGLE_CLIENT_ID = "693994162168-6v41puuuto81abki3au8ut0ubdkueaj9.apps.googleusercontent.com";
 var GOOGLE_API_KEY = ""; // optional Picker key. Empty: if drive.file cannot see the folder, ask once for Drive access.
 try{ if(typeof window.__TJL_GOOGLE_CLIENT_ID==="string" && window.__TJL_GOOGLE_CLIENT_ID) GOOGLE_CLIENT_ID = window.__TJL_GOOGLE_CLIENT_ID; }catch(e){}
 var DRIVE_FOLDER_HINT = "17H6NaqOz34DgtE3jnYIZsS341ZiahRVe";
