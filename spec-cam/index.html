@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#111">
+<meta name="robots" content="noindex,nofollow">
+<title>Spec Photos Camera</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#111;color:#fff}
+.screen{display:none;min-height:100vh;flex-direction:column}.screen.on{display:flex}
+#cam{position:fixed;inset:0;touch-action:none;background:#000;overflow:hidden}
+video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .15s}
+#ring{position:absolute;width:76px;height:76px;margin:-38px 0 0 -38px;border:3px solid #ffd54a;border-radius:50%;pointer-events:none;opacity:0;transition:opacity .2s,transform .2s;z-index:2}
+#ring.on{opacity:1;transform:scale(.8)}#ring.ok{border-color:#34a853}
+#topbar{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;gap:8px;padding:12px;z-index:3}
+#topbar .mid{display:flex;gap:8px}
+#strip{position:absolute;bottom:130px;left:0;right:0;display:flex;gap:6px;overflow-x:auto;padding:0 10px;z-index:3}
+#strip img{height:56px;width:56px;object-fit:cover;border-radius:6px;border:2px solid #fff;flex:none}
+#controls{position:absolute;bottom:0;left:0;right:0;height:120px;display:flex;align-items:center;justify-content:space-around;z-index:3;background:linear-gradient(transparent,#000a)}
+#shutter{width:84px;height:84px;border-radius:50%;border:6px solid #fff;background:#fff3;position:relative;padding:0}
+#shutter:active{background:#fff8}#shutter.wait{border-color:#ffd54a;background:#ffd54a55}
+#badge{position:absolute;top:-8px;right:-8px;background:#e33;color:#fff;border-radius:12px;min-width:24px;padding:2px 6px;font-weight:700;display:none}
+button{font:inherit;border:0;border-radius:10px;padding:12px 16px;background:#333;color:#fff}
+.pri{background:#1a73e8;font-weight:700}.wide{width:100%;font-size:18px;padding:16px}
+.tog{background:#000a;font-size:14px;padding:10px 12px;display:none}.tog.act{background:#ffd54a;color:#000;font-weight:700}
+.pad{padding:16px;gap:12px;display:flex;flex-direction:column}
+#grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#grid div{position:relative}#grid img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px;display:block}
+#grid button{position:absolute;top:4px;right:4px;padding:2px 9px;border-radius:50%;background:#000b;font-size:18px}
+input{font:inherit;font-size:18px;padding:14px;border-radius:10px;border:1px solid #555;background:#222;color:#fff;width:100%}
+#bar{height:14px;background:#333;border-radius:7px;overflow:hidden;display:none}#bar div{height:100%;width:0;background:#34a853;transition:width .2s}
+#msg,#keyMsg{min-height:1.4em}
+#banner{display:none;position:fixed;top:0;left:0;right:0;z-index:99;background:#b3261e;color:#fff;padding:12px 44px 12px 12px;font-size:15px}
+#banner.on{display:block}#bannerX{position:absolute;top:4px;right:4px;background:none;font-size:22px;padding:4px 10px}
+#camMsg{display:none;position:absolute;top:40%;left:16px;right:16px;z-index:4;background:#000c;padding:16px;border-radius:10px;text-align:center}
+#camMsg.on{display:block}a{color:#8ab4f8}.err{color:#f88}
+#zoomWrap{position:absolute;left:20px;right:20px;bottom:200px;z-index:3;display:none;align-items:center;gap:8px;color:#fff;font-weight:700}
+#zoomWrap input{flex:1;padding:0;background:none;border:0}
+#newpart{display:none;padding:14px;background:#3a2f00;border:1px solid #e0b000;border-radius:12px}
+#newpart button{display:block;width:100%;margin-top:8px;text-align:left}
+#newpart button.go{background:#e8710a;font-weight:700;text-align:center}#newpart button.no{text-align:center}
+@media (orientation:landscape){
+ #controls{top:0;bottom:0;left:auto;right:0;width:120px;height:auto;flex-direction:column;background:linear-gradient(90deg,transparent,#000a)}
+ #strip{bottom:10px;right:130px}
+ #zoomWrap{bottom:80px;right:140px}
+}
+</style></head><body>
+
+<div id="banner" role="alert"><span id="bannerTxt"></span><button id="bannerX" type="button">×</button></div>
+
+<section id="keyScreen" class="screen pad">
+  <h2 style="margin:8px 0 0">📷 Spec Photos Camera</h2>
+  <div>Enter your access key once. It is saved on this phone only.</div>
+  <input id="keyIn" type="password" placeholder="Access key" autocomplete="off">
+  <button id="keySave" class="pri wide">Save key</button>
+  <div id="keyMsg"></div>
+</section>
+
+<section id="cam" class="screen">
+  <video id="video" playsinline autoplay muted></video>
+  <div id="ring"></div>
+  <div id="flash"></div>
+  <div id="topbar">
+    <button id="galBtn">🖼️ Gallery</button>
+    <span class="mid"><button id="torch" class="tog">🔦 Light</button><button id="hq" class="tog">HQ</button></span>
+    <button id="doneTop" class="pri">Done</button>
+  </div>
+  <div id="camMsg"></div>
+  <input id="gal" type="file" accept="image/*" multiple hidden>
+  <div id="zoomWrap">🔍<input id="zoom" type="range" min="1" max="1" step="0.1" value="1"><span id="zoomVal">1x</span></div>
+  <div id="strip"></div>
+  <div id="controls">
+    <span style="width:70px"></span>
+    <button id="shutter" aria-label="Take photo"><span id="badge">0</span></button>
+    <button id="done" class="pri" style="width:70px">Done</button>
+  </div>
+</section>
+
+<section id="review" class="screen pad">
+  <div style="display:flex;justify-content:space-between;align-items:center">
+    <h2 id="revTitle" style="margin:0">Review</h2><button id="back">📷 Shoot more</button>
+  </div>
+  <div id="grid"></div>
+  <input id="part" list="parts" placeholder="Part name" autocomplete="off">
+  <datalist id="parts"></datalist>
+  <div id="newpart"></div>
+  <div id="bar"><div></div></div>
+  <button id="upload" class="pri wide">⬆ Upload</button>
+  <div id="msg"></div>
+  <button id="resetKey" style="background:none;color:#888">Change access key</button>
+</section>
+
+<script>
+var API_URL = 'https://script.google.com/macros/s/AKfycbzZhfG4_W7a8hduNiqqUc7HDSWd6AHH0cunM_culXl-u4lFacQjityzqfEdnEv21I_u8w/exec';
+var MAX = 2400, QUALITY = 0.85;
+var RETRY_WAITS = [2000, 5000];
+// Each waiting photo: {id: one-time id, blob: JPEG, url: preview address}
+var photos = [], known = [], knownLoaded = false;
+var stream = null, track = null, caps = {}, grabber = null, busy = false, shooting = false, torchOn = false, memKey = '';
+var $ = function (id) { return document.getElementById(id); };
+
+function banner(t) { $('bannerTxt').textContent = t; $('banner').classList.add('on'); }
+window.addEventListener('error', function (e) { banner('Error: ' + (e.message || e)); });
+window.addEventListener('unhandledrejection', function (e) { banner('Error: ' + ((e.reason && e.reason.message) || e.reason)); });
+
+/* ---------- access key: never in this page's code. It arrives once by link (#key=...) or is typed in, and stays on this phone. ---------- */
+function key() { if (memKey) return memKey; try { return localStorage.getItem('specKey') || ''; } catch (e) { return ''; } }
+function setKey(k) { memKey = k; try { if (k) localStorage.setItem('specKey', k); else localStorage.removeItem('specKey'); } catch (e) {} }
+function pref(name, v) { try { if (v === undefined) return localStorage.getItem(name); localStorage.setItem(name, v); } catch (e) { return null; } }
+
+function show(id) {
+  ['keyScreen', 'cam', 'review'].forEach(function (s) { $(s).classList.toggle('on', s === id); });
+  if (id === 'cam') startCam(); else stopCam();
+  if (id === 'review') renderReview();
+}
+function keyMsg(t, err) { $('keyMsg').className = err ? 'err' : ''; $('keyMsg').textContent = t; }
+function camMsg(t) { $('camMsg').textContent = t; $('camMsg').classList.toggle('on', !!t); }
+function msg(t, err) { $('msg').className = err ? 'err' : ''; $('msg').textContent = t; }
+function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+// Returns Promise<'ok'|'bad'|'neterr'>. Also loads the list of existing parts.
+function checkKey(k) {
+  var t = new Promise(function (r) { setTimeout(function () { r('neterr'); }, 8000); });
+  return Promise.race([t, fetch(API_URL + '?action=parts&key=' + encodeURIComponent(k))
+    .then(function (r) { return r.json(); })
+    .then(function (j) {
+      if (j.ok) { fillParts(j.parts || []); return 'ok'; }
+      return /key/i.test(j.error || '') ? 'bad' : 'neterr';
+    }).catch(function () { return 'neterr'; })]);
+}
+function fillParts(list) {
+  known = list; knownLoaded = true;
+  var dl = $('parts'); dl.innerHTML = '';
+  list.forEach(function (n) { var o = document.createElement('option'); o.value = n; dl.appendChild(o); });
+}
+function loadParts() { if (key()) checkKey(key()).then(function (res) { if (res === 'bad') { setKey(''); keyMsg('That key was not accepted. Enter it again.', true); show('keyScreen'); } }); }
+function changeKey() { setKey(''); $('keyIn').value = ''; keyMsg(''); show('keyScreen'); }
+
+/* ---------- waiting photos are kept on this phone until they upload ---------- */
+var idbP = null;
+function idb() {
+  if (idbP) return idbP;
+  idbP = new Promise(function (resolve, reject) {
+    var r = indexedDB.open('specCamQueue', 1);
+    r.onupgradeneeded = function () { r.result.createObjectStore('q', { keyPath: 'id' }); };
+    r.onsuccess = function () { resolve(r.result); };
+    r.onerror = function () { reject(r.error); };
+  });
+  return idbP;
+}
+function store(mode, work) {
+  return idb().then(function (d) {
+    return new Promise(function (resolve, reject) {
+      var t = d.transaction('q', mode), out = work(t.objectStore('q'));
+      t.oncomplete = function () { resolve(out && out.result); };
+      t.onerror = t.onabort = function () { reject(t.error); };
+    });
+  });
+}
+function keep(p) { try { return store('readwrite', function (s) { s.put({ id: p.id, blob: p.blob, at: Date.now() }); }).catch(function () {}); } catch (e) { return Promise.resolve(); } }
+function forget(id) { try { return store('readwrite', function (s) { s.delete(id); }).catch(function () {}); } catch (e) { return Promise.resolve(); } }
+function restore() {
+  try {
+    return store('readonly', function (s) { return s.getAll(); }).then(function (rows) {
+      (rows || []).sort(function (a, b) { return a.at - b.at; }).forEach(function (r) {
+        if (r && r.id && r.blob) photos.push({ id: r.id, blob: r.blob, url: URL.createObjectURL(r.blob) });
+      });
+      syncStrip();
+    }).catch(function () {});
+  } catch (e) { return Promise.resolve(); }
+}
+function newId() {
+  var a = new Uint8Array(12), s = '';
+  crypto.getRandomValues(a);
+  for (var i = 0; i < a.length; i++) s += ('0' + a[i].toString(16)).slice(-2);
+  return 'c' + s;
+}
+
+/* ---------- camera ---------- */
+function startCam() {
+  if (stream) return;
+  camMsg('');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { camMsg('Live camera not available here. Use 🖼️ Gallery.'); return; }
+  navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } } })
+    .then(function (s) { stream = s; $('video').srcObject = s; setupTrack(s); })
+    .catch(function (e) { camMsg('Camera blocked (' + (e.name || e.message) + '). Allow camera access for this site in your browser settings, or use 🖼️ Gallery.'); });
+}
+function stopCam() {
+  if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); }
+  stream = null; track = null; grabber = null; torchOn = false; $('torch').classList.remove('act');
+}
+function apply(c) { return track ? track.applyConstraints({ advanced: [c] }).catch(function () {}) : Promise.resolve(); }
+function hqOn() { return !!grabber && pref('specHq') !== '0'; }
+function setupTrack(s) {
+  track = s.getVideoTracks()[0];
+  try { caps = track.getCapabilities ? track.getCapabilities() : {}; } catch (e) { caps = {}; }
+  if (caps.focusMode && caps.focusMode.indexOf('continuous') >= 0) apply({ focusMode: 'continuous' });
+  // Real still photos (the phone focuses, then shoots) when the browser offers it; otherwise a frame of the preview.
+  try { grabber = ('ImageCapture' in window) ? new ImageCapture(track) : null; } catch (e) { grabber = null; }
+  $('hq').style.display = grabber ? 'block' : 'none'; paintHq();
+  $('torch').style.display = caps.torch ? 'block' : 'none';
+  if (caps.zoom) {
+    var z = $('zoom'); z.min = caps.zoom.min; z.max = caps.zoom.max; z.step = caps.zoom.step || 0.1; z.value = caps.zoom.min;
+    $('zoomVal').textContent = (+z.value).toFixed(1) + 'x';
+    $('zoomWrap').style.display = 'flex';
+  } else $('zoomWrap').style.display = 'none';
+}
+function paintHq() { $('hq').classList.toggle('act', hqOn()); $('hq').textContent = hqOn() ? 'HQ on' : 'HQ off'; }
+function setZoom(v) {
+  if (!caps.zoom) return;
+  v = Math.max(caps.zoom.min, Math.min(caps.zoom.max, v));
+  $('zoom').value = v; $('zoomVal').textContent = (+v).toFixed(1) + 'x'; apply({ zoom: +v });
+}
+var ringTimer = 0;
+function focusAt(e) {
+  var v = $('video'), r = v.getBoundingClientRect(), ring = $('ring');
+  ring.style.left = (e.clientX - r.left) + 'px'; ring.style.top = (e.clientY - r.top) + 'px';
+  ring.classList.remove('ok'); ring.classList.add('on');
+  clearTimeout(ringTimer);
+  var can = caps.focusMode && caps.focusMode.length;
+  var mode = can && caps.focusMode.indexOf('single-shot') >= 0 ? 'single-shot' : 'continuous';
+  var done = can ? apply({ pointsOfInterest: [{ x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }], focusMode: mode }) : Promise.resolve();
+  done.then(function () { return wait(700); }).then(function () {
+    ring.classList.add('ok');
+    ringTimer = setTimeout(function () {
+      ring.classList.remove('on');
+      if (can && caps.focusMode.indexOf('continuous') >= 0) apply({ focusMode: 'continuous' });
+    }, 2500);
+  });
+}
+
+function toBlob(src, w, h) {
+  return new Promise(function (resolve, reject) {
+    var s = Math.min(1, MAX / Math.max(w, h)), c = document.createElement('canvas');
+    c.width = Math.round(w * s); c.height = Math.round(h * s);
+    c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+    c.toBlob(function (b) { c.width = c.height = 1; b ? resolve(b) : reject(new Error('Could not prepare the photo')); }, 'image/jpeg', QUALITY);
+  });
+}
+function blobToJpeg(blob) {
+  return new Promise(function (resolve, reject) {
+    var url = URL.createObjectURL(blob), im = new Image();
+    im.onload = function () { toBlob(im, im.naturalWidth, im.naturalHeight).then(resolve, reject).then(function () { URL.revokeObjectURL(url); }); };
+    im.onerror = function () { URL.revokeObjectURL(url); reject(new Error('Could not read the photo')); };
+    im.src = url;
+  });
+}
+function frameJpeg() { var v = $('video'); return toBlob(v, v.videoWidth, v.videoHeight); }
+// A still photo that takes longer than 5 s, or fails, falls back to a frame of the preview so a shot is never lost.
+function stillJpeg() {
+  var timeout = new Promise(function (_, rej) { setTimeout(function () { rej(new Error('slow')); }, 5000); });
+  return Promise.race([grabber.takePhoto(), timeout]).then(blobToJpeg).catch(function () { return frameJpeg(); });
+}
+function addPhoto(blob) {
+  var p = { id: newId(), blob: blob, url: URL.createObjectURL(blob) };
+  photos.push(p); syncStrip();
+  return keep(p);
+}
+function shoot() {
+  var v = $('video');
+  if (!v.videoWidth) { camMsg('Camera not ready. Use 🖼️ Gallery or allow camera access.'); return; }
+  if (shooting) return;
+  shooting = true; $('shutter').classList.add('wait');
+  $('flash').style.opacity = 1; setTimeout(function () { $('flash').style.opacity = 0; }, 90);
+  if (navigator.vibrate) navigator.vibrate(30);
+  (hqOn() ? stillJpeg() : frameJpeg()).then(addPhoto)
+    .catch(function (e) { banner('Photo not taken: ' + (e.message || e)); })
+    .then(function () { shooting = false; $('shutter').classList.remove('wait'); });
+}
+
+/* ---------- thumbnails + review ---------- */
+function syncStrip() {
+  var st = $('strip'); st.innerHTML = '';
+  photos.forEach(function (p) { var im = new Image(); im.src = p.url; st.appendChild(im); });
+  if (st.lastChild) st.lastChild.scrollIntoView({ inline: 'end' });
+  $('badge').textContent = photos.length; $('badge').style.display = photos.length ? 'block' : 'none';
+}
+function renderReview() {
+  var g = $('grid'); g.innerHTML = '';
+  photos.forEach(function (p) {
+    var d = document.createElement('div'), im = new Image(), x = document.createElement('button');
+    im.src = p.url; x.textContent = '×'; x.disabled = busy;
+    x.onclick = function () {
+      if (busy) return; var i = photos.indexOf(p); if (i < 0) return;
+      photos.splice(i, 1); URL.revokeObjectURL(p.url); forget(p.id); syncStrip(); renderReview();
+    };
+    d.appendChild(im); d.appendChild(x); g.appendChild(d);
+  });
+  $('revTitle').textContent = 'Review (' + photos.length + ')';
+  $('upload').textContent = '⬆ Upload ' + photos.length + ' photo' + (photos.length === 1 ? '' : 's');
+  $('upload').disabled = !photos.length || busy;
+}
+
+/* ---------- new-part check ---------- */
+function isKnown(part) { var k = part.toLowerCase(); return known.some(function (n) { return n.trim().toLowerCase() === k; }); }
+function similar(part) {
+  var k = part.toLowerCase(), first = k.split(/\s+/)[0];
+  return known.filter(function (n) { var m = n.trim().toLowerCase(); return m.indexOf(k) >= 0 || k.indexOf(m) >= 0 || m.split(/\s+/)[0] === first; }).slice(0, 4);
+}
+function hideNewPart() { $('newpart').style.display = 'none'; $('newpart').innerHTML = ''; }
+function askNewPart(part) {
+  var box = $('newpart'); box.innerHTML = '';
+  var t = document.createElement('div'); t.textContent = '"' + part + '" is not an existing part.'; box.appendChild(t);
+  var like = similar(part);
+  if (like.length) {
+    var h = document.createElement('div'); h.style.marginTop = '8px'; h.textContent = 'Did you mean:'; box.appendChild(h);
+    like.forEach(function (n) {
+      var b = document.createElement('button'); b.textContent = n;
+      b.onclick = function () { $('part').value = n; savePart(); hideNewPart(); upload(true); };
+      box.appendChild(b);
+    });
+  }
+  var go = document.createElement('button'); go.className = 'go'; go.textContent = 'Create new part "' + part + '"';
+  go.onclick = function () { hideNewPart(); upload(true); }; box.appendChild(go);
+  var no = document.createElement('button'); no.className = 'no'; no.textContent = 'Cancel'; no.onclick = hideNewPart; box.appendChild(no);
+  box.style.display = 'block';
+}
+function savePart() { pref('specCamPart', $('part').value); }
+
+/* ---------- uploading ---------- */
+function toDataUrl(blob) {
+  return new Promise(function (resolve, reject) {
+    var r = new FileReader();
+    r.onload = function () { resolve(r.result); };
+    r.onerror = function () { reject(new Error('Could not read the photo on this phone')); };
+    r.readAsDataURL(blob);
+  });
+}
+function post(part, dataUrl, id) {
+  return fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ key: key(), part: part, dataUrl: dataUrl, id: id }) })
+    .then(function (r) { return r.json(); })
+    .then(function (j) { if (!j.ok) { var e = new Error(j.error || 'Upload failed'); e.final = true; throw e; } return j; });
+}
+// The same one-time id goes with every try, so the script never saves a photo twice.
+async function sendWithRetry(part, p, label) {
+  var dataUrl = await toDataUrl(p.blob);
+  for (var tryNo = 0; ; tryNo++) {
+    try { return await post(part, dataUrl, p.id); }
+    catch (err) {
+      if (err.final || tryNo >= RETRY_WAITS.length) throw err;
+      msg(label + ' — trying again…'); await wait(RETRY_WAITS[tryNo]); msg(label);
+    }
+  }
+}
+async function upload(confirmedNew) {
+  if (busy) return;
+  var part = $('part').value.trim();
+  if (!part) { msg('Enter a part name.', true); return; }
+  if (/[\/\\]/.test(part)) { msg('Part name cannot contain / or \\', true); return; }
+  if (!photos.length) return;
+  if (!confirmedNew && knownLoaded && !isKnown(part)) { msg(''); askNewPart(part); return; }
+  hideNewPart();
+  var total = photos.length, done = 0, last = null;
+  busy = true; renderReview(); $('bar').style.display = 'block'; $('bar').firstElementChild.style.width = '0';
+  try {
+    while (photos.length) {
+      var label = 'Uploading ' + (done + 1) + ' of ' + total + '…';
+      msg(label);
+      var p = photos[0];
+      last = await sendWithRetry(part, p, label);
+      photos.shift(); URL.revokeObjectURL(p.url); await forget(p.id); done++;
+      $('bar').firstElementChild.style.width = (100 * done / total) + '%';
+    }
+    if (!isKnown(last.folderName)) { known.push(last.folderName); fillParts(known); }
+    $('msg').className = ''; $('msg').innerHTML = '';
+    $('msg').appendChild(document.createTextNode('✅ ' + done + ' saved to ' + last.folderName + '. '));
+    var a = document.createElement('a'); a.href = last.folderUrl; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Open folder';
+    $('msg').appendChild(a);
+  } catch (e) {
+    msg((e.message || e) + ' — ' + photos.length + ' left. Tap Upload to retry.', true);
+    if (/bad key/i.test(e.message || '')) banner('The access key was not accepted. Tap "Change access key".');
+  }
+  busy = false; $('bar').style.display = 'none'; syncStrip(); renderReview();
+}
+
+function init() {
+  // A one-time link carries the key after # (never sent to any server, removed from the address bar right away).
+  var m = (location.hash + '&' + location.search).match(/key=([^&#]+)/);
+  if (m) { setKey(decodeURIComponent(m[1]).trim()); try { history.replaceState(null, '', location.pathname); } catch (e) {} }
+
+  $('bannerX').onclick = function () { $('banner').classList.remove('on'); };
+  $('keySave').onclick = function () {
+    var k = $('keyIn').value.trim(); if (!k) { keyMsg('Enter the key.', true); return; }
+    keyMsg('Checking…');
+    checkKey(k).then(function (res) {
+      if (res === 'bad') { keyMsg('That key was not accepted.', true); return; }
+      setKey(k); keyMsg(''); show('cam');
+      if (res === 'neterr') banner('Could not check the key (no signal?). It will be checked when you upload.');
+    });
+  };
+  $('resetKey').onclick = changeKey;
+  $('shutter').onclick = shoot;
+  $('hq').onclick = function () { pref('specHq', hqOn() ? '0' : '1'); paintHq(); };
+  $('torch').onclick = function () { torchOn = !torchOn; apply({ torch: torchOn }); $('torch').classList.toggle('act', torchOn); };
+  $('zoom').oninput = function () { setZoom(+this.value); };
+  var d0 = 0, z0 = 1, v = $('video');
+  function dist(e) { return Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); }
+  v.addEventListener('touchstart', function (e) { if (e.touches.length === 2) { d0 = dist(e); z0 = +$('zoom').value; } }, { passive: true });
+  v.addEventListener('touchmove', function (e) { if (e.touches.length === 2 && d0) setZoom(z0 * dist(e) / d0); }, { passive: true });
+  v.addEventListener('touchend', function () { d0 = 0; });
+  v.addEventListener('click', focusAt);
+  $('done').onclick = $('doneTop').onclick = function () { show('review'); };
+  $('back').onclick = function () { show('cam'); };
+  $('galBtn').onclick = function () { $('gal').click(); };
+  $('gal').onchange = async function () {
+    var files = Array.prototype.slice.call(this.files); this.value = '';
+    for (var i = 0; i < files.length; i++) { try { await addPhoto(await blobToJpeg(files[i])); } catch (e) { banner(e.message || String(e)); } }
+    if (files.length) show('review');
+  };
+  $('part').value = pref('specCamPart') || '';
+  $('part').addEventListener('input', function () { savePart(); hideNewPart(); });
+  $('upload').onclick = function () { upload(false); };
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) stopCam(); else if ($('cam').classList.contains('on')) startCam();
+  });
+  try { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(function () {}); } catch (e) {}
+
+  restore().then(function () {
+    if (!key()) { show('keyScreen'); return; }
+    loadParts(); show(photos.length ? 'review' : 'cam');
+    if (photos.length) msg(photos.length + ' photo' + (photos.length > 1 ? 's were' : ' was') + ' still waiting from last time.');
+  });
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+</script>
+</body></html>
