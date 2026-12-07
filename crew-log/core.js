@@ -8,7 +8,7 @@
 "use strict";
 var D = window.CrewDemo = {};   // the shared screens (app-logic.js / ui.js) use this name
 var R = window.TJLReader, FORMS = window.CrewForms;
-D.VERSION = "2.9.24"; D.REAL = true;
+D.VERSION = "2.9.25"; D.REAL = true;
 D.USERS = {};
 var IDB_NAME = "tjlCrewLog";   // this phone's crew-log copy (drafts, my entries, photos waiting to send). Never the main app's "toolingJobLogPhotos" or tjl2.*
 var dbp = null;
@@ -296,18 +296,78 @@ D.me = function(){ return D.db && D.USERS[D.db.ui.user]; };
 
 /* ---------- Allen's jobs (read-only) → the crew screens' job shape ---------- */
 var SHEET_FROM = {part_no:"part_number", color:"color", material:"material_common", cavities:"cavities_no", mach_cycle:"machine_cycle", date:"date_recorded", dryer:"dryer_temp"};
-function splitParts(s){ return String(s||"").split(/[,;\n]+/).map(function(x){ return x.trim(); }).filter(Boolean); }
+function splitParts(s){ return String(s==null? "" : s).split(/[,;\n]+/).map(function(x){ return x.trim(); }).filter(Boolean); }
+function asArr(x){ return Array.isArray(x)? x : []; }
+function asObj(x){ return x && typeof x==="object" && !Array.isArray(x)? x : {}; }
+function asStr(x){ return x==null? "" : String(x); }
+// v2.9.25: never throw on a bad field — skip it and keep the job
+D.placeholderJob = function(id, data, raw, why){
+  data=asObj(data); raw=asObj(raw);
+  console.warn("Crew log: couldn’t read job "+id+(why? " ("+why+")" : ""), why||"");
+  return {id:String(id||""), status:"official", mainStatus:asStr(raw.status||data.status)||"active",
+    toolNumber:asStr(raw.toolNumber||data.toolNumber), partName:asStr(raw.partName||data.partName), description:"", partNumber:"", partNumbers:[],
+    customer:asStr(raw.customer||data.customer), machineNumber:asStr(raw.press||data.press), machineType:"", typeFromAllen:false,
+    createdBy:"allen", createdAt:tsMs(raw.createdAt||data.updatedAt), media:{}, mediaTok:{}, ownerPhotos:[], photoCats:[],
+    ms:{rows:{}, notes:""}, sheet:{}, robot:{hasRobot:false, steps:{}, extras:[]}, settingsLog:[], example:!!(raw.example||data.example),
+    broken:true, brokenWhy:asStr(why||"Couldn’t read this job")};
+};
 D.mapJob = function(id, raw){
-  var f={}; (raw.sections||[]).forEach(function(s){ if(!s || s.hidden) return; (s.fields||[]).forEach(function(x){ if(x && x.key && f[x.key]==null && String(x.value==null? "" : x.value).trim()) f[x.key]=String(x.value).trim(); }); });
-  var rows={}, ms=raw.machineSettings||{}; Object.keys(ms.rows||{}).forEach(function(k){ var r=ms.rows[k]; if(r && Array.isArray(r.vals) && (r.vals.some(function(v){ return String(v||"").trim(); }) || String(r.extra||"").trim())) rows[k]={vals:r.vals.map(function(v){ return String(v==null? "" : v); }), extra:String(r.extra||""), same:!!r.same}; });
-  var steps={}; (Array.isArray(raw.settingsLog)? raw.settingsLog : []).forEach(function(run){ var rs=run && run.rsteps || {}; Object.keys(rs).forEach(function(n){ var s=rs[n]||{}, o=steps[n]||(steps[n]={t:"", v:{}}); if(s.t) o.t=s.t; Object.keys(s.v||{}).forEach(function(a){ if(String(s.v[a]||"").trim()) o.v[a]=String(s.v[a]); }); }); });
+  raw=asObj(raw);
+  var f={};
+  asArr(raw.sections).forEach(function(s){
+    if(!s || typeof s!=="object" || s.hidden) return;
+    asArr(s.fields).forEach(function(x){
+      try{ if(x && x.key && f[x.key]==null && asStr(x.value).trim()) f[x.key]=asStr(x.value).trim(); }catch(e){}
+    });
+  });
+  var rows={}, ms=asObj(raw.machineSettings);
+  Object.keys(asObj(ms.rows)).forEach(function(k){
+    try{
+      var r=ms.rows[k];
+      if(r && typeof r==="object" && (asArr(r.vals).some(function(v){ return asStr(v).trim(); }) || asStr(r.extra).trim()))
+        rows[k]={vals:asArr(r.vals).map(function(v){ return asStr(v); }), extra:asStr(r.extra), same:!!r.same};
+    }catch(e){}
+  });
+  var steps={};
+  asArr(raw.settingsLog).forEach(function(run){
+    try{
+      var rs=asObj(run && run.rsteps);
+      Object.keys(rs).forEach(function(n){
+        try{
+          var s=asObj(rs[n]), o=steps[n]||(steps[n]={t:"", v:{}});
+          if(s.t) o.t=asStr(s.t);
+          Object.keys(asObj(s.v)).forEach(function(a){ if(asStr(s.v[a]).trim()) o.v[a]=asStr(s.v[a]); });
+        }catch(e){}
+      });
+    }catch(e){}
+  });
   var sheet={}; Object.keys(SHEET_FROM).forEach(function(k){ if(f[k]) sheet[SHEET_FROM[k]]=f[k]; });
-  if(raw.partName) sheet.part_name=raw.partName; if(raw.customer) sheet.customer=raw.customer; if(raw.press) sheet.machine_no=String(raw.press);
-  var pns=splitParts(f.part_no), mt=raw.machineType==="TMC" || raw.machineType==="Yizumi"? raw.machineType : ((D.db && D.db.ui.mt || {})[id] || "");
-  return {id:id, status:"official", mainStatus:raw.status||"active", toolNumber:raw.toolNumber||"", partName:raw.partName||f.description||"", description:f.description||"", partNumber:pns[0]||"", partNumbers:pns,
-    customer:raw.customer||"", machineNumber:String(raw.press||""), machineType:mt, typeFromAllen:!!(raw.machineType==="TMC" || raw.machineType==="Yizumi"), createdBy:"allen", createdAt:tsMs(raw.createdAt),
-    media:(raw._media && typeof raw._media==="object")? raw._media : {}, mediaTok:(raw._mediaTok && typeof raw._mediaTok==="object")? raw._mediaTok : {}, ownerPhotos:(Array.isArray(raw.photos)? raw.photos : []).filter(function(p){ return p && p.id; }).map(function(p){ return {id:String(p.id), label:String(p.label||"Photo")}; }),
-    photoCats:D.cleanCats(raw.photoCats), ms:{rows:rows, notes:String(ms.notes||"")}, sheet:sheet, robot:{hasRobot:Object.keys(steps).length>0, steps:steps, extras:[]}, settingsLog:[], example:!!raw.example};
+  if(raw.partName) sheet.part_name=asStr(raw.partName); if(raw.customer) sheet.customer=asStr(raw.customer); if(raw.press) sheet.machine_no=asStr(raw.press);
+  var pns=splitParts(f.part_no), mt=raw.machineType==="TMC" || raw.machineType==="Yizumi"? raw.machineType : ((D.db && D.db.ui && D.db.ui.mt || {})[id] || "");
+  var photos=[];
+  asArr(raw.photos).forEach(function(p){ try{ if(p && p.id) photos.push({id:asStr(p.id), label:asStr(p.label||"Photo")}); }catch(e){} });
+  var cats=[]; try{ cats=D.cleanCats(raw.photoCats); }catch(e){ console.warn("Crew log: job "+id+" categories", e); }
+  return {id:id, status:"official", mainStatus:asStr(raw.status)||"active", toolNumber:asStr(raw.toolNumber), partName:asStr(raw.partName||f.description), description:asStr(f.description), partNumber:pns[0]||"", partNumbers:pns,
+    customer:asStr(raw.customer), machineNumber:asStr(raw.press), machineType:mt, typeFromAllen:!!(raw.machineType==="TMC" || raw.machineType==="Yizumi"), createdBy:"allen", createdAt:tsMs(raw.createdAt),
+    media:asObj(raw._media), mediaTok:asObj(raw._mediaTok), ownerPhotos:photos,
+    photoCats:cats, ms:{rows:rows, notes:asStr(ms.notes)}, sheet:sheet, robot:{hasRobot:Object.keys(steps).length>0, steps:steps, extras:[]}, settingsLog:[], example:!!raw.example};
+};
+// v2.9.25: one job from a Firestore doc — always returns a job, never throws
+D.readSharedJob = function(id, data){
+  data=asObj(data);
+  var raw=null, why="";
+  try{
+    if(typeof data.data==="string") raw=JSON.parse(data.data);
+    else if(data.data && typeof data.data==="object") raw=data.data;
+    else if(data.data==null) why="missing job data";
+    else why="job data isn’t text";
+  }catch(e){ why="job data isn’t valid JSON"; console.warn("Crew log: couldn’t parse job "+id, e); }
+  if(raw && (typeof raw!=="object" || Array.isArray(raw))){ why="job data isn’t a job object"; raw=null; }
+  if(raw){
+    try{ var j=D.mapJob(id, raw); if(j && j.id) return j; why=why||"empty job"; }
+    catch(e){ why="couldn’t map this job"; console.warn("Crew log: couldn’t map job "+id, e); }
+  }
+  return D.placeholderJob(id, data, raw, why||"Couldn’t read this job");
 };
 D.setMachineType = function(jobId, t){ D.db.ui.mt[jobId]=t; var j=D.job(jobId); if(j && !j.typeFromAllen) j.machineType=t; D.save(); };
 D.USERS.allen = userRec("allen", "Allen", "owner");
@@ -316,7 +376,10 @@ function listen(){
   if(listening) return; listening=true;
   var F=FB.F, uid=D.db.ui.user;
   unsubs.push(F.onSnapshot(fcol("jobs"), function(qs){
-    var off=[]; qs.docs.forEach(function(d){ try{ var raw=JSON.parse(d.data().data); if(raw && !raw.example) off.push(D.mapJob(d.id, raw)); }catch(e){} });
+    var off=[]; qs.docs.forEach(function(d){
+      try{ off.push(D.readSharedJob(d.id, d.data()||{})); }
+      catch(e){ console.warn("Crew log: job "+d.id+" recovered as a placeholder", e); off.push(D.placeholderJob(d.id, d.data()||{}, null, e && e.message)); }
+    });
     var mine=D.db.jobs.filter(function(j){ return j.status!=="official"; });
     // a crew job Allen added shows up as his own job once he syncs — then the crew copy steps aside
     mine=mine.filter(function(j){ return !(j.status==="accepted" && off.some(function(o){ return D.normId(o.toolNumber)===D.normId(j.toolNumber); })); });
