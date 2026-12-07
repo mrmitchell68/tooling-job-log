@@ -919,6 +919,14 @@ body.crew-mode .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))
 .tog{width:52px;height:30px;border-radius:99px;border:0;background:#c5cdd6;position:relative;flex-shrink:0;padding:0}
 .tog:after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .15s}
 .tog.on{background:var(--good)}.tog.on:after{left:25px}
+.ms-profile{max-width:360px;margin-bottom:10px}
+.ms-smartrow{padding:10px 0;border-bottom:1px solid var(--border)}
+.ms-smartrow>.lab,.ms-smartinputs label>span{display:block;margin:0 0 5px}
+.ms-smartinputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,72px),1fr));gap:8px;width:100%}
+.ms-smartinputs label,.ms-smartinputs .msv{width:100%;min-width:0}
+.ms-smartinputs label>span{font-size:12px;font-weight:700}
+.ms-smartinputs textarea{grid-column:1/-1;width:100%}
+.ms-legacy{margin:12px 0}.ms-legacy>summary{cursor:pointer}
 </style>
 </head>
 <body>
@@ -944,7 +952,7 @@ body.crew-mode .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.9.25";
+var APP_VERSION = "2.9.26";
 // v2.9.9: the same code also runs the crew viewer (./crew/), view-only. CREW is set by crew/index.html before this script runs.
 var CREW = window.TJL_CREW===true;
 var ASSET = (typeof window.__TJL_ASSET_BASE==="string")? window.__TJL_ASSET_BASE : "";   // "../" in the crew viewer
@@ -1501,16 +1509,157 @@ var MS_DEFS = [
   {id:"temperature", title:"Temperature", staged:false, side:"R", params:[["zone1","Setpoint: zone 1"],["zone2","Setpoint: zone 2"],["zone3","Setpoint: zone 3"],["zone4","Setpoint: zone 4"],["zone5","Setpoint: zone 5"],["zone6","Setpoint: zone 6"],["zone7","Setpoint: zone 7"],["zone8","Setpoint: zone 8"],["nozzle","Nozzle htr setting"],["collar","Collar (feed throat) setting"],["oil_temp","Oil temp setting"],["hot_runner","Hot runner settings"],["thermolator","Thermolator setting"],["dryer","Dryer setting"]]},
   {id:"production", title:"Production", staged:false, side:"R", params:[["cooling","Cooling time"],["cycle","Overall cycle time"],["cavities","Number of cavities"],["cycle_int","Cycle interval time"],["air_blast","Air blast?","check"],["corepull","Corepull?","check"],["intrusion","Intrusion?","check"]]}
 ];
+/* Independent machine layouts. Named OCR slots keep missing cells from shifting stages. */
+(function(root){
+  "use strict";
+  const profiles={TMC:[],Yizumi:[]}, map=Object.create(null);
+  const nums=(n,start=1)=>Array.from({length:n},(_,i)=>String(i+start));
+  const keys=(key,n,start=1)=>nums(n,start).map(i=>key+i);
+  const cols=(key,n)=>keys(key+".",n,0);
+  let brand="TMC", sec;
+  function group(id,title){
+    sec={id:"smart-"+id,title,side:profiles[brand].length%2?"R":"L",params:[]};
+    profiles[brand].push(sec);
+  }
+  function row(id,label,names,screen,slots,text){
+    id=(brand==="TMC"?"tmc_":"yz_")+id;
+    sec.params.push([id,label,text?"text":"number",names||["Value"]]);
+    if(screen) (map[screen]||(map[screen]=[])).push({id,slots,text});
+  }
+  function one(id,label,screen,slot,text){ row(id,label,null,screen,[slot],text); }
+  function note(id,label){ one(id,label,null,null,true); }
+  function head(id){
+    group(id+"-info","Mold Setting Information"); note("setup_info","Setup details");
+    group(id+"-hanging","Mold Hanging Notes"); note("hanging","Mold hanging notes");
+  }
+  function series(id,label,n,screen,k,start){ row(id,label,nums(n,start),screen,keys(k,n,start)); }
+  function pair(id,label,screen,k,names=["Actual","Set"]){ row(id,label,names,screen,cols(k,2)); }
+  function grid(screen,id,title,prefix,names,labels=["Pressure (psi)","Velocity (%)","Position (in)"]){
+    labels.forEach((label,i)=>row(id+i,title+" · "+label,names,screen,prefix.map(k=>k+"."+i)));
+  }
+  const mold=["1","2","3","End"], ch="tmc-charge", ij="tmc-inject", ej="tmc-ejclamp", y="yz-mold", pl="yz-plast", ht="yz-heat";
+  head("tmc");
+  group("tmc-monitor","Machine Monitor"); one("monitor_time","Injection monitor time (as displayed)",ij,"mont"); note("monitor","Monitor notes");
+  group("tmc-height","Automatic Mold Height Adjustment"); note("height_mode","Adjustment mode"); one("height","Mold height (as displayed)"); one("height_press","Adjustment pressure (as displayed)");
+  group("tmc-screw","Screw & Carriage");
+  row("car_press","Carriage pressure",["Forward","Backward"],ch,["carP1","carP2"]);
+  row("car_pos","Carriage PT",["PT21","PT20","PT22"],ch,["carT21","carT20","carT22"]);
+  [["car_speed","Carriage speed","carS"],["screw_press","Charge pressure","chP"],["screw_speed","Charge speed","chS"],["screw_pos","Charge position","chT"]].forEach(([i,l,k])=>series(i,l,3,ch,k));
+  row("screw_pt","Charge PT",["PT1","PT2"],ch,["chPT1","chPT2"]);
+  [["charge_delay","Charge delay","dly"],["charge_timer","Charge timer","chTmr"],["sb_press","Suck back pressure","sbP"],["sb_speed","Suck back speed","sbS"],["sb_pos","Suck back position","sbX"],["sb_timer","Suck back timer","sbTmr"]].forEach(([i,l,k])=>one(i,l,ch,k));
+  group("tmc-temp","Temperature Settings");
+  const zones=["H1","H2","H3","H4","H5","H6","Collar","Oil"];
+  row("temp_set","Temperature setpoints (as displayed)",zones,"tmc-temp",zones.map(z=>"tp:"+z+".set"));
+  row("temp_actual","Actual temperatures (as displayed)",zones,"tmc-temp",zones.map(z=>"tp:"+z+".act"));
+  group("tmc-inj","Injection and Cushion Monitor");
+  series("inj_speed","Injection speed",7,ij,"spd"); series("inj_pos","Injection position",6,ij,"pos",2);
+  row("cushion","Cushion",["Low limit","High limit","Actual"],ij,["cushL","cushH","cushA"]);
+  group("tmc-hold","Hold Pressure Stage"); series("hold_press","Hold pressure",5,ij,"hP"); series("hold_timer","Hold timer",5,ij,"hT"); one("hold_speed","Hold speed",ij,"hspd");
+  group("tmc-transfer","Transfer Mode"); note("transfer_mode","Mode");
+  [["Pressure","tprs"],["Position","tpos"],["Timer","ttmr"]].forEach(([l,k])=>row("trans_"+k,l,["Set","Actual"],ij,[k,k+"A"]));
+  [1,2,3].forEach(n=>{
+    group("tmc-core"+n,"Corepull "+n);
+    [["Pressure","P"],["PT","X"],["Speed","S"],["Timer","T"]].forEach(([l,k])=>row("core"+n+k,l,["Out","In"],"tmc-core",["c"+n+"o"+k,"c"+n+"i"+k]));
+  });
+  group("tmc-clamp","Clamp & Ejector");
+  [["Opening","op"],["Closing","cl"]].forEach(([l,k])=>{
+    [["pressure","P"],["position","X"],["speed","S"]].forEach(([label,key])=>series(k+key,l+" "+label,3,ej,k+key));
+    row(k+"pt",l+" PT",["PT1","PT2"],ej,[k+"T1",k+"T2"]);
+  });
+  [["Ejector pressure","ejP"],["Ejector speed","ejS"],["Ejector PT1","ejT"]].forEach(([l,k])=>series(k,l,3,ej,k));
+  one("eject_ko","Ejector PT (K.O.)",ej,"ejKO"); one("eject_count","Ejector counter",ej,"ejCnt");
+
+  brand="Yizumi"; head("yz");
+  group("yz-overview","Overview");
+  [["Production counter","prod"],["Cycle delay (s)","cdly"],["Cycle time (s)","cyc"],["Cooling time (s)","cool"]].forEach(([l,k])=>pair("overview_"+k,l,"yz-overview",k));
+  [["Mold close time (s)","mct"],["Mold open time (s)","mot"],["Injection time (s)","ijt"],["Plasticize time (s)","plt"],["Decompression time (s)","dct"]].forEach(([l,k])=>pair("overview_"+k,l,"yz-overview",k,["Actual","Max"]));
+  one("overview_cush","Cushion (in) · actual","yz-overview","cush.0");
+  group("yz-mold","Mold");
+  grid(y,"close","Close",["cl1","cl2","cl3","clpr","clhp"],["1","2","3","Protect","High pressure"]);
+  grid(y,"open","Open",["op1","op2","op3","opE"],mold);
+  pair("protect","Mold protect time (s)",y,"prot"); pair("protect_pos","Protect position (in)",y,"protFT",["From","To"]); pair("clamp_force","Clamp force (US ton)",y,"force");
+  group("yz-plast","Plasticize");
+  grid(pl,"plast","Plasticize",["pl1","pl2","pl3","plE"],mold,["Back pressure (psi)","Charge velocity (%)","Position (in)"]);
+  pair("plast_delay","Plasticize delay (s)",pl,"dly");
+  [["Before","decB"],["After","decA"]].forEach(([l,k])=>{
+    one(k+"_mode","Decompression "+l+" · mode",pl,k+".mode",true);
+    ["Pressure (psi)","Velocity (%)","Position (in)","Time (s)"].forEach((label,i)=>one(k+i,"Decompression "+l+" · "+label,pl,k+"."+i));
+  });
+  group("yz-heat","Heating");
+  [["Set temperature (°F)","set"],["Actual temperature (°F)","act"],["High tolerance (°F)","tolH"],["Low tolerance (°F)","tolL"],["Output (%)","outp"]].forEach(([l,k])=>row("heat_"+k,l,nums(8),ht,cols(k,8)));
+  one("heat_standby","Standby (°F)",ht,"stby.0"); one("heat_oil","Oil temperature (°F) · actual",ht,"oil.0"); pair("heat_cool","Cooling prevention (min)",ht,"cpt");
+  group("yz-inj","Injection");
+  grid("yz-inject","inject","Injection",["in1","in2","in3","inE"],mold);
+  pair("cut_pos","Cutoff screw position (in)","yz-inject","coPos"); pair("cut_time","Cutoff injection time (s)","yz-inject","coTime");
+  [["Cutoff injection pressure (psi)","coPress"],["Activation position (in)","coAct"],["Plasticize stroke (in)","stroke"],["Allowable injection pressure (psi)","allow"]].forEach(([l,k])=>one("inj_"+k,l,"yz-inject",k+".0"));
+  group("yz-hold","Injection – Hold");
+  grid("yz-hold","hold","Hold",["ho1","ho2","ho3","hoE"],mold,["Pressure (psi)","Velocity (%)","Time (s)"]);
+  pair("hold_cool","Cooling time (s)","yz-hold","hoCool");
+  group("yz-valve","Valve Gate"); note("gate_mode","Mode"); row("gate_open","Open time (s)",nums(4)); row("gate_close","Close time (s)",nums(4)); note("gate_notes","Valve gate notes");
+  group("yz-core","Core");
+  [1,2,3].forEach(n=>{
+    note("core"+n+"_mode","Core "+n+" · mode");
+    ["Pressure","Velocity","Position","Time"].forEach(k=>row("core"+n+"_"+k,"Core "+n+" · "+k,["In","Out"]));
+  });
+  group("yz-eject","Ejector");
+  [["Forward","ef"],["Backward","eb"]].forEach(([l,k])=>grid("yz-eject",k,l,["1","2","3","E"].map(i=>k+i),mold,["Force (psi)","Velocity (%)","Position (in)"]));
+  one("eject_mode","Ejector mode","yz-eject","mode",true); one("eject_shake","Shake counter","yz-eject","shake.0");
+  group("yz-nozzle","Nozzle");
+  [["Before limit","bf"],["After limit","af"],["Contact force","cf"],["Backward","bk"]].forEach(([l,k])=>{
+    one("noz_"+k+"_p",l+" · pressure (psi)","yz-nozzle",k+".0"); one("noz_"+k+"_v",l+" · velocity (%)","yz-nozzle",k+".1");
+    if(k!=="bf") row("noz_"+k+"_t",l+" · time (s)",["Actual","Set"],"yz-nozzle",[k+".2",k+".3"]);
+  });
+  one("noz_mode","Back mode","yz-nozzle","bkMode",true); pair("noz_build","Force build-up time (s)","yz-nozzle","bu");
+  group("yz-prod","Production");
+  [["Number of cavities","cav"],["Production counter · actual","pc"],["Production counter limit","pcl"],["Total shot counter","tsc"]].forEach(([l,k])=>one("prod_"+k,l,"yz-prod",k+".0"));
+  pair("prod_cycle","Max. cycle time (s)","yz-prod","mxc"); pair("prod_delay","Cycle delay time (s)","yz-prod","cdly");
+
+  const brandOf=id=>/^tmc-/.test(id)?"TMC":/^yz-/.test(id)?"Yizumi":"";
+  function read(screen,slots){
+    return (map[screen]||[]).flatMap(({id,slots:keys,text})=>{
+      const cells=keys.map(k=>{
+        const q=slots && slots[k], v=q && String(q.v??"").trim();
+        if(!q||q.inactive||!v||!Number.isFinite(q.c)||q.c<0.2) return null;
+        if(!text && !/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(v)) return null;
+        return {v,c:q.c};
+      });
+      if(!cells.some(Boolean)) return [];
+      return [{id,vals:cells.map(c=>c?c.v:""),conf:Math.min(...cells.filter(Boolean).map(c=>c.c)),state:"read",smart:true}];
+    });
+  }
+  root.TJLMoldProfiles={profiles,brandOf,read};
+})(window);
+
 var MS_P = {}; MS_DEFS.forEach(function(s){ s.params.forEach(function(p, i){ MS_P[p[0]] = {id:p[0], label:p[1], check:p[2]==="check", sec:s, staged:s.staged, idx:i}; }); });
+var MS_PROFILES=window.TJLMoldProfiles.profiles;
+var MS_SMART=MS_PROFILES.TMC.concat(MS_PROFILES.Yizumi);
+var MS_ALL=MS_DEFS.concat(MS_SMART);
+MS_SMART.forEach(function(sec){
+  sec.smart=true;
+  sec.params.forEach(function(p){
+    MS_P[p[0]]={id:p[0],label:p[1],sec:sec,smart:true,text:p[2]==="text",columns:p[3]};
+  });
+});
+function msBrand(job, ms){ return machTypeOf(job && job.machineType) || machTypeOf(ms && ms.profile); }
+function msViewDefs(job, ms){
+  var active=MS_PROFILES[msBrand(job,ms)]||[];
+  // Keep previous records and the other machine's data visible in outputs only if populated.
+  return active.concat(MS_ALL.filter(function(sec){ return (!active.length && !sec.smart) || (active.indexOf(sec)<0 && msSecCount(ms,sec)>0); }));
+}
 function msEmpty(){ return {v:1, header:{partNumber:"", machine:"", date:""}, rows:{}, corePull:"", notes:""}; }
 function msNormalize(ms){
   var o = (ms && typeof ms==="object") ? ms : {};
   var out = msEmpty();
+  if(machTypeOf(o.profile)) out.profile=machTypeOf(o.profile);
   if(o.header) ["partNumber","machine","date"].forEach(function(k){ if(o.header[k]!=null) out.header[k]=String(o.header[k]); });
   Object.keys((o.rows && typeof o.rows==="object")? o.rows : {}).forEach(function(id){
     var r=o.rows[id]; if(!r) return;
     var vals = (Array.isArray(r.vals)? r.vals : []).map(function(x){ return x==null? "" : String(x); });
-    if(MS_P[id] && MS_P[id].staged){ while(vals.length<3) vals.push(""); vals=vals.slice(0,3); } else vals=[vals[0]||""];
+    var P=MS_P[id];
+    if(P && P.smart){ vals=P.columns.map(function(_,i){ return vals[i]||""; }); }
+    else if(P && P.staged){ while(vals.length<3) vals.push(""); vals=vals.slice(0,3); }
+    else if(P) vals=[vals[0]||""]; // preserve unknown/future arrays in backups
+    if(id==="__proto__" || id==="constructor" || id==="prototype") return;
     out.rows[id] = {vals:vals, extra:r.extra!=null? String(r.extra) : "", same:!!r.same};
   });
   out.corePull = o.corePull!=null? String(o.corePull) : ""; out.notes = o.notes!=null? String(o.notes) : "";
@@ -1518,7 +1667,7 @@ function msNormalize(ms){
   if(o.updatedAt) out.updatedAt=o.updatedAt;
   return out;
 }
-function msRow(ms, id){ var p=MS_P[id]; if(!ms.rows[id]) ms.rows[id]={vals: p && p.staged? ["","",""] : [""], extra:"", same:false}; return ms.rows[id]; }
+function msRow(ms, id){ var p=MS_P[id]; if(!ms.rows[id]) ms.rows[id]={vals: p && p.smart? p.columns.map(function(){ return ""; }) : p && p.staged? ["","",""] : [""], extra:"", same:false}; return ms.rows[id]; }
 function msHas(ms){
   if(!ms) return false;
   if(["partNumber","machine","date"].some(function(k){ return String((ms.header||{})[k]||"").trim(); })) return true;
@@ -1907,17 +2056,34 @@ function msOwner(key){ // "job" → current job; "tpl:<id>" → template
 }
 function msSecCount(ms, sec){ var n=0; sec.params.forEach(function(p){ var r=ms.rows[p[0]]; if(r && ((r.vals||[]).some(function(v){ return String(v||"").trim(); }) || String(r.extra||"").trim())) n++; }); return n; }
 function msEditorHtml(ms, owner, opts){
-  opts=opts||{}; ms=msNormalize(ms); var o=esc(owner), open=state.msOpen||{};
+  opts=opts||{}; ms=msNormalize(ms); var o=esc(owner), open=state.msOpen||{}, brand=msBrand(opts.job,ms), active=MS_PROFILES[brand];
   var h='<div class="ms-ed" data-msowner="'+o+'">';
   h+='<div class="ms-hdr"><div><label class="fl" for="msh_pn_'+o+'">Part number</label><input class="inp" id="msh_pn_'+o+'" data-msh="partNumber" data-msown="'+o+'" value="'+esc(ms.header.partNumber)+'" placeholder="e.g. PSP 36" autocomplete="off"></div>'+
      '<div><label class="fl" for="msh_mc_'+o+'">Machine</label><input class="inp" id="msh_mc_'+o+'" data-msh="machine" data-msown="'+o+'" value="'+esc(ms.header.machine)+'" placeholder="e.g. 1-250" autocomplete="off"></div>'+
      '<div><label class="fl" for="msh_dt_'+o+'">Date</label><input class="inp" id="msh_dt_'+o+'" data-msh="date" data-msown="'+o+'" value="'+esc(ms.header.date)+'" placeholder="mm/dd/yy" autocomplete="off"></div></div>';
-  MS_DEFS.forEach(function(sec){
+  h+='<label class="fl" for="ms-prof-'+o+'">Machine layout</label><select class="inp ms-profile" id="ms-prof-'+o+'" data-msprofile data-msown="'+o+'">'+
+    ["","TMC","Yizumi"].map(function(k){ return '<option value="'+k+'"'+(k===brand?' selected':'')+'>'+(k||"Original setup sheet")+'</option>'; }).join("")+'</select>';
+  if(active) h+='<p class="faint">Values stay with their machine layout. Changing the selection does not erase saved settings.</p>';
+  var legacy=!!(active && (ms.corePull || MS_DEFS.some(function(sec){ return msSecCount(ms,sec)>0; })));
+  function sections(defs, onlySaved){
+  defs.forEach(function(sec){
+    if(onlySaved && !msSecCount(ms,sec) && !(sec.id==="ejection" && ms.corePull)) return;
     var isOpen=!!open[sec.id], cnt=msSecCount(ms, sec);
     h+='<div class="ms-sec'+(isOpen?' open':'')+'" data-mssec="'+sec.id+'"><button class="ms-sh" data-act="msSec" data-sec="'+sec.id+'" aria-expanded="'+isOpen+'"><span class="t">'+esc(sec.title)+'</span><span class="n">'+cnt+'/'+sec.params.length+' set</span><span class="chev">›</span></button><div class="ms-bd">';
     if(sec.staged) h+='<div class="ms-colhd"><span></span><span>1</span><span>2</span><span>3</span><span></span></div>';
     sec.params.forEach(function(p){
       var P=MS_P[p[0]], r=ms.rows[p[0]] || {vals:sec.staged? ["","",""] : [""], extra:"", same:false}, id=esc(p[0]);
+      if(P.smart){
+        var sh='<div class="ms-smartrow" data-msrow="'+id+'"><span class="lab">'+esc(P.label)+'</span><div class="ms-smartinputs">';
+        P.columns.forEach(function(label,i){
+          var tag=esc(P.label+(P.columns.length>1?" · "+label:""));
+          var attrs=' data-msv="'+id+'" data-msi="'+i+'" data-msown="'+o+'" aria-label="'+tag+'"';
+          sh+='<label>'+(P.columns.length>1?'<span>'+esc(label)+'</span>':'')+(P.text?
+            '<textarea class="inp" rows="2" maxlength="1000"'+attrs+'>'+esc(r.vals[i]||"")+'</textarea>':
+            '<input class="msv"'+attrs+' inputmode="decimal" autocomplete="off" value="'+esc(r.vals[i]||"")+'" placeholder="—">')+'</label>';
+        });
+        h+=sh+'</div></div>'; return;
+      }
       if(P.check){
         var on=msIsCheckOn(r.vals[0]);
         h+='<label class="ms-row chk" data-msrow="'+id+'"><span class="lab">'+esc(P.label)+'</span><input type="checkbox" data-mschk="'+id+'" data-msown="'+o+'"'+(on?' checked':'')+' aria-label="'+esc(P.label)+'"></label>';
@@ -1936,15 +2102,24 @@ function msEditorHtml(ms, owner, opts){
     if(sec.id==="ejection") h+='<div class="ms-note"><label class="fl" for="msc_'+o+'">Core pull note</label><textarea class="inp" rows="2" data-auto id="msc_'+o+'" data-msnote="corePull" data-msown="'+o+'" placeholder="e.g. OUT 600 psi, PT 2900, speed 60, timer 200 · IN …">'+esc(ms.corePull)+'</textarea></div>';
     h+='</div></div>';
   });
+  }
+  sections(active||MS_DEFS,false);
+  if(legacy){
+    h+='<details class="ms-legacy"><summary>Previously saved setup sheet values</summary>';
+    sections(MS_DEFS,true); h+='</details>';
+  } else if(active && ms.corePull){
+    h+='<div class="ms-note"><label class="fl">Previously saved corepull note<textarea class="inp" rows="2" data-msnote="corePull" data-msown="'+o+'">'+esc(ms.corePull)+'</textarea></label></div>';
+  }
   h+='<div class="ms-note"><label class="fl" for="msn_'+o+'">Notes</label><textarea class="inp" rows="2" data-auto id="msn_'+o+'" data-msnote="notes" data-msown="'+o+'" placeholder="Notes from the setup sheet">'+esc(ms.notes)+'</textarea></div>';
   return h+'</div>';
 }
 function msCardHtml(j){
   var ms=j.machineSettings=msNormalize(j.machineSettings), n=msFilled(ms);
-  var h='<section class="card" id="msCard"><div class="sec-hd"><h2>Machine settings</h2><span class="meta">'+n+' set</span><button class="smallbtn" data-act="msScan" aria-label="Scan machine settings sheet or machine screen">📷 Scan</button></div><div class="card-bd">';
-  h+='<p class="faint" style="margin:0 0 8px">From the machine setup sheet: Clamp, Ejection, Injection, Charging, Temperature, Production. Stages 1 / 2 / 3; tap <b>=all</b> when one value is used for all three. <b>📷 Scan</b> also reads a photo of the machine’s screen (TMC 250E ejector / clamp screen, or the Yizumi Machine 3 Mold, Injection, Plasticize, Heating, Ejector and Nozzle screens — pick several photos at once).</p>';
+  var brand=msBrand(j,ms);
+  var h='<section class="card" id="msCard"><div class="sec-hd"><h2>Mold Settings</h2><span class="meta">'+n+' set</span><button class="smallbtn" data-act="msScan">'+(brand?'📷 Smart Mold Scan':'📷 Scan')+'</button></div><div class="card-bd">';
+  h+='<p class="faint" style="margin:0 0 8px">'+(brand?'Scan one or several '+esc(brand)+' screens and review the values before saving.':'Select TMC or Yizumi for a machine-specific layout. The original setup sheet is still available.')+'</p>';
   h+='<button class="linkbtn sl-link" data-act="go" data-hash="#/job/'+esc(j.id)+'/slog" id="slCardLink">⚙️ Settings log'+(slRuns(j).length? ' · '+slRuns(j).length+' run'+(slRuns(j).length>1?'s':'') : '')+' ›</button>';
-  h+=msEditorHtml(ms, "job");
+  h+=msEditorHtml(ms, "job", {job:j});
   return h+'</div></section>';
 }
 function viewTplMs(){
@@ -1958,7 +2133,7 @@ function viewTplMs(){
 }
 function msRefreshCounts(owner){
   var o=msOwner(owner); if(!o) return;
-  document.querySelectorAll('[data-msowner="'+owner+'"] .ms-sec').forEach(function(el){ var sec=MS_DEFS.find(function(s){ return s.id===el.getAttribute("data-mssec"); }); var n=el.querySelector(".ms-sh .n"); if(sec && n) n.textContent=msSecCount(o.ms, sec)+"/"+sec.params.length+" set"; });
+  document.querySelectorAll('[data-msowner="'+owner+'"] .ms-sec').forEach(function(el){ var sec=MS_ALL.find(function(s){ return s.id===el.getAttribute("data-mssec"); }); var n=el.querySelector(".ms-sh .n"); if(sec && n) n.textContent=msSecCount(o.ms, sec)+"/"+sec.params.length+" set"; });
   var meta=document.querySelector("#msCard .sec-hd .meta"); if(meta) meta.textContent=msFilled(o.ms)+" set";
 }
 // input events from the editor (returns true when handled)
@@ -1972,7 +2147,7 @@ function msOnInput(t){
     var id=t.getAttribute("data-msv"), i=t.getAttribute("data-msi"), r=msRow(o.ms, id);
     if(i==="x") r.extra=t.value;
     else {
-      i=+i; r.vals[i]=t.value;
+      i=+i; r.vals[i]=t.value; if(MS_P[id] && MS_P[id].smart && o.ms.verified) delete o.ms.verified[id];
       var rowEl=t.closest(".ms-row");
       if(r.same){
         if(i===0){ r.vals[1]=r.vals[2]=t.value; if(rowEl) rowEl.querySelectorAll('input[data-msi="1"],input[data-msi="2"]').forEach(function(x){ x.value=t.value; }); }
@@ -1991,6 +2166,7 @@ function msChangesForLog(j, id, before, after){ // edited value → pending chan
 function msRowText(r, P){
   if(!r) return ""; var v=(r.vals||[]).map(function(x){ return String(x||"").trim(); });
   if(P && P.check) return msIsCheckOn(v[0])? "✓" : "";
+  if(P && P.smart) return P.columns.map(function(label,i){ return v[i] ? (P.columns.length>1? label+": ":"")+v[i] : ""; }).filter(Boolean).join(" · ");
   if(!P || !P.staged) return v[0]||"";
   if(r.same && v[0]) return v[0]+" (all)";
   while(v.length && !v[v.length-1]) v.pop();
@@ -2003,15 +2179,15 @@ function msRowText(r, P){
 function msValCells(r, P){
   if(P.check) return '<td class="v" colspan="3">'+(r && msIsCheckOn(r.vals[0])? '✓' : '')+'</td>';
   var v=r? (r.vals||[]).map(function(x){ return String(x||"").trim(); }) : [];
-  if(!P.staged) return '<td class="v" colspan="3">'+esc(v[0]||"")+'</td>';
+  if(!P.staged) return '<td class="v" colspan="3">'+esc(P.smart?msRowText(r,P):v[0]||"")+'</td>';
   var x=r? String(r.extra||"").trim() : "";
   if(r && r.same && v[0]) return '<td class="v same" colspan="3">← '+esc(v[0])+' →</td>';
   if(v[0] && !v[1] && !v[2] && !x) return '<td class="v" colspan="3">'+esc(v[0])+'</td>';
   return '<td class="v s">'+esc(v[0]||"")+'</td><td class="v s">'+esc(v[1]||"")+'</td><td class="v s">'+esc(v[2]||"")+(x? ' <span class="x">/ '+esc(x)+'</span>' : '')+'</td>';
 }
-function msTableHtml(ms, side){
+function msTableHtml(ms, side, defs){
   var h='<table class="ms-t"><colgroup><col class="cf"><col class="cp"><col class="c1"><col class="c2"><col class="c3"></colgroup><thead><tr><th>Function</th><th>Parameter</th><th colspan="3">Value(s)</th></tr></thead><tbody>';
-  MS_DEFS.filter(function(s){ return s.side===side; }).forEach(function(sec){
+  (defs||MS_DEFS).filter(function(s){ return s.side===side; }).forEach(function(sec){
     sec.params.forEach(function(p, i){
       var P=MS_P[p[0]], r=ms.rows[p[0]];
       h+='<tr'+(i===0?' class="first"':'')+'>';
@@ -2028,14 +2204,14 @@ function msSheetBlock(j){
   var ms=msNormalize(j.machineSettings), H=ms.header;
   var pn=H.partNumber||(pfield(j,"part_no")||{f:{}}).f.value||"", mc=H.machine||(pfield(j,"machine")||{f:{}}).f.value||j.press||"", dt=H.date||"";
   return '<div class="ms-sheet"><div class="ms-sh-hd"><span><b>Part Number:</b> <u>'+esc(pn)+'</u></span><span><b>Machine:</b> <u>'+esc(mc)+'</u></span><span><b>Date:</b> <u>'+esc(dt)+'</u></span></div>'+
-    '<div class="ms-tables">'+msTableHtml(ms,"L")+msTableHtml(ms,"R")+'</div>'+
+    '<div class="ms-tables">'+msTableHtml(ms,"L",msViewDefs(j,ms))+msTableHtml(ms,"R",msViewDefs(j,ms))+'</div>'+
     '<div class="ms-notes"><b>Notes:</b><div class="nl">'+esc(ms.notes||"")+'</div></div></div>';
 }
 
 /* ---- Machine Settings: setup mode (verify each set value on the machine) ---- */
 function msSetupItems(j){
   var ms=msNormalize(j.machineSettings), out=[];
-  MS_DEFS.forEach(function(sec){ sec.params.forEach(function(p){ var P=MS_P[p[0]], t=msRowText(ms.rows[p[0]], P); if(t) out.push({id:p[0], sec:sec.title, label:P.label, text:t, done:!!(ms.verified||{})[p[0]]}); }); });
+  msViewDefs(j,ms).forEach(function(sec){ sec.params.forEach(function(p){ var P=MS_P[p[0]], t=msRowText(ms.rows[p[0]], P); if(t) out.push({id:p[0], sec:sec.title, label:P.label, text:t, done:!!(ms.verified||{})[p[0]]}); }); });
   return out;
 }
 function msSetupHtml(j){
@@ -2054,8 +2230,17 @@ function msSetupHtml(j){
 function msConfCls(c){ return c>=0.8? "hi" : c>=0.6? "md" : "lo"; }
 // scan result(s) → review model; several sheets in one scan fill each other's blanks (best read wins)
 function msReviewModel(results, job){
-  var rows={}, order=[], hdr={}, core=null, rot=0, found=0, total=0, screens=[], notes=[];
+  var rows={}, order=[], hdr={}, core=null, rot=0, found=0, total=0, screens=[], notes=[], reviewPhotos=[];
+  var brand=msBrand(job,job && job.machineSettings), conflicts={};
   results.forEach(function(res){
+    if(res.kind==="screen" && res.screen && brand && window.TJLMoldProfiles.brandOf(res.screen.id)){
+      if(brand!==window.TJLMoldProfiles.brandOf(res.screen.id)) return;
+      var slots=Object.assign({},res.status||{},res.slots||{});
+      // A filename/crop is kept with the scan; no value is implicitly accepted.
+      if(res.reviewPhoto) reviewPhotos.push({src:res.reviewPhoto,title:res.screen.title,label:res.photoLabel||""});
+      var mapped=window.TJLMoldProfiles.read(res.screen.id,slots);
+      res=Object.assign({},res,{rows:mapped,header:{},notes:""});
+    }
     rot=res.rot||rot; if(res.kind==='screen'){ found+=res.found||0; total+=res.total||0; } else { found=Math.max(found,res.found||0); total=res.total||total; }
     if(res.kind==='screen'){ screens.push(res.screen); if(res.notes) notes.push({text:res.notes, conf:res.noteConf||0}); }
     (res.rows||[]).forEach(function(r){
@@ -2065,6 +2250,14 @@ function msReviewModel(results, job){
       var exVal=ex.state==="read"||ex.state==="text"||ex.state==="check";
       var act=function(x){ return /^actual temperature/.test(x.ocr||""); };   // v2.8.3: a set point (TEMP. SETTING) beats a monitor actual reading
       if(val && exVal && act(ex)!==act(r)){ if(act(ex)) rows[r.id]=r; return; }
+      if(ex.smart && r.smart){
+        var vals=ex.vals.map(function(v,i){
+          if(v && r.vals[i] && v!==r.vals[i]){ (conflicts[r.id]||(conflicts[r.id]={}))[i]=true; return ""; }
+          return conflicts[r.id] && conflicts[r.id][i]? "" : (v||r.vals[i]||"");
+        });
+        rows[r.id]=Object.assign({},ex,{vals:vals,conf:Math.min(ex.conf,r.conf)});
+        return;
+      }
       if(val && (!exVal || r.conf>ex.conf)) rows[r.id]=r;
     });
     Object.keys(res.header||{}).forEach(function(k){ var h=res.header[k]; if(h && h.value && (!hdr[k] || h.conf>hdr[k].conf)) hdr[k]=h; });
@@ -2072,19 +2265,20 @@ function msReviewModel(results, job){
   });
   var cur=msNormalize(job && job.machineSettings);
   var list=[];
-  MS_DEFS.forEach(function(sec){ sec.params.forEach(function(p){
+  MS_ALL.forEach(function(sec){ sec.params.forEach(function(p){
     var r=rows[p[0]]; if(!r) return;
     var has = r.state==="read"||r.state==="text"||r.state==="check";
     var prev = msRowText(cur.rows[p[0]], MS_P[p[0]]);
     list.push({id:p[0], label:MS_P[p[0]].label, sec:sec.title, staged:sec.staged, check:MS_P[p[0]].check, vals:r.vals.slice(), extra:r.extra||"", same:!!r.same, arrow:!!r.arrow,
       conf:has? r.conf : (r.state==="unread"? 0.2 : r.conf), state:r.state, crop:r.crop||"", typed:r.typed, prev:prev, ocr:r.ocr||"", mean:r.mean||"", sid:r.sid||"", stitle:r.stitle||"",
-      selected: has && r.conf>=0.6});
+      smart:!!r.smart, columns:MS_P[p[0]].columns, text:MS_P[p[0]].text, scanConflict:!!conflicts[p[0]],
+      selected: !r.smart && has && r.conf>=0.6});
     // the job already has a different value here: never pre-check — Allen decides
     var it=list[list.length-1], nowT=msRowText({vals:it.vals, extra:it.extra, same:it.same}, MS_P[p[0]]);
     if(has && prev && nowT && prev!==nowT){ it.differs=true; it.selected=false; }
   }); });
   var coreItem = core && core.ink>=60 ? {value:core.value||"", conf:core.conf||0.3, crop:core.crop||"", selected:false, prev:cur.corePull||""} : null;
-  var M={rows:list, header:hdr, corePull:coreItem, rot:rot, found:found, total:total};
+  var M={rows:list, header:hdr, corePull:coreItem, rot:rot, found:found, total:total, reviewPhotos:reviewPhotos};
   if(screens.length){ M.screen=(function(){ var c={}, o=[]; screens.forEach(function(x){ if(!c[x.title]){ c[x.title]=0; o.push(x.title); } c[x.title]++; }); return o.map(function(t){ return t+(c[t]>1? " ×"+c[t] : ""); }).join(" + "); })(); M.kind="screen"; M.screenIds=screens.map(function(x){ return {id:x.id||"", title:x.title||""}; });
     if(results.some(function(r){ return r.kind!=="screen"; })) M.kind="mixed"; }
   if(notes.length){ var cn=msNormalize(job && job.machineSettings).notes||""; M.screenNotes={value:notes.map(function(n){ return n.text; }).join("\n"), conf:Math.min.apply(null, notes.map(function(n){ return n.conf; })), selected:true, prev:cn};
@@ -2097,9 +2291,11 @@ function msReviewHtml(M){
   rows.forEach(function(r, i){ ((r.state==="blank"||r.state==="na") && !r.selected ? empty : val).push(i); });
   var lo=val.filter(function(i){ return !rows[i].selected; }).length;
   var h='<div class="rv-grp" id="msRvHd">'+(M.screen? 'Machine screen — '+esc(M.screen) : 'Machine settings sheet')+'</div>';
+  if(M.reviewPhotos && M.reviewPhotos.length) h+='<details class="ms-legacy"><summary>Compare with the original screen photos</summary>'+M.reviewPhotos.map(function(p){return '<figure><img style="max-width:100%" src="'+p.src+'" alt="'+esc(p.title)+'"><figcaption>'+esc(p.title+" · "+p.label)+'</figcaption></figure>';}).join("")+'</details>';
   if(M.kind==="screen") h+='<p class="faint" style="margin:6px 0" id="msRvScreen">'+M.found+' of '+M.total+' value boxes found on the screen photo · '+val.length+' setting'+(val.length===1?'':'s')+' read. Each row shows the boxes from your photo — fix any misread number, then check the row. Boxes hidden by glare or the cursor are red. <b>Unchecked rows are not saved.</b></p>';
   else h+='<p class="faint" style="margin:6px 0">'+M.found+' of '+M.total+' printed rows found'+(M.rot? ' · photo was turned '+M.rot+'°' : '')+' · '+val.length+' row'+(val.length===1?'':'s')+' with handwriting. Each row shows the picture of that cell — fix any misread number, then check the row. <b>Unchecked rows are not saved.</b></p>';
-  if(lo) h+='<p class="rv-warn" id="msRvWarn">⚠ '+lo+' row'+(lo>1?'s are':' is')+' unchecked and won’t be saved — hard to read (red) or different from what the job has. Type the right value'+(lo>1?'s':'')+' or check '+(lo>1?'them':'it')+' if correct.</p>';
+  if(rows.some(function(r){return r.smart;})) h+='<p class="rv-warn">Compare with the original photo and check each row you want to save. A blank scan value never clears an existing setting.</p>';
+  else if(lo) h+='<p class="rv-warn" id="msRvWarn">⚠ '+lo+' row'+(lo>1?'s are':' is')+' unchecked and won’t be saved — hard to read (red) or different from what the job has. Type the right value'+(lo>1?'s':'')+' or check '+(lo>1?'them':'it')+' if correct.</p>';
   var last="";
   val.forEach(function(i){ var r=rows[i]; if(r.sec!==last){ h+='<div class="msr-sec">'+esc(r.sec)+'</div>'; last=r.sec; } h+=msReviewRowHtml(r, i); });
   if(M.corePull){
@@ -2125,12 +2321,20 @@ function msReviewRowHtml(r, i){
   var cls=msConfCls(r.conf), tag = r.state==="na"? '<span class="newtag">n/a (crossed out)</span>' : r.state==="blank"? '<span class="newtag">blank</span>' : r.state==="unread"? '<span class="newtag">couldn’t read</span>' : '';
   if(r.same) tag+=' <span class="newtag">same for all (arrow)</span>'; else if(r.arrow) tag+=' <span class="newtag">arrow</span>';
   if(r.differs) tag+=' <span class="newtag">differs from the job</span>';
+  if(r.scanConflict) tag+=' <span class="newtag">photos disagree: verify and enter the missing value</span>';
   var h='<div class="msr '+cls+(r.selected?'':' off')+'" data-msrrow="'+i+'" data-p="'+esc(r.id)+'"><input type="checkbox" data-msrchk="'+i+'"'+(r.selected?' checked':'')+' aria-label="Save '+esc(r.label)+'"><div class="b">';
   h+='<div class="k">'+esc(r.label)+' '+((r.state==="read"||r.state==="text"||r.state==="check")? '<span class="conf '+cls+'">'+Math.round(r.conf*100)+'%</span>' : '')+tag+'</div>';
   if(r.mean) h+='<div class="faint" style="margin:2px 0 4px">'+esc(r.mean)+'</div>';   // v2.8.7: where this box is on the machine screen and what it means
   if(r.crop) h+='<img class="crop" src="'+r.crop+'" alt="'+esc(r.label)+' on the sheet">';
   h+='<div class="ins">';
   if(r.check) h+='<label class="msr-cb"><input type="checkbox" data-msrcb="'+i+'"'+(msIsCheckOn(r.vals[0])?' checked':'')+'> checked on the sheet</label>';
+  else if(r.smart) {
+    h+='<div class="ms-smartinputs">';
+    r.columns.forEach(function(label,k){
+      h+='<label>'+(r.columns.length>1?'<span>'+esc(label)+'</span>':'')+'<input class="msv" data-msrv="'+i+'" data-msri="'+k+'" value="'+esc(r.vals[k]||"")+'" inputmode="'+(r.text?'text':'decimal')+'" placeholder="—" aria-label="'+esc(r.label+' '+label)+'"></label>';
+    });
+    h+='</div>';
+  }
   else if(!r.staged) h+='<input class="msv one" data-msrv="'+i+'" data-msri="0" value="'+esc(r.vals[0]||"")+'" inputmode="decimal" aria-label="'+esc(r.label)+'">';
   else {
     for(var k=0;k<3;k++) h+='<input class="msv" data-msrv="'+i+'" data-msri="'+k+'" value="'+esc(r.vals[k]||"")+'" placeholder="–" inputmode="decimal" aria-label="'+esc(r.label)+' value '+(k+1)+'">';
@@ -2145,7 +2349,7 @@ function msReviewInput(t){
   if(t.hasAttribute("data-msrv")){
     var r=M.rows[+t.getAttribute("data-msrv")], k=t.getAttribute("data-msri"); if(!r) return true;
     if(k==="x") r.extra=t.value; else { k=+k; r.vals[k]=t.value; if(r.same && k===0){ r.vals[1]=r.vals[2]=t.value; var el=t.closest(".msr"); if(el) el.querySelectorAll('input[data-msri="1"],input[data-msri="2"]').forEach(function(x){ x.value=t.value; }); } else if(r.same && k>0 && t.value!==r.vals[0]) r.same=false; }
-    r.edited=true; msReviewSel(r, t, true); return true;
+    r.edited=true; if(!r.smart) msReviewSel(r, t, true); return true;
   }
   if(t.hasAttribute("data-msrnotesv")){ M.screenNotes.value=t.value; M.screenNotes.selected=!!t.value.trim(); var nb=document.querySelector('[data-msrnotes]'); if(nb) nb.checked=M.screenNotes.selected; var ne=$("msrNotes"); if(ne) ne.classList.toggle("off", !M.screenNotes.selected); return true; }
   if(t.hasAttribute("data-msrcorev")){ M.corePull.value=t.value; M.corePull.edited=true; M.corePull.selected=!!t.value.trim(); var cb=document.querySelector('[data-msrcore]'); if(cb) cb.checked=M.corePull.selected; var ce=$("msrCore"); if(ce) ce.classList.toggle("off", !M.corePull.selected); return true; }
@@ -2171,11 +2375,11 @@ function msApplyReview(job, M, items){
     var row=msRow(ms, r.id), before=clone(row), changed=false;
     if(P.check){ var on=msIsCheckOn(r.vals[0]); if(on && row.vals[0]!=="yes"){ row.vals=["yes"]; changed=true; } else if(!on && r.edited && row.vals[0]){ row.vals=[""]; changed=true; } }
     else {
-      (P.staged? [0,1,2] : [0]).forEach(function(k){ var v=String(r.vals[k]||"").trim(); if(v && v!==row.vals[k]){ row.vals[k]=v; changed=true; } });
+      (P.smart? P.columns.map(function(_,i){return i;}) : P.staged? [0,1,2] : [0]).forEach(function(k){ var v=String(r.vals[k]||"").trim(); if(v && v!==row.vals[k]){ row.vals[k]=v; changed=true; } });
       var x=String(r.extra||"").trim(); if(P.staged && x && x!==row.extra){ row.extra=x; changed=true; }
       if(P.staged && r.same!==row.same && (r.same || changed)){ row.same=!!r.same; changed=true; }
     }
-    if(changed){ n++; if(!isNew) msChangesForLog(job, r.id, before, row); }
+    if(changed){ n++; if(P.smart && ms.verified) delete ms.verified[r.id]; if(!isNew) msChangesForLog(job, r.id, before, row); }
   });
   if(M.corePull && M.corePull.selected && String(M.corePull.value||"").trim()){ ms.corePull=String(M.corePull.value).trim(); n++; }
   if(M.screenNotes && M.screenNotes.selected){ var nv=String(M.screenNotes.value||"").trim(); if(nv && String(ms.notes||"").indexOf(nv)<0){ ms.notes=(String(ms.notes||"").trim()? String(ms.notes).trim()+"\n" : "")+nv; n++; } }
@@ -2935,6 +3139,7 @@ function mscrTemp(src, m, words, out){
     pwW.forEach(function(w){ sxy+=(cx(w)-mx)*(cy(w)-my); sxx+=(cx(w)-mx)*(cx(w)-mx); }); if(sxx>0){ slP=sxy/sxx; if(Math.abs(slP)>0.12) slP=null; } }
   function rr(r){ return slP==null? r : yAt(r, xL)-slP*xL; }
   var hi=X.map(function(x){ return rd(x, rr(rows.high), 3, slP); }), lo=X.map(function(x){ return rd(x, rr(rows.low), 3, slP); });
+  out.slots={}; names.forEach(function(n,i){ out.slots["tp:"+n+".set"]=pre[i]; out.slots["tp:"+n+".act"]=st[i]; });
   var found=0;
   pre.forEach(function(r, i){ if(!r.v || !MS_P[ids[i]]) return; found++;
     out.rows.push({id:ids[i], vals:[r.v], extra:"", same:false, crop:r.crop, typed:true, ocr:"preset temp "+names[i]+" "+r.v+(st[i].v? " (actual "+st[i].v+")" : ""), state:"read", conf:Math.min(0.9, r.c), screen:true}); });
@@ -3096,7 +3301,7 @@ function mscrRead(src, onProg){
           if(t[1] && MS_P[t[1]]){ var P=MS_P[t[1]];
             out.rows.push({id:t[1], vals:P.staged? [v,"",""] : [v], extra:"", same:false, crop:mscrCropUrl(m.c,q.x0,q.y0,q.x1,q.y1,8), typed:true, ocr:x.v, state:"read", conf:+Math.min(c,0.85).toFixed(2), screen:true}); }
           out.notesList.push({label:t[2], text:v, conf:c}); });
-        out.status={}; Object.keys(txt).forEach(function(k){ out.status[k]={v:txt[k].v, c:txt[k].c}; });
+        out.status={}; Object.keys(txt).forEach(function(k){ out.status[k]={v:k==="date"? txt[k].v : String(txt[k].v||"").replace(/[^0-9]/g,""), c:txt[k].c}; });
         if(txt.cycle && txt.cycle.v.length===4 && txt.cycle.c>=0.5) out.notesList.push({label:"Cycle time (screen)", text:txt.cycle.v, conf:txt.cycle.v.length===4? txt.cycle.c : Math.min(0.4,txt.cycle.c)});
         if(txt.shots && txt.shots.v.length===6 && txt.shots.c>=0.5) out.notesList.push({label:"Shot count", text:txt.shots.v, conf:txt.shots.v.length===6? txt.shots.c : Math.min(0.4,txt.shots.c)});
       });
@@ -4252,7 +4457,7 @@ function aiReadScreen(im, prog){
 }
 /*AI-END*/
 // one image (file or canvas) → oriented, prepped, OCR'd page; a machine settings sheet is also read cell by cell
-function msScanImage(src, label, prog){
+function msScanImage(src, label, prog, smart){
   var isBlob = !(src instanceof HTMLCanvasElement), base=null;
   function readAt(o){
     return prepForOcr(o.canvas || src, {keepRaw:true}).then(function(c){
@@ -4265,7 +4470,7 @@ function msScanImage(src, label, prog){
   return (isBlob? loadImage(src) : Promise.resolve(src)).then(function(im){
     base=im;
     // v2.9.2: AI reader (Settings → Screen reading) gets the photo first; a failure or "not a machine screen" → the phone reader below
-    if(!isBlob || !aiReady()) return im;
+    if(smart || !isBlob || !aiReady()) return im;
     return aiReadScreen(im, prog).then(function(res){ if(res && !res.unknown){ screenRes=res; screenSeen=true; } return im; },
       function(e){ console.warn("AI reader failed", e); showToast("AI reader not available ("+((e && e.message)||"error")+") — used the phone reader", {err:true, ms:8000}); return im; });
   }).then(function(im){
@@ -4281,11 +4486,11 @@ function msScanImage(src, label, prog){
     if(prog) prog("Machine screen photo — finding the value boxes…");
     return mscrRead(im, function(t, pc){ if(prog) prog(t, pc); }).then(function(res){ if(!res.unknown){ screenRes=res; } return im; }, function(e){ console.warn("screen read failed", e); return im; });
   }).then(function(im){
-    if(screenRes) return null;
+    if(screenRes || smart) return null;
     if(prog) prog("Checking which way up the page is…");
     return orientForOcr(im).catch(function(){ return {canvas:null, rot:0}; });
-  }).then(function(o){ return screenRes? {screen:true} : readAt(o); }).then(function(r){
-    if(screenRes) return r;
+  }).then(function(o){ return screenRes || smart? {screen:true} : readAt(o); }).then(function(r){
+    if(screenRes || smart) return r;
     // rows of text but almost no real words: the page may be upside down — try it turned 180°
     if(r.rot===0 && !msIsForm(textOf(r)) && wordScore(r.words) < 40){
       if(prog) prog("Trying the page upside down…");
@@ -4296,7 +4501,16 @@ function msScanImage(src, label, prog){
     }
     return r;
   }).then(function(r){
-    if(screenRes){ if(screenRes.robot) screenRes.photo=label; return {lines:screenRes.lines||[], conf:0.6, label:label, kind:"screen", ms:screenRes, rot:0}; }
+    if(screenRes){
+      if(screenRes.robot) screenRes.photo=label;
+      if(smart && base && screenRes.screen){
+        var w=base.naturalWidth||base.width,h=base.naturalHeight||base.height,scale=Math.min(1,1200/Math.max(w,h));
+        var th=mkCanvas(Math.round(w*scale),Math.round(h*scale));
+        th.getContext("2d").drawImage(base,0,0,th.width,th.height);
+        screenRes.reviewPhoto=th.toDataURL("image/jpeg",0.78); screenRes.photoLabel=label;
+      }
+      return {lines:screenRes.lines||[], conf:0.6, label:label, kind:"screen", ms:screenRes, rot:0}; }
+    if(smart) return {lines:[],label:label,kind:"screen",unknownScreen:true};
     var c=r._c; delete r._c;
     if(rbLooksText(textOf(r))){ var rbp=rbParseLines(r.lines); if(rbp.steps.length || /ditor for|easy program/i.test(textOf(r))){ c._raw=null; delete r.words;   // v2.9.7 robot QuickEditor
       if(prog) prog("Robot QuickEditor screen — checking the numbers…");
@@ -4320,7 +4534,7 @@ function msSearchText(ms){ ms=msNormalize(ms); var out=[ms.header.partNumber, ms
 function msSummaryLines(ms){
   ms=msNormalize(ms); var out=[]; if(!msHas(ms)) return out;
   var H=ms.header; var hd=[H.partNumber? "Part "+H.partNumber : "", H.machine? "Machine "+H.machine : "", H.date? "Date "+H.date : ""].filter(Boolean).join(" · "); if(hd) out.push(hd);
-  MS_DEFS.forEach(function(sec){ var rs=sec.params.map(function(p){ var t=msRowText(ms.rows[p[0]], MS_P[p[0]]); return t? "• "+MS_P[p[0]].label+": "+t : ""; }).filter(Boolean); if(rs.length){ out.push(sec.title+":"); rs.forEach(function(x){ out.push("  "+x); }); } });
+  MS_ALL.forEach(function(sec){ var rs=sec.params.map(function(p){ var t=msRowText(ms.rows[p[0]], MS_P[p[0]]); return t? "• "+MS_P[p[0]].label+": "+t : ""; }).filter(Boolean); if(rs.length){ out.push(sec.title+":"); rs.forEach(function(x){ out.push("  "+x); }); } });
   if(String(ms.corePull||"").trim()) out.push("Core pull: "+ms.corePull.trim());
   if(String(ms.notes||"").trim()) out.push("Notes: "+ms.notes.trim());
   return out;
@@ -6124,6 +6338,13 @@ function renderModal(){
       '<button data-act="exportJob"><span class="ic">💾</span>Export this job (.json)</button>'+
       '<button data-act="deleteJob" class="danger"><span class="ic">🗑</span>Delete job</button>'+
       '</div><div class="actions"><button class="btn ghost" data-act="closeModal">Close</button></div>';
+  } else if(m.type==="smartScanMenu"){
+    var brand=msBrand(curJob(),curJob() && curJob().machineSettings);
+    h+='<div class="sheet-hd"><h2>Smart Mold Scan</h2><button class="iconbtn" data-act="closeModal" aria-label="Close">×</button></div>';
+    h+='<div class="card-bd"><p>Photograph one or more '+esc(brand)+' screens. Use a straight-on photo without glare. Nothing from a screen is saved to settings until you check the row and apply it.</p>'+
+      '<button class="btn primary" data-act="msSmartPick" data-kind="cam">Take a photo</button> '+
+      '<button class="btn" data-act="msSmartPick" data-kind="img">Choose photos</button> '+
+      '<button class="linkbtn" data-act="scanMenu">Scan a setup sheet instead</button></div>';
   } else if(m.type==="scanMenu"){
     h = '<h3>Scan to fill</h3><p class="sub">Read a process sheet, setup sheet or traveler. You’ll review every value before anything changes.</p><div class="menu">'+
       '<button data-act="proScan"><span class="ic">🎯</span><span>Guided scan<small>Pick sheet, TMC, Yizumi or robot pendant → framed camera → photo check</small></span></button>'+
@@ -6393,7 +6614,7 @@ function slRowsFromReview(M){
   ((M && M.rows) || []).forEach(function(r){
     if(!r || !r.selected || !MS_P[r.id]) return;
     if(!(r.state==="read" || r.state==="text" || r.state==="check" || r.edited)) return;
-    if(/^actual/i.test(r.ocr||"")) return;
+    if(r.smart || /^actual/i.test(r.ocr||"")) return;
     var P=MS_P[r.id], v={vals:(r.vals||[]).map(function(x){ return String(x==null? "" : x).trim(); }), extra:String(r.extra||"").trim(), same:!!r.same};
     if(P.check){ if(!msIsCheckOn(v.vals[0])) return; v={vals:["yes"], extra:"", same:false}; }
     else { v.vals=P.staged? v.vals.concat(["","",""]).slice(0,3) : [v.vals[0]||""]; if(!P.staged){ v.extra=""; v.same=false; } }
@@ -6433,7 +6654,7 @@ function slAttachThumbs(jobId, runId, idsP){
 }
 /* ---- review screen card ---- */
 function slReviewHtml(m){
-  if(!m.ms || !((m.ms.rows||[]).length || (m.ms.robot && m.ms.robot.steps.length))) return "";
+  if(!m.ms || !((m.ms.rows||[]).some(function(r){return !r.smart;}) || (m.ms.robot && m.ms.robot.steps.length))) return "";
   var job=scanJob(); if(!job) return "";
   var isNew=!!(state.scanTarget && state.scanTarget.newJob), open=isNew? null : slOpenRun(job), on=m.slSave!==false;
   var h='<div class="card sl-rv" id="slRv"><div class="sec-hd"><h2>⚙️ Settings log</h2></div><div class="card-bd">'+
@@ -7226,7 +7447,19 @@ ACT.msSame = function(t){
   var el=document.querySelector('[data-msowner="'+own+'"] input[data-msv="'+id+'"][data-msi="0"]'); if(el && r.same && !el.value) el.focus();
 };
 ACT.msAdd4 = function(t){ var own=t.getAttribute("data-msown"), id=t.getAttribute("data-p"); state.msExtra=state.msExtra||{}; state.msExtra[own+"|"+id]=1; msRerenderKeep(); var el=document.querySelector('[data-msowner="'+own+'"] input[data-msv="'+id+'"][data-msi="x"]'); if(el) el.focus(); };
-ACT.msScan = function(){ if(!curJob()) return; openModal({type:"scanMenu"}); };
+ACT.msScan = function(){ var j=curJob(); if(!j) return; openModal({type:msBrand(j,j.machineSettings)?"smartScanMenu":"scanMenu"}); };
+ACT.msSmartPick = function(t){ var j=curJob(); if(!j) return; startScan(t.getAttribute("data-kind"),{jobId:j.id,smart:true,brand:msBrand(j,j.machineSettings)}); };
+function msChooseProfile(t){
+  if(!t.hasAttribute || !t.hasAttribute("data-msprofile")) return false;
+  var o=msOwner(t.getAttribute("data-msown")); if(!o) return true;
+  var brand=machTypeOf(t.value);
+  if(brand) o.ms.profile=brand; else delete o.ms.profile;
+  if(o.job){
+    if(o.job.machineType && o.job.machineType!==brand) recordChange(o.job,"Machine type",o.job.machineType,brand,"");
+    o.job.machineType=brand;
+  }
+  o.saveNow(); msRerenderKeep(); return true;
+}
 ACT.msrSame = function(t){ var M=state.modal && state.modal.ms, r=M && M.rows[+t.getAttribute("data-i")]; if(!r) return;
   if(!r.same){ var v=r.vals.map(function(x){ return String(x||"").trim(); }).filter(Boolean)[0]||""; r.vals=[v,v,v]; r.same=true; } else r.same=false;
   r.edited=true; r.selected=true; rvRerender(); };
@@ -8160,7 +8393,7 @@ ACT.cancelScan = function(){ state.scanCancelled=true; setBusy(null); if(tessWor
 function checkCancel(){ if(state.scanCancelled) throw {cancelled:true}; }
 function runScanFiles(files){
   var raw = Array.prototype.slice.call(files); if(!raw.length) return;
-  state.scanCancelled=false; var pages=[], total=0;
+  state.scanCancelled=false; var pages=[], total=0, smart=state.scanTarget && state.scanTarget.smart;
   setBusy("Preparing…", {cancel:true, pct:2});
   ocrProgressCb = function(m){
     if(!state.busy) return;
@@ -8176,7 +8409,10 @@ function runScanFiles(files){
     var skipped=rows.length-list.length;
     if(!list.length){ var e=new Error(skipped? "Skipped "+skipped+" file"+(skipped>1?"s":"")+" that aren’t pictures or PDFs." : "No pictures or PDFs in that selection."); e.empty=true; showToast(e.message, {err:true}); throw e; }
     if(skipped) showToast("Skipped "+skipped+" file"+(skipped>1?"s":"")+" that aren’t pictures or PDFs.");
-    return rememberScanFiles(list).then(function(metas){ return {metas:metas, list:list}; });
+    var unique=smart && window.crypto && crypto.subtle ? Promise.all(list.map(function(f){
+      return f.arrayBuffer().then(function(b){ return crypto.subtle.digest("SHA-256",b); }).then(function(b){return Array.from(new Uint8Array(b)).join(",");},function(){return "";});
+    })).then(function(keys){ var seen=new Set(); return list.filter(function(_,i){ if(!keys[i]) return true; if(seen.has(keys[i])) return false; seen.add(keys[i]); return true; }); }) : Promise.resolve(list);
+    return unique.then(function(files){ return rememberScanFiles(files).then(function(metas){ return {metas:metas, list:files}; }); });
   });
   var seq = storeP.then(function(pack){
     var list=pack.list, chain=Promise.resolve();
@@ -8200,7 +8436,7 @@ function runScanFiles(files){
       }
       total++;
       if(state.busy){ state.busy.page=(state.busy.page||0)+1; state.busy.pages=list.length; }
-      return msScanImage(file, file.name, scanProg).then(function(r){ checkCancel(); pages.push(r); });
+      return msScanImage(file, file.name, scanProg, smart).then(function(r){ checkCancel(); pages.push(r); });
     });
     });
     return chain;
@@ -8226,6 +8462,15 @@ function finishScan(pages, summary, scanFiles){
   setBusy(null); ocrProgressCb=null;
   var job = scanJob(); if(!job){ if(scanFiles) dropScanMetas(scanFiles); showToast("Job not found", {err:true}); return; }
   // each page/file is read as its own document (work instructions, BOM, item record…), then merged into one job
+  var selectedBrand=msBrand(job,job.machineSettings);
+  var smart=state.scanTarget && state.scanTarget.smart;
+  pages=pages.map(function(p){
+    var detected=p.ms && p.ms.screen && window.TJLMoldProfiles.brandOf(p.ms.screen.id);
+    if((detected && selectedBrand && detected!==selectedBrand) || (smart && !detected)){
+      return Object.assign({},p,{ms:null,unknownScreen:true,label:(p.label||"photo")+(detected?" ("+detected+"; job is "+selectedBrand+")":"")});
+    }
+    return p;
+  });
   var unknownScreens = pages.filter(function(p){ return p.unknownScreen; }).map(function(p){ return p.label||"photo"; });
   var msPages = pages.filter(function(p){ return p.ms; }); pages = pages.filter(function(p){ return !p.ms && !p.unknownScreen; });
   var msM = msPages.length? msReviewModel(msPages.map(function(p){ return p.ms; }), job) : null;
@@ -8241,10 +8486,10 @@ function finishScan(pages, summary, scanFiles){
   window.__lastScan = {docs:docs.map(function(d){ return {label:d.label, kind:d.kind, raw:d.raw}; }), pages:pages.concat(msPages).map(function(p){ return {label:p.label||"", kind:p.kind, conf:p.conf, prep:p.prep||null, rot:p.rot||0, ms:!!p.ms}; }), ms:msPages.map(function(p){ return p.ms; })};
   if(msPages.length) raw = (raw? raw+"\n\n" : "") + msPages.map(function(p){ return "— "+(p.kind==="screen"? "Machine screen" : "Machine settings sheet")+" ("+(p.label||"photo")+") —\n"+p.lines.map(function(l){ return l.text; }).join("\n"); }).join("\n\n");
   if(scanFiles) scanFiles._handed = true;
-  keepScanWithJob(job, scanFiles||[]);
+  if(!smart) keepScanWithJob(job, scanFiles||[]);
   openModal({type:"review", unknownScreens:unknownScreens, ms:msM, items:items, raw:raw, docs:parsed.docs.concat(msPages.some(function(p){ return p.kind!=="screen"; })? ["Machine settings sheet"] : []).concat(msPages.some(function(p){ return p.kind==="screen"; })? ["Machine screen"] : []), conflicts:nConf, scanFiles:scanFiles||[], summary:(msM && msM.screen? "Machine screen ("+msM.screen+") · " : msPages.length? "Machine settings sheet · " : "")+(docs.length>1? docs.length+" documents ("+parsed.docs.join(", ")+") · " : (docs[0] && docs[0].kind? docs[0].kind+" · " : ""))+summary+" · "+items.filter(function(i){ return !i.loose; }).length+" value"+(items.length===1?"":"s")+" found"+(nConf? " · "+nConf+" conflict"+(nConf>1?"s":"") : "")});
-  if(msM && state.modal && state.modal.type==="review" && ((msM.rows||[]).length || (msM.robot && msM.robot.steps.length))) state.modal.slThumbP=slMakeThumbs(scanFiles||[]);   // v2.9.7 small photos for the settings log
-  scheduleAutoDriveCopy(scanFiles||[]);
+  if(msM && state.modal && state.modal.type==="review" && ((msM.rows||[]).some(function(r){return !r.smart;}) || (msM.robot && msM.robot.steps.length))) state.modal.slThumbP=slMakeThumbs(scanFiles||[]);   // v2.9.7 small photos for the settings log
+  if(!smart) scheduleAutoDriveCopy(scanFiles||[]);
 }
 ACT.rvPick = function(t){ var r=state.modal.items[+t.getAttribute("data-i")], o=r && r.options[+t.getAttribute("data-o")]; if(!o) return; r.value=o.value; r.unit=o.unit||""; r.selected=true; r.picked=true; rvRerender(); };
 ACT.rvRole = function(t){ var r=state.modal.items[+t.getAttribute("data-i")]; if(!r) return; r.role = r.role==="quality"? "instructions" : "quality"; r.label=ROLE_TITLES[r.role];
@@ -8267,6 +8512,10 @@ ACT.rvApply = function(){
   var job=scanJob(), m=state.modal, isNew=!!(state.scanTarget && state.scanTarget.newJob);
   if(!job || !m) return;
   if(state.driveBusy){ showToast("Wait for the Drive save to finish"); return; }
+  var smart=state.scanTarget && state.scanTarget.smart;
+  if(smart && !(m.ms && m.ms.rows.some(function(r){ return r.selected && r.vals.some(function(v){return String(v||"").trim();}); }))){
+    showToast("Check at least one row before applying.",{err:true}); return;
+  }
   var n = applyReview(job, m.items) + msApplyReview(job, m.ms, m.items);
   var slRun = (m.ms && m.slSave!==false)? slLogReview(job, m.ms, !!m.slNew) : null, slTp=m.slThumbP; m.slThumbP=null;
   if(slTp){ if(slRun) slAttachThumbs(job.id, slRun.id, slTp); else slTp.then(function(ids){ ids.forEach(delPhoto); }); }
@@ -8283,7 +8532,7 @@ ACT.rvApply = function(){
   if(isNew) go("#/job/"+job.id); else render();
   if(!n && !isNew && !slRun) showToast("Nothing was saved — no values were checked. Check the rows you want, or retake the photo.", {err:true, ms:7000});
   else showToast((isNew? "Job created from scan ("+n+" values)" : n? "Applied "+n+" value"+(n===1?"":"s") : "Saved")+(slRun? (n||isNew? " · saved in" : " in")+" Settings log Run "+slRun.n : ""));
-  autoDocUpload(job, scanIds);
+  if(!smart) autoDocUpload(job, scanIds);
 };
 
 /* ---------- Save a copy of original scans to Google Drive (DCT / Building Material) ---------- */
@@ -11229,6 +11478,7 @@ document.addEventListener("change", function(e){
   if(t.hasAttribute && t.hasAttribute("data-pdfname")){ if(!j) return; saveJobs(); pdfNameRefresh(j, printLayout(), true); return; }
   if(t.id==="sortSel"){ state.sort=t.value; $("jobList").innerHTML=jobListHtml(filteredJobs()); hydratePhotos($("jobList")); return; }
   if(t.hasAttribute && t.hasAttribute("data-rbchk")){ rbReviewCheck(t); return; }
+  if(msChooseProfile(t)) return;
   if(t.hasAttribute && (t.hasAttribute("data-msrchk") || t.hasAttribute("data-msrcb") || t.hasAttribute("data-msrcore"))){ msReviewChange(t); return; }
   if(t.hasAttribute && t.hasAttribute("data-msown")){ msOnChange(t); return; }
   if(t.hasAttribute("data-rvchk")){ var ri=state.modal.items[+t.getAttribute("data-rvchk")]; ri.selected=t.checked; if(ri.loose && t.checked && !ri.target){ retargetItem(scanJob(), ri, ri.label? "other" : ""); if(!ri.target){ t.checked=false; ri.selected=false; showToast("Pick a field for this line first"); } else rvRerender(); } return; }

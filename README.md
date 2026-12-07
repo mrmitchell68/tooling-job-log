@@ -527,3 +527,18 @@ Chrome's `Page.getInstallabilityErrors` reports no errors, so the app is install
 - Arrange photos: Undo history covers the current visit to the screen only. It's cleared when you tap Done, and pictures that were replaced, rotated or deleted are removed from storage then. If you close the app while on the Arrange screen, those old pictures stay in phone storage unused. They take up space but are never shown or backed up.
 - Drag and drop has been tested in desktop Chrome with emulated Android touch (CDP touch events), not yet on a physical phone. If a long-press ever doesn't pick a photo up, tap it and use Move to position.
 - Fonts (Barlow) load from Google Fonts and are cached by the service worker. On a first load with no connection they fall back to system fonts.
+
+### Smart Mold Scan (2.9.26 test branch)
+
+Under **Mold Settings**, choose **TMC** or **Yizumi**. Each machine has its own
+editable rows; choosing a different layout does not erase values. If a job
+contains values from the original setup-sheet editor, those can be opened under
+**Previously saved setup sheet values**. Smart Mold Scan uses the existing
+on-device readers and mapped screen slots. Check each row to save it, use the
+original photo to verify the reading, and enter unreadable settings manually.
+No controller is connected to or written by the app. Core and Valve Gate on
+Yizumi and mold-height adjustment on TMC are manual entry in this version.
+The test branch does not replace the installed production app.
+
+Run the mapping and JavaScript syntax checks with
+`node tools/check-mold-profiles.cjs`.
