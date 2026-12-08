@@ -548,3 +548,9 @@ pick a PDF or an image with the phone's system file picker. Select Drive
 under Browse when Android offers it, or download the file to Downloads
 first. This option does not require signing the app in to Drive or grant it
 access to other files. Recognized information is shown for review before applying.
+
+**Yizumi PDF field layout (2.9.28 test):** Mold Open shows 1, 2, and End;
+Mold Close has no High Pressure position. Injection shows 1 and 2, with End
+for pressure and velocity only. Plasticize, Hold, and Ejector show End only.
+Charge speed is labeled RPM. Hidden fields from earlier tests are preserved
+in stored job data, not read or written by the new scan review.

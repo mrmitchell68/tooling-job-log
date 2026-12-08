@@ -952,7 +952,7 @@ body.crew-mode .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.9.27";
+var APP_VERSION = "2.9.28";
 // v2.9.9: the same code also runs the crew viewer (./crew/), view-only. CREW is set by crew/index.html before this script runs.
 var CREW = window.TJL_CREW===true;
 var ASSET = (typeof window.__TJL_ASSET_BASE==="string")? window.__TJL_ASSET_BASE : "";   // "../" in the crew viewer
@@ -1523,8 +1523,9 @@ var MS_DEFS = [
   }
   function row(id,label,names,screen,slots,text){
     id=(brand==="TMC"?"tmc_":"yz_")+id;
-    sec.params.push([id,label,text?"text":"number",names||["Value"]]);
-    if(screen) (map[screen]||(map[screen]=[])).push({id,slots,text});
+    names=names||["Value"];
+    sec.params.push([id,label,text?"text":"number",names]);
+    if(screen) (map[screen]||(map[screen]=[])).push({id,slots,text,names});
   }
   function one(id,label,screen,slot,text){ row(id,label,null,screen,[slot],text); }
   function note(id,label){ one(id,label,null,null,true); }
@@ -1535,9 +1536,11 @@ var MS_DEFS = [
   function series(id,label,n,screen,k,start){ row(id,label,nums(n,start),screen,keys(k,n,start)); }
   function pair(id,label,screen,k,names=["Actual","Set"]){ row(id,label,names,screen,cols(k,2)); }
   function grid(screen,id,title,prefix,names,labels=["Pressure (psi)","Velocity (%)","Position (in)"]){
-    labels.forEach((label,i)=>row(id+i,title+" · "+label,names,screen,prefix.map(k=>k+"."+i)));
+    labels.forEach((label,i)=>row(id+i,title+" · "+label,Array.isArray(names[0])?names[i]:names,screen,prefix.map(k=>k+"."+i)));
   }
-  const mold=["1","2","3","End"], ch="tmc-charge", ij="tmc-inject", ej="tmc-ejclamp", y="yz-mold", pl="yz-plast", ht="yz-heat";
+  // Null marks a storage slot omitted by the Yizumi PDF. Keep original indices so
+  // old records, backups, and new scans retain their original stage numbers.
+  const twoAndEnd=["1","2",null,"End"], endOnly=[null,null,null,"End"], ch="tmc-charge", ij="tmc-inject", ej="tmc-ejclamp", y="yz-mold", pl="yz-plast", ht="yz-heat";
   head("tmc");
   group("tmc-monitor","Machine Monitor"); one("monitor_time","Injection monitor time (as displayed)",ij,"mont"); note("monitor","Monitor notes");
   group("tmc-height","Automatic Mold Height Adjustment"); note("height_mode","Adjustment mode"); one("height","Mold height (as displayed)"); one("height_press","Adjustment pressure (as displayed)");
@@ -1575,11 +1578,12 @@ var MS_DEFS = [
   [["Mold close time (s)","mct"],["Mold open time (s)","mot"],["Injection time (s)","ijt"],["Plasticize time (s)","plt"],["Decompression time (s)","dct"]].forEach(([l,k])=>pair("overview_"+k,l,"yz-overview",k,["Actual","Max"]));
   one("overview_cush","Cushion (in) · actual","yz-overview","cush.0");
   group("yz-mold","Mold");
-  grid(y,"close","Close",["cl1","cl2","cl3","clpr","clhp"],["1","2","3","Protect","High pressure"]);
-  grid(y,"open","Open",["op1","op2","op3","opE"],mold);
+  const close=["1","2","3","Protect","High pressure"];
+  grid(y,"close","Close",["cl1","cl2","cl3","clpr","clhp"],[close,close,["1","2","3","Protect",null]]);
+  grid(y,"open","Open",["op1","op2","op3","opE"],twoAndEnd);
   pair("protect","Mold protect time (s)",y,"prot"); pair("protect_pos","Protect position (in)",y,"protFT",["From","To"]); pair("clamp_force","Clamp force (US ton)",y,"force");
   group("yz-plast","Plasticize");
-  grid(pl,"plast","Plasticize",["pl1","pl2","pl3","plE"],mold,["Back pressure (psi)","Charge velocity (%)","Position (in)"]);
+  grid(pl,"plast","Plasticize",["pl1","pl2","pl3","plE"],endOnly,["Back pressure (psi)","Charge speed (RPM)","Position (in)"]);
   pair("plast_delay","Plasticize delay (s)",pl,"dly");
   [["Before","decB"],["After","decA"]].forEach(([l,k])=>{
     one(k+"_mode","Decompression "+l+" · mode",pl,k+".mode",true);
@@ -1589,11 +1593,11 @@ var MS_DEFS = [
   [["Set temperature (°F)","set"],["Actual temperature (°F)","act"],["High tolerance (°F)","tolH"],["Low tolerance (°F)","tolL"],["Output (%)","outp"]].forEach(([l,k])=>row("heat_"+k,l,nums(8),ht,cols(k,8)));
   one("heat_standby","Standby (°F)",ht,"stby.0"); one("heat_oil","Oil temperature (°F) · actual",ht,"oil.0"); pair("heat_cool","Cooling prevention (min)",ht,"cpt");
   group("yz-inj","Injection");
-  grid("yz-inject","inject","Injection",["in1","in2","in3","inE"],mold);
+  grid("yz-inject","inject","Injection",["in1","in2","in3","inE"],[twoAndEnd,twoAndEnd,["1","2",null,null]]);
   pair("cut_pos","Cutoff screw position (in)","yz-inject","coPos"); pair("cut_time","Cutoff injection time (s)","yz-inject","coTime");
   [["Cutoff injection pressure (psi)","coPress"],["Activation position (in)","coAct"],["Plasticize stroke (in)","stroke"],["Allowable injection pressure (psi)","allow"]].forEach(([l,k])=>one("inj_"+k,l,"yz-inject",k+".0"));
   group("yz-hold","Injection – Hold");
-  grid("yz-hold","hold","Hold",["ho1","ho2","ho3","hoE"],mold,["Pressure (psi)","Velocity (%)","Time (s)"]);
+  grid("yz-hold","hold","Hold",["ho1","ho2","ho3","hoE"],endOnly,["Pressure (psi)","Velocity (%)","Time (s)"]);
   pair("hold_cool","Cooling time (s)","yz-hold","hoCool");
   group("yz-valve","Valve Gate"); note("gate_mode","Mode"); row("gate_open","Open time (s)",nums(4)); row("gate_close","Close time (s)",nums(4)); note("gate_notes","Valve gate notes");
   group("yz-core","Core");
@@ -1602,7 +1606,7 @@ var MS_DEFS = [
     ["Pressure","Velocity","Position","Time"].forEach(k=>row("core"+n+"_"+k,"Core "+n+" · "+k,["In","Out"]));
   });
   group("yz-eject","Ejector");
-  [["Forward","ef"],["Backward","eb"]].forEach(([l,k])=>grid("yz-eject",k,l,["1","2","3","E"].map(i=>k+i),mold,["Force (psi)","Velocity (%)","Position (in)"]));
+  [["Forward","ef"],["Backward","eb"]].forEach(([l,k])=>grid("yz-eject",k,l,["1","2","3","E"].map(i=>k+i),endOnly,["Force (psi)","Velocity (%)","Position (in)"]));
   one("eject_mode","Ejector mode","yz-eject","mode",true); one("eject_shake","Shake counter","yz-eject","shake.0");
   group("yz-nozzle","Nozzle");
   [["Before limit","bf"],["After limit","af"],["Contact force","cf"],["Backward","bk"]].forEach(([l,k])=>{
@@ -1616,8 +1620,9 @@ var MS_DEFS = [
 
   const brandOf=id=>/^tmc-/.test(id)?"TMC":/^yz-/.test(id)?"Yizumi":"";
   function read(screen,slots){
-    return (map[screen]||[]).flatMap(({id,slots:keys,text})=>{
-      const cells=keys.map(k=>{
+    return (map[screen]||[]).flatMap(({id,slots:keys,text,names})=>{
+      const cells=keys.map((k,i)=>{
+        if(!names[i]) return null;
         const q=slots && slots[k], v=q && String(q.v??"").trim();
         if(!q||q.inactive||!v||!Number.isFinite(q.c)||q.c<0.2) return null;
         if(!text && !/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(v)) return null;
@@ -1674,7 +1679,11 @@ function msHas(ms){
   if(String(ms.corePull||"").trim() || String(ms.notes||"").trim()) return true;
   return Object.keys(ms.rows||{}).some(function(id){ var r=ms.rows[id]; return (r.vals||[]).some(function(v){ return String(v||"").trim(); }) || String(r.extra||"").trim(); });
 }
-function msFilled(ms){ var n=0; Object.keys((ms&&ms.rows)||{}).forEach(function(id){ var r=ms.rows[id]; if((r.vals||[]).some(function(v){ return String(v||"").trim(); }) || String(r.extra||"").trim()) n++; }); return n; }
+function msVisibleRowHas(id,r){
+  var p=MS_P[id]; if(!r) return false;
+  return (r.vals||[]).some(function(v,i){ return (!p || !p.smart || p.columns[i]) && String(v||"").trim(); }) || (!p?.smart && !!String(r.extra||"").trim());
+}
+function msFilled(ms){ var n=0; Object.keys((ms&&ms.rows)||{}).forEach(function(id){ if(msVisibleRowHas(id,ms.rows[id])) n++; }); return n; }
 function msIsCheckOn(v){ return /^(y|yes|x|✓|✔|on|true|1)$/i.test(String(v||"").trim()); }
 
 /* ---- scan: form detection ---- */
@@ -2054,7 +2063,7 @@ function msOwner(key){ // "job" → current job; "tpl:<id>" → template
   t.data.machineSettings=msNormalize(t.data.machineSettings);
   return {ms:t.data.machineSettings, save:function(){ t.updatedAt=nowIso(); saveTemplates(); }, saveNow:function(){ t.updatedAt=nowIso(); saveTemplates(); }, tpl:t};
 }
-function msSecCount(ms, sec){ var n=0; sec.params.forEach(function(p){ var r=ms.rows[p[0]]; if(r && ((r.vals||[]).some(function(v){ return String(v||"").trim(); }) || String(r.extra||"").trim())) n++; }); return n; }
+function msSecCount(ms, sec){ return sec.params.filter(function(p){return msVisibleRowHas(p[0],ms.rows[p[0]]);}).length; }
 function msEditorHtml(ms, owner, opts){
   opts=opts||{}; ms=msNormalize(ms); var o=esc(owner), open=state.msOpen||{}, brand=msBrand(opts.job,ms), active=MS_PROFILES[brand];
   var h='<div class="ms-ed" data-msowner="'+o+'">';
@@ -2076,6 +2085,7 @@ function msEditorHtml(ms, owner, opts){
       if(P.smart){
         var sh='<div class="ms-smartrow" data-msrow="'+id+'"><span class="lab">'+esc(P.label)+'</span><div class="ms-smartinputs">';
         P.columns.forEach(function(label,i){
+          if(!label) return;
           var tag=esc(P.label+(P.columns.length>1?" · "+label:""));
           var attrs=' data-msv="'+id+'" data-msi="'+i+'" data-msown="'+o+'" aria-label="'+tag+'"';
           sh+='<label>'+(P.columns.length>1?'<span>'+esc(label)+'</span>':'')+(P.text?
@@ -2166,7 +2176,7 @@ function msChangesForLog(j, id, before, after){ // edited value → pending chan
 function msRowText(r, P){
   if(!r) return ""; var v=(r.vals||[]).map(function(x){ return String(x||"").trim(); });
   if(P && P.check) return msIsCheckOn(v[0])? "✓" : "";
-  if(P && P.smart) return P.columns.map(function(label,i){ return v[i] ? (P.columns.length>1? label+": ":"")+v[i] : ""; }).filter(Boolean).join(" · ");
+  if(P && P.smart) return P.columns.map(function(label,i){ return label && v[i] ? (P.columns.length>1? label+": ":"")+v[i] : ""; }).filter(Boolean).join(" · ");
   if(!P || !P.staged) return v[0]||"";
   if(r.same && v[0]) return v[0]+" (all)";
   while(v.length && !v[v.length-1]) v.pop();
@@ -2331,6 +2341,7 @@ function msReviewRowHtml(r, i){
   else if(r.smart) {
     h+='<div class="ms-smartinputs">';
     r.columns.forEach(function(label,k){
+      if(!label) return;
       h+='<label>'+(r.columns.length>1?'<span>'+esc(label)+'</span>':'')+'<input class="msv" data-msrv="'+i+'" data-msri="'+k+'" value="'+esc(r.vals[k]||"")+'" inputmode="'+(r.text?'text':'decimal')+'" placeholder="—" aria-label="'+esc(r.label+' '+label)+'"></label>';
     });
     h+='</div>';
@@ -2375,7 +2386,7 @@ function msApplyReview(job, M, items){
     var row=msRow(ms, r.id), before=clone(row), changed=false;
     if(P.check){ var on=msIsCheckOn(r.vals[0]); if(on && row.vals[0]!=="yes"){ row.vals=["yes"]; changed=true; } else if(!on && r.edited && row.vals[0]){ row.vals=[""]; changed=true; } }
     else {
-      (P.smart? P.columns.map(function(_,i){return i;}) : P.staged? [0,1,2] : [0]).forEach(function(k){ var v=String(r.vals[k]||"").trim(); if(v && v!==row.vals[k]){ row.vals[k]=v; changed=true; } });
+      (P.smart? P.columns.reduce(function(out,label,i){if(label) out.push(i);return out;},[]) : P.staged? [0,1,2] : [0]).forEach(function(k){ var v=String(r.vals[k]||"").trim(); if(v && v!==row.vals[k]){ row.vals[k]=v; changed=true; } });
       var x=String(r.extra||"").trim(); if(P.staged && x && x!==row.extra){ row.extra=x; changed=true; }
       if(P.staged && r.same!==row.same && (r.same || changed)){ row.same=!!r.same; changed=true; }
     }
