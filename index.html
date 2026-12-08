@@ -948,7 +948,7 @@ body.crew-mode .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.9.34";
+var APP_VERSION = "2.9.35";
 // v2.9.9: the same code also runs the crew viewer (./crew/), view-only. CREW is set by crew/index.html before this script runs.
 var CREW = window.TJL_CREW===true;
 var ASSET = (typeof window.__TJL_ASSET_BASE==="string")? window.__TJL_ASSET_BASE : "";   // "../" in the crew viewer
@@ -5495,9 +5495,15 @@ function parseRoute(){
   if(p[0]==="new") return {view:"list", openNew:true};
   return {view:"list"};
 }
+// Crew Sheets uses hash links for both the Jobs list and Recent changes.
+var crewListSpots={};
+function isCrewList(r){ return !r.id && (r.view==="jobs" || r.view==="list"); }
 function go(hash){ if(location.hash===hash) onRoute(); else location.hash = hash; }
 function onRoute(){
-  var r = parseRoute();
+  var r = parseRoute(), prev=state.route;
+  if(CREW && crew.boot==="in" && crew.jobsLoaded && isCrewList(prev)){
+    crewListSpots[prev.view]=Math.max(0, window.scrollY);
+  }
   if(state.route.view==="setup" && r.view!=="setup") releaseWake();
   if(CE) ceClose(false, true); // navigating away (e.g. Android back) discards an open clean-up
   if(state.route.view==="arrange" && (r.view!=="arrange" || r.id!==state.route.id)) arrLeave();
@@ -5506,7 +5512,11 @@ function onRoute(){
   if(r.view==="tplms" && !state.templates.some(function(t){ return t.id===r.tid; })){ state.route={view:"templates"}; history.replaceState(null,"","#/templates"); }
   if(r.openNew){ state.route={view:"list"}; history.replaceState(null,"","#/"); state.modal={type:"newJob"}; }
   if(state.route.view==="setup") requestWake();
-  render(); window.scrollTo(0,0);
+  render();
+  var dest=state.route, restore=CREW && isCrewList(dest);
+  var y=restore? (crewListSpots[dest.view]||0) : 0;
+  window.scrollTo(0,y);
+  if(restore && y) requestAnimationFrame(function(){ if(state.route===dest) window.scrollTo(0,y); });
 }
 
 /* ---------- render root ---------- */
@@ -12263,7 +12273,7 @@ document.addEventListener("change", function(e){
 /* ===== crew side (./crew/ viewer: same code, view-only) ===== */
 function crewViewerStart(){
   crewStop(); crewStop(crew.dataUnsub); crew.jobsLoaded=false;
-  if(!FB.user){ crew.boot="signin"; crew.me=null; state.jobs=[]; crew.notes=[]; crewMediaWipe(); render(); return; }
+  if(!FB.user){ crewListSpots={}; crew.boot="signin"; crew.me=null; state.jobs=[]; crew.notes=[]; crewMediaWipe(); render(); return; }
   crew.boot="checking"; render();
   var F=FB.F, uid=FB.user.uid;
   crew.unsub.push(F.onSnapshot(fd("members/"+uid), function(s){
@@ -12483,6 +12493,7 @@ ACT.crewPostNote = function(t){
     .catch(function(e){ crewBusy(t,false); $("cnErr").textContent=crewErrText(e); $("cnErr").style.display=""; });
 };
 function crewInit(){
+  if("scrollRestoration" in history) history.scrollRestoration="manual";
   applyTheme();
   var r=document.createElement("div"); r.innerHTML='<div id="ceRoot"></div><div id="modalRoot"></div><div id="busyRoot"></div><div id="toastRoot"></div>'; while(r.firstChild) $("overlay").appendChild(r.firstChild);
   document.body.classList.add("crew-mode");

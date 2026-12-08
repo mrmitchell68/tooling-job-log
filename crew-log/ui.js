@@ -37,12 +37,24 @@ function datalists(){ return Object.keys(D.SUG_FIELDS).map(function(f){ return '
 function badge(){ var n=D.isOwner()? D.inboxCount() : 0; try{ if(navigator.setAppBadge){ if(n) navigator.setAppBadge(n); else navigator.clearAppBadge(); } }catch(e){} }
 
 /* ---------- navigation (Android back button closes a sheet first, then goes back a screen) ---------- */
-function go(r, replace){ leaving(r); S.route=r; D.db.ui.routes=D.db.ui.routes||{}; D.db.ui.routes[D.db.ui.user]=r; D.save();
-  if(replace) history.replaceState({r:r, d:S.depth}, ""); else { S.depth++; history.pushState({r:r, d:S.depth}, ""); } render(); window.scrollTo(0,0); }
+// Keep the list location separate from the job detail's scroll position.
+var jobsSpot=null;
+function isJobs(r){ return r.v==="home" || r.v==="jobs"; }
+function rememberJobs(){
+  if(!isJobs(S.route) || !D.db || D.auth.state!=="in") return;
+  jobsSpot={y:Math.max(0, window.scrollY), user:D.db.ui.user};
+}
+function restoreJobs(){
+  window.scrollTo(0, jobsSpot && D.db && jobsSpot.user===D.db.ui.user? jobsSpot.y : 0);
+}
+function go(r, replace){ rememberJobs(); leaving(r); S.route=r; D.db.ui.routes=D.db.ui.routes||{}; D.db.ui.routes[D.db.ui.user]=r; D.save();
+  if(replace) history.replaceState({r:r, d:S.depth}, ""); else { S.depth++; history.pushState({r:r, d:S.depth}, ""); } render(); if(isJobs(r)) restoreJobs(); else window.scrollTo(0,0); }
 function leaving(next){ var cur=S.route; if(cur.v==="job" && (next.v!=="job" || next.jobId!==cur.jobId)){ var p=D.db.presence[D.db.ui.user]; if(p && p.jobId===cur.jobId) D.presenceClear(); } }
 window.addEventListener("popstate", function(ev){
   if(S.modal){ var cb=S.afterClose; S.modal=null; S.afterClose=null; $("#modal").className=""; $("#sheet").innerHTML=""; if(cb) cb(); else if(S.dirty) render(); return; }
-  var r=(ev.state && ev.state.r) || {v:"home"}; S.depth=(ev.state && ev.state.d)||0; leaving(r); S.route=r; render(); });
+  var r=(ev.state && ev.state.r) || {v:"home"}; S.depth=(ev.state && ev.state.d)||0; rememberJobs(); leaving(r); S.route=r; render();
+  if(isJobs(S.route)){ restoreJobs(); var backTo=S.route; requestAnimationFrame(function(){ if(S.route===backTo) restoreJobs(); }); }
+});
 function openModal(html, cls){ var first=!S.modal; S.modal=true; $("#sheet").innerHTML=html; $("#modal").className="on"+(cls? " "+cls : ""); if(first) history.pushState({m:1, r:S.route, d:S.depth}, ""); hydrate($("#sheet")); $("#sheet").scrollTop=0; }
 function closeModal(cb){ if(!S.modal){ if(cb) cb(); return; } S.afterClose=cb||null; history.back(); }
 
@@ -102,7 +114,7 @@ function viewAs(u){
 /* ---------- render ---------- */
 function render(){
   S.dirty=false; $("#boot").hidden=true;
-  if(D.auth.state!=="in" || !D.db){ $("#demoBar").hidden=true; $("#top").hidden=true; $("#nav").hidden=true; $("#fab").hidden=true; $("#main").innerHTML=authView(); return; }
+  if(D.auth.state!=="in" || !D.db){ if(D.auth.state==="signin") jobsSpot=null; $("#demoBar").hidden=true; $("#top").hidden=true; $("#nav").hidden=true; $("#fab").hidden=true; $("#main").innerHTML=authView(); return; }
   $("#demoBar").hidden=false; $("#top").hidden=false; $("#nav").hidden=false;
   demoBar(); var r=S.route, own=D.isOwner();
   if(r.v==="job" && !job()) { S.route=r={v:own? "jobs" : "home"}; }
@@ -836,7 +848,7 @@ var A={
   reset:function(){ openModal(confirmForm("Start the demo over?", "Puts back the made-up jobs and entries and clears everything you did in the demo. Your real jobs aren’t touched — the demo never sees them.", "resetGo", "Start over", true)); },
   resetGo:function(){ closeModal(function(){ busy(true, "Resetting…", "", 50); D.clearAll().then(function(){ D.db=null; return D.load(); }).then(function(){ busy(false); S.warned={}; S.nj=null; S.q=""; S.open={}; go({v:"home"}, true); toast("Demo reset"); }); }); },
   go:function(t){ var v=t.getAttribute("data-v"); go({v:v}); },
-  back:function(){ if(S.depth>0) history.back(); else { var r={v:D.isOwner()? "jobs" : "home"}; leaving(r); S.route=r; history.replaceState({r:r, d:0}, ""); render(); window.scrollTo(0,0); } },
+  back:function(){ if(S.depth>0) history.back(); else { var r={v:D.isOwner()? "jobs" : "home"}; leaving(r); S.route=r; history.replaceState({r:r, d:0}, ""); render(); restoreJobs(); } },
   newJob:function(){ S.nj=null; go({v:"new"}); },
   openJob:function(t){ var id=t.getAttribute("data-id"), tab=t.getAttribute("data-t"); closeModal(function(){ go({v:"job", jobId:id, tab:tab||(D.isOwner()? "overview" : "feed")}); }); },
   tab:function(t){ var r={v:"job", jobId:S.route.jobId, tab:t.getAttribute("data-t")}; S.route=r; history.replaceState({r:r, d:S.depth}, ""); render(); },
