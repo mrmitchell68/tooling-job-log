@@ -948,7 +948,7 @@ body.crew-mode .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.9.31";
+var APP_VERSION = "2.9.32";
 // v2.9.9: the same code also runs the crew viewer (./crew/), view-only. CREW is set by crew/index.html before this script runs.
 var CREW = window.TJL_CREW===true;
 var ASSET = (typeof window.__TJL_ASSET_BASE==="string")? window.__TJL_ASSET_BASE : "";   // "../" in the crew viewer
@@ -5949,6 +5949,7 @@ function pgLegacy(p){
   if(/^(hot runner|thermolator)\b/.test(x)) return "thermoHot";
   if(/^(hydraulic|hydraulics|core ?pull)\b/.test(x)) return "hydraulics";
   if(/^air (line|lines|blast)\b/.test(x)) return "airLines";
+  if(/^(setup sheet|press screen|mold setup)\b/.test(x)) return "screen";
   if(/^(mold\b|side profile view\b)/.test(x)) return "mold";
   if(/^(finished parts?|parts?)\b/.test(x)) return "part";
   return "uncategorized";
@@ -5984,7 +5985,7 @@ function pgPlan(j){
   }
   function group(k,t){ var g=groups.get(k); if(g) g.title=t; return g; }
   fill("Mold & Part Photos",[group("mold","Mold Photos"),group("part","Part Photos")].filter(Boolean),+photoLayout());
-  var setup=order.map(function(k){ return groups.get(k); }).filter(Boolean);
+  var setup=order.map(function(k){ return groups.get(k); }).concat(group("screen","Setup sheets & press screens")).filter(Boolean);
   groups.forEach(function(g){ if(/^(other|extra):/.test(g.key)) setup.push(g); });
   fill("Setup Photos",setup,2);
   fill("Uncategorized Photos",[group("uncategorized","Uncategorized Photos")].filter(Boolean),2);
@@ -11120,7 +11121,7 @@ function ciPlan(it){
     var k=String(v.key||"").split(":"), src=k[0], pid=k.slice(1).join(":"), m=meta(v);
     if(src==="ms" && MS_P[pid]){ var P=MS_P[pid], ov=j? msNormalize(j.machineSettings).rows[pid] : null, nv=v.value||{}; ov=ov||{vals:P.staged? ["","",""] : [""], extra:"", same:false};
       var nvals=(Array.isArray(nv.vals)? nv.vals : []).map(ciText), oldTxt=msRowText(ov, P), newRow={vals:nvals, extra:ciText(nv.extra), same:!!nv.same}, newTxt=msRowText(newRow, P); if(!newTxt) return;
-      var anyFill=false, anyConf=false; (P.staged? [0,1,2] : [0]).forEach(function(s){ var a=ciText(ov.vals[s]), b=nvals[s]; if(!b) return; if(!a) anyFill=true; else if(!ciSame(a,b)) anyConf=true; });
+      var anyFill=false, anyConf=false; (P.smart? msColumnIndices(P) : P.staged? [0,1,2] : [0]).forEach(function(s){ var a=ciText(ov.vals[s]), b=nvals[s]; if(!b) return; if(!a) anyFill=true; else if(!ciSame(a,b)) anyConf=true; });
       if(P.staged && newRow.extra){ if(!ciText(ov.extra)) anyFill=true; else if(!ciSame(ov.extra, newRow.extra)) anyConf=true; }
       if(P.check) { anyFill=!msIsCheckOn(ov.vals[0]) && msIsCheckOn(nvals[0]); anyConf=false; }
       push(Object.assign({id:"ms:"+pid, sec:"Machine settings · "+P.sec.title, label:P.label, oldT:oldTxt, newT:newTxt, st:anyConf? "conflict" : anyFill? "fill" : "same", partial:anyConf && anyFill, ms:{id:pid, row:newRow}}, m)); return; }
@@ -11168,7 +11169,7 @@ function ciApply(it){
   rows.forEach(function(r){
     var use=ciUse(it, r); if(r.st==="done" || r.st==="same") return;
     if(r.ms){ var P=MS_P[r.ms.id], ov=msNormalize(J.machineSettings).rows[r.ms.id]||{vals:P.staged? ["","",""] : [""], extra:"", same:false}, nv=r.ms.row, vals=[], chg=false;
-      (P.staged? [0,1,2] : [0]).forEach(function(s){ var a=ciText(ov.vals[s]), b=ciText(nv.vals[s]); vals[s]=(b && (!a || use))? b : a; if(vals[s]!==a) chg=true; });
+      (P.smart? msColumnIndices(P) : P.staged? [0,1,2] : [0]).forEach(function(s){ var a=ciText(ov.vals[s]), b=ciText(nv.vals[s]); vals[s]=(b && (!a || use))? b : a; if(vals[s]!==a) chg=true; });
       var ex=ciText(ov.extra); if(P.staged && nv.extra && (!ex || use)){ if(ex!==nv.extra) chg=true; ex=nv.extra; }
       if(P.check){ vals=[msIsCheckOn(nv.vals[0]) || msIsCheckOn(ov.vals[0])? "yes" : ""]; chg=vals[0]!==ciText(ov.vals[0]); }
       if(!chg) return; Mrows.push({id:r.ms.id, selected:true, state:"read", vals:vals, extra:ex, same:P.staged && (use? nv.same : ov.same), conf:1}); n++; ciFlag(r, J, checks, at); ciMark(J, r); return; }
@@ -11998,19 +11999,14 @@ var crewMediaPruneSoon = debounce(function(){
 }, 15000);
 function crewMediaWipe(){ crewBlobP={}; crew.mediaV={}; Object.keys(urlCache).forEach(revokeUrl); if(window.caches) caches.delete(CREW_MEDIA_CACHE).catch(function(){}); }
 function crewThumbHtml(j){ var med=j._media||{}, p=(j.photos||[]).filter(function(p){ return med[p.id]; })[0]; return p? '<img data-pid="t:'+esc(p.id)+'" alt="">' : '🧩'; }
-var CREW_PGROUPS=["Mold","Part","Setup & screens","Packaging","Other"];
-function crewPhotoGroup(label){
-  var l=String(label||"");
-  if(/^Mold|Side profile|^Gate|^Runner|^Ejector|^Water lines|^Hot runner/i.test(l)) return "Mold";
-  if(/^Finished part|^Part\b|^Defect/i.test(l)) return "Part";
-  if(/^Setup sheet|^Press screen/i.test(l)) return "Setup & screens";
-  if(/^Label|box/i.test(l)) return "Packaging";
-  return "Other";
-}
 function crewGalleryItems(j){
-  var med=j._media||{}, groups={}, out=[], missing=0, dws=[];
-  (j.photos||[]).forEach(function(p){ if(!med[p.id]){ missing++; return; } var g=crewPhotoGroup(p.label); (groups[g]=groups[g]||[]).push({id:p.id, label:p.label||"Photo"}); });
-  CREW_PGROUPS.forEach(function(g){ if(groups[g]) out.push({title:g, items:groups[g]}); });
+  var med=j._media||{}, groups=new Map(), missing=0, dws=[];
+  pgPlan(j).forEach(function(page){ page.groups.forEach(function(g){
+    var key=g.title.replace(/ \(continued\)$/, ""), items=groups.get(key)||[];
+    g.photos.forEach(function(p){ if(!med[p.id]) missing++; else items.push({id:p.id,label:p.label||"Photo"}); });
+    if(items.length) groups.set(key,items);
+  }); });
+  var out=Array.from(groups,function(pair){ return {title:pair[0],items:pair[1]}; });
   dwList(j).forEach(function(d){ d.pages.forEach(function(pg, k){ if(!med[pg.id]){ missing++; return; } dws.push({id:pg.id, label:d.name+(d.pages.length>1? " — page "+(k+1)+" of "+d.pages.length : ""), sub:String(d.notes||"").trim(), dw:true}); }); });
   if(dws.length) out.push({title:"Drawings", items:dws});
   return {groups:out, missing:missing};

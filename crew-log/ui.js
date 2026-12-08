@@ -190,7 +190,7 @@ function activeWarn(j, o){
 }
 
 /* ---------- one job ---------- */
-function tabsFor(){ return D.isOwner()? ["overview","feed","settings","robot","photos","notes","log","audit","pdf"] : ["feed","settings","robot","photos","notes"]; }
+function tabsFor(){ return D.isOwner()? ["overview","feed","settings","robot","photos","notes","log","audit","pdf"] : ["feed","settings","robot","photos","notes","pdf"]; }
 function jobView(j){
   var own=D.isOwner(), tab=S.route.tab||(own? "overview" : "feed"), o=D.othersIn(j.id), h=syncBanner();
   if(j.broken) h+='<div class="banner warn"><span class="bi">⚠️</span><div>This job didn’t load fully. The tool number and name are from the shared copy. It should show up right after Allen syncs it again.</div></div>';
@@ -293,7 +293,10 @@ function inp(def, val, i, extra){
 }
 function rowHtml(j, key, v, st){
   st=st||{}; var k=key.split(":"), src=k[0], pid=k.slice(1).join(":"), cls="ms-row"+(st.chg?" chg":"")+(st.read?" read":"")+(st.lo?" lo":""), info='<div class="info">'+infoHtml(j, st)+'</div>';
-  if(src==="ms"){ var P=R.MS_P[pid], vals=(v && v.vals)||[];
+  if(src==="ms"){ var P=D.msP(pid), vals=(v && v.vals)||[];
+    if(P.smart) return '<div class="'+cls+' wide" data-k="'+H(key)+'"><div class="lab">'+H(P.label)+'</div><div class="ms-multi ms-profile-grid">'+D.msColumns(P).map(function(i){
+      return '<label>'+H(P.columns[i]==="Value"? P.label : P.columns[i])+inp({type:P.text?"text":"num"},vals[i],i)+'</label>';
+    }).join("")+'</div>'+info+'</div>';
     if(P.check) return '<div class="'+cls+' chk" data-k="'+key+'"><div class="lab">'+H(P.label)+'</div><input type="checkbox" data-i="0"'+(/^(y|yes|✓|x|on|1|true)$/i.test(String(vals[0]||"").trim())?" checked":"")+'>'+info+'</div>';
     if(!P.staged) return '<div class="'+cls+' one" data-k="'+key+'"><div class="lab">'+H(P.label)+'</div><input type="text" inputmode="decimal" autocomplete="off" class="msv" data-i="0" value="'+H(vals[0]||"")+'">'+info+'</div>';
     var x4=S.x4[key] || (v && String(v.extra||"").trim());
@@ -312,7 +315,12 @@ function rowHtml(j, key, v, st){
 }
 function readRow(el, j, key, prev){
   var k=key.split(":"), src=k[0], pid=k.slice(1).join(":"), g=function(i){ var x=el.querySelector('[data-i="'+i+'"]'); return x? String(x.value) : null; };
-  if(src==="ms"){ var P=R.MS_P[pid]; if(P.check) return {vals:[el.querySelector('[data-i="0"]').checked? "Y" : ""], extra:"", same:false};
+  if(src==="ms"){ var P=D.msP(pid);
+    if(P.smart){
+      var vals=P.columns.map(function(_,i){ var x=g(i); return x!=null? x : ((prev && prev.vals)||[])[i]||""; });
+      return {vals:vals,extra:"",same:false};
+    }
+    if(P.check) return {vals:[el.querySelector('[data-i="0"]').checked? "Y" : ""], extra:"", same:false};
     if(!P.staged) return {vals:[g(0)||""], extra:"", same:false};
     var x=g("x"); return {vals:[g(0)||"", g(1)||"", g(2)||""], extra:x!=null? x : ((prev && prev.extra)||""), same:el.classList.contains("same")}; }
   if(src==="sheet"){ var d=D.paramDef(j, "sheet", pid).def||{}; if(d.type==="multi") return d.cols.map(function(c, i){ return g(i)||""; }); var s=g(0)||""; return s===""? null : s; }
@@ -330,12 +338,12 @@ function secHtml(j, sec){
   return h+'</div></div>';
 }
 function scanCard(robot){
-  return '<div class="card"><div class="card-bd"><div class="scanbox"><button class="btn primary" data-act="scan">📷 Scan '+(robot? "robot pendant" : "machine screen")+'</button></div>'
-    +'<div class="hint" style="margin-top:8px">'+(robot? "Reads the Engel pendant step cards (steps 01–03 and 08–13). Anything else it finds goes in Future robot parameters." : "Reads TMC and Yizumi screens and the paper Machine settings sheet.")+' Read values turn <b style="color:var(--read)">blue</b>. <b style="color:#b85c00">Orange</b> means the reader wasn’t sure: compare it with the screen, then tap <b>Looks right ✓</b> or type over it — you can’t send until every orange value is checked. Anything it can’t read stays blank — type it in. You can pick several photos at once. Nothing is sent until you tap Log.</div>'
+  return '<div class="card"><div class="card-bd"><div class="scanbox"><button class="btn primary" data-act="scan">📷 Scan '+(robot? "robot pendant" : "machine screen")+'</button>'+(robot? '' : ' <button class="btn ghost" data-act="scanFiles">Files / Google Drive</button>')+'</div>'
+    +'<div class="hint" style="margin-top:8px">'+(robot? "Reads the Engel pendant step cards (steps 01–03 and 08–13). Anything else it finds goes in Future robot parameters." : "Reads the selected machine’s screens. Choose a photo or PDF under Files / Google Drive. Older paper sheets may fill previously saved setup fields.")+' Read values turn <b style="color:var(--read)">blue</b>. <b style="color:#b85c00">Orange</b> means the reader wasn’t sure: compare it with the screen, then tap <b>Looks right ✓</b> or type over it — you can’t send until every orange value is checked. Anything it can’t read stays blank — type it in. You can pick several photos at once. Nothing is sent until you tap Log.</div>'
     +'<div class="hint" style="margin-top:6px">📐 <b>Good photo:</b> stand straight in front of the screen, no glare (tilt away from lights), and fill the frame'+(robot? " — keep the whole step card in view with its big step number" : "")+'.</div></div></div>';
 }
 function settingsForm(j){
-  var h=scanCard(false)+'<div style="margin-top:6px">';
+  var h=scanCard(false)+'<div class="hint" style="margin:8px 4px">'+H(j.machineType)+" setup sheet"+'</div><div style="margin-top:6px">';
   D.secsFor(j).forEach(function(sec){ h+=secHtml(j, sec); });
   h+='<div class="ms-sec open"><div class="ms-bd" style="display:block;padding-top:8px">'+rowHtml(j, "msnotes", D.draftVal(j, "msnotes"), rowState(j, "msnotes"))+'</div></div></div>';
   return h+actBar(j);
@@ -419,7 +427,21 @@ function ownerGallery(j){
   var P=j.ownerPhotos||[]; if(j.status!=="official" || !P.length) return "";
   var have=P.filter(function(p){ return j.media && j.media[p.id]; }), wait=P.length-have.length;
   var h='<div class="card"><div class="card-bd"><b>📷 Allen’s photos for this job · '+P.length+'</b><div class="hint" style="margin-bottom:8px">Read-only. These are the pictures on his job sheet.</div><div id="owPhotoErr" class="hint" style="color:var(--danger);margin-bottom:6px"></div>';
-  if(have.length) h+='<div class="gal">'+have.map(function(p){ return '<button data-act="viewOwnerPhoto" data-j="'+H(j.id)+'" data-p="'+H(p.id)+'"><img data-blob="ow:t:'+H(j.id)+':'+H(p.id)+':'+H(j.media[p.id])+'" alt="'+H(p.label)+'"><span class="cap">'+H(p.label)+'</span></button>'; }).join("")+'</div>';
+  var groups=new Map();
+  have.forEach(function(p){
+    var cap=p.label||"", cat=D.catsFor(j.id).find(function(c){return c.id===p.cat;});
+    var old=[[/^(mold )?clamps?\b/i,"Mold clamps"],[/^nozzle\b/i,"Nozzle tip"],[/^ejectors?\b/i,"Ejector rods & sizes"],[/^water (lines?|hoses?)\b/i,"Water hoses"],[/^(hot runner|thermolator)\b/i,"Thermolator & hot runner"],[/^(hydraulic|hydraulics|core ?pull)\b/i,"Hydraulics"],[/^air (line|lines|blast)\b/i,"Air lines"],[/^(setup sheet|press screen|mold setup)\b/i,"Setup sheets & press screens"]];
+    var legacy=old.find(function(x){ return x[0].test(cap); });
+    var label=cat? (p.cat==="other"?p.catLabel||cat.label:cat.label) : p.cat? p.catLabel||"Other setup photos" : legacy? legacy[1] :
+      /^(mold\b|side profile view\b)/i.test(cap)? "Mold Photos" : /^(finished parts?|parts?)\b/i.test(cap)? "Part Photos" : "Uncategorized Photos";
+    if(!groups.has(label)) groups.set(label,[]);
+    groups.get(label).push(p);
+  });
+  var first=["Mold Photos","Part Photos"], brand=j.machineType, setup=brand==="TMC"?["Nozzle tip","Hydraulics","Mold clamps","Ejector rods & sizes"]:
+    brand==="Yizumi"?["Mold clamps","Hydraulics","Ejector rods & sizes","Nozzle tip"]:["Mold clamps","Nozzle tip","Ejector rods & sizes"];
+  var order=Array.from(new Set(first.concat(setup,D.catsFor(j.id).filter(function(c){return c.id!=="other";}).map(function(c){return c.label;}),Array.from(groups.keys()).filter(function(k){return k!=="Uncategorized Photos";}),"Uncategorized Photos")));
+  order.forEach(function(label){ var list=groups.get(label); if(!list) return;
+    h+='<section class="owgroup"><div class="fl">'+H(label)+'</div><div class="gal">'+list.map(function(p){ return '<button data-act="viewOwnerPhoto" data-j="'+H(j.id)+'" data-p="'+H(p.id)+'"><img data-blob="ow:t:'+H(j.id)+':'+H(p.id)+':'+H(j.media[p.id])+'" alt="'+H(p.label)+'"><span class="cap">'+H(p.label)+'</span></button>'; }).join("")+'</div></section>'; });
   if(wait) h+='<div class="hint" style="margin-top:6px">'+(have.length? wait+" more picture"+(wait>1? "s are" : " is")+" still being shared by Allen." : "Allen’s pictures for this job haven’t been shared to the crew yet. He needs to open his app with a signal so they upload.")+'</div>';
   return h+'</div></div>';
 }
@@ -464,12 +486,13 @@ function eff(j, key, opt){
   return {v:D.official(j, key), m:""};
 }
 function sheetHtml(j, opt){
-  var me=D.me(), h='<div class="page"><div class="phd"><div><h2>Machine settings</h2><div style="font-size:12px">'+H(j.toolNumber)+' · '+H(j.partName)+'</div></div><div style="text-align:right;font-size:11px">Tooling Job Log · crew demo<br>Printed '+H(D.fmtDay(D.today()))+' by '+H(me.full)+'</div></div>';
+  var me=D.me(), h='<div class="page"><div class="phd"><div><h2>Machine settings</h2><div style="font-size:12px">'+H(j.toolNumber)+' · '+H(j.partName)+'</div></div><div style="text-align:right;font-size:11px">Tooling Job Log · crew log<br>Printed '+H(D.fmtDay(D.today()))+' by '+H(me.full)+'</div></div>';
   h+='<div class="pmeta"><div><b>Part number:</b> '+H(j.partNumbers.join(", "))+'</div><div><b>Customer:</b> '+H(j.customer)+'</div><div><b>Machine:</b> #'+H(j.machineNumber)+' · '+H(j.machineType)+'</div></div>';
   function tbl(side){ var t='<table class="ms-t"><colgroup><col class="cf"><col class="cp"><col class="c1"><col class="c2"><col class="c3"></colgroup><tr><th>Function</th><th>Parameter</th><th>1</th><th>2</th><th>3</th></tr>';
-    R.MS_DEFS.filter(function(s){ return s.side===side; }).forEach(function(sec){ sec.params.forEach(function(p, i){ var e=eff(j, "ms:"+p[0], opt), v=e.v||{vals:[]}, P=R.MS_P[p[0]], c=e.m? " "+e.m : "";
+    D.msDefsFor(j).filter(function(s){ return s.side===side; }).forEach(function(sec){ sec.params.forEach(function(p, i){ var e=eff(j, "ms:"+p[0], opt), v=e.v||{vals:[]}, P=D.msP(p[0]), c=e.m? " "+e.m : "";
       t+='<tr>'+(i===0? '<td class="f" rowspan="'+sec.params.length+'">'+H(sec.title)+'</td>' : "")+'<td class="p">'+H(p[1])+'</td>';
-      if(P.check) t+='<td class="v'+c+'" colspan="3">'+(R.msRowText(v, P)? "✓" : "")+'</td>';
+      if(P.smart) t+='<td class="v'+c+'" colspan="3">'+H(D.msText(v,P))+'</td>';
+      else if(P.check) t+='<td class="v'+c+'" colspan="3">'+(R.msRowText(v, P)? "✓" : "")+'</td>';
       else if(!sec.staged) t+='<td class="v'+c+'" colspan="3">'+H(v.vals[0]||"")+'</td>';
       else if(v.same && v.vals[0]) t+='<td class="v'+c+'" colspan="3">'+H(v.vals[0])+' (all)'+(v.extra? " / "+H(v.extra) : "")+'</td>';
       else t+=[0,1,2].map(function(k){ return '<td class="v s'+c+'">'+H(v.vals[k]||"")+(k===2 && v.extra? " / "+H(v.extra) : "")+'</td>'; }).join("");
@@ -492,9 +515,10 @@ function sheetHtml(j, opt){
 }
 function pdfTab(j){
   var own=D.isOwner();
+  var full=j.status==="official"? '<a class="btn ghost" href="../crew/#/job/'+encodeURIComponent(j.id)+'/print">Full job PDF with photos</a>' : "";
   return '<div class="card"><div class="card-bd"><b>Machine settings only</b><div class="hint">The same two-table sheet Allen prints, plus the sheet sections, robot steps and notes. No photos.</div><div class="qchips">'
     +(own? "" : '<button class="'+(S.pdf.draft?"on":"")+'" data-act="pdfOpt" data-k="draft">🟨 Show my unsent changes</button>')+'<button class="'+(S.pdf.pending?"on":"")+'" data-act="pdfOpt" data-k="pending">🟧 Show waiting entries</button></div>'
-    +'<div class="btnrow" style="margin-top:10px"><button class="btn primary" data-act="pdfShare">Share</button><button class="btn ghost" data-act="pdfPrint">Print</button><button class="btn ghost" data-act="pdfSave">Save PDF</button></div><div class="hint" style="margin-top:6px">Share opens your phone’s share sheet (email, Drive, OneDrive…). Nothing is sent until you pick where it goes.</div></div></div>'
+    +'<div class="btnrow" style="margin-top:10px"><button class="btn primary" data-act="pdfShare">Share</button><button class="btn ghost" data-act="pdfPrint">Print</button><button class="btn ghost" data-act="pdfSave">Save PDF</button></div><div class="hint" style="margin-top:6px">Share opens your phone’s share sheet (email, Drive, OneDrive…). Nothing is sent until you pick where it goes.</div>'+full+'</div></div>'
     +'<div class="pv-wrap" id="pvWrap"><div class="pv-scale" id="pvScale">'+sheetHtml(j, S.pdf)+'</div></div>';
 }
 function pdfPreview(){ var w=$("#pvWrap"), s=$("#pvScale"); if(!w || !s) return; var k=(w.clientWidth-16)/816; s.style.transform="scale("+k+")"; w.style.height=(s.firstChild.offsetHeight*k+16)+"px"; }
@@ -656,13 +680,13 @@ function applyScan(j, res){
     setRead(key, nv, mn, from, {ax:ax, why:wy, ok:{}}); if(!D.draftVal(j, "job:hasRobot")) d.vals["job:hasRobot"]=true;
     got.push({sec:"Robot", label:"Step "+n+(nv.t? " "+nv.t : ""), text:D.keyText(j, key, nv), lo:lo>0}); }
   if(M){
-    (M.rows||[]).forEach(function(r){ if(!/^(read|text|check)$/.test(r.state||"")) return; var P=R.MS_P[r.id]; if(!P) return; var key="ms:"+r.id;
-      var cur=D.draftVal(j, key)||{vals:P.staged? ["","",""] : [""], extra:"", same:false}, nv=D.clone(cur), any=false; nv.vals=(nv.vals||[]).slice(); while(nv.vals.length<(P.staged?3:1)) nv.vals.push("");
+    (M.rows||[]).forEach(function(r){ if(!/^(read|text|check)$/.test(r.state||"")) return; var P=D.msP(r.id); if(!P) return; var key="ms:"+r.id;
+      var cur=D.draftVal(j, key)||{vals:P.staged? ["","",""] : [""], extra:"", same:false}, nv=D.clone(cur), any=false; nv.vals=(nv.vals||[]).slice(); while(nv.vals.length<(P.smart? P.columns.length : P.staged?3:1)) nv.vals.push("");
       if(P.check){ nv.vals=[/^(y|yes|x|✓|✔|on|true|1)$/i.test(String(r.vals[0]||"").trim())? "Y" : ""]; any=true; }
-      else { (r.vals||[]).forEach(function(x, i){ x=String(x==null? "" : x).trim(); if(x && i<nv.vals.length){ nv.vals[i]=x; any=true; } }); if(String(r.extra||"").trim()){ nv.extra=String(r.extra).trim(); any=true; } if(r.same && any) nv.same=true; }
+      else { (r.vals||[]).forEach(function(x, i){ x=String(x==null? "" : x).trim(); if(x && i<nv.vals.length && (!P.smart || P.columns[i])){ nv.vals[i]=x; any=true; } }); if(String(r.extra||"").trim()){ nv.extra=String(r.extra).trim(); any=true; } if(r.same && any) nv.same=true; }
       if(!any) return;   // an unread box stays as it was — never guessed
       setRead(key, nv, r.conf||0, r.stitle||(M.kind==="screen"? "machine screen" : "settings sheet"), null);
-      got.push({sec:P.sec.title, label:P.label, text:R.msRowText(nv, P), lo:(r.conf||0)<0.6}); });
+      got.push({sec:P.sec.title, label:P.label, text:D.msText(nv,P), lo:(r.conf||0)<0.6}); });
     if(M.robot && M.robot.steps) M.robot.steps.forEach(function(s){ var cf={}; Object.keys(s.vals||{}).forEach(function(a){ cf[a]=s.c||0; }); robotStep(s.n, s.t, s.vals||{}, cf, "robot screen", null, false); });
     if(M.screenNotes && String(M.screenNotes.value||"").trim()){ var cn=D.draftVal(j, "msnotes")||"", add=String(M.screenNotes.value).trim();
       if(cn.indexOf(add)<0){ d.vals.msnotes=(cn? cn+"\n" : "")+add; d.read.msnotes={conf:M.screenNotes.conf||0.5, from:"screen"}; got.push({sec:"Notes", label:"Screen values with no box in Machine settings", text:add.split("\n").length+" line(s) added to notes", lo:(M.screenNotes.conf||0.5)<0.6}); } }
@@ -670,7 +694,7 @@ function applyScan(j, res){
   PS.forEach(function(s){ robotStep(s.n, s.t, s.v||{}, s.vc||{}, "robot pendant", s.why||{}, s.tlo);
     (s.extras||[]).forEach(function(x){ future("Step "+s.n+" — "+x.name, x.value, x.unit||"", x.conf||0.5, "labelled value outside the position boxes"); }); });
   d.at=Date.now(); D.save(); D.presenceSet(j.id, "editing");
-  return {got:got, skipped:skipped, toFuture:toFuture, unknown:res.unknown||[], screen:(M && M.screen) || (PS.length? "Engel pendant (QuickEditor step cards)" : "")};
+  return {got:got, skipped:skipped, toFuture:toFuture, unknown:res.unknown||[], warnings:res.warnings||[], screen:(M && M.screen) || (PS.length? "Engel pendant (QuickEditor step cards)" : "")};
 }
 function scanSummary(r, robotTab){
   var lo=r.got.filter(function(x){ return x.lo; }).length;
@@ -683,24 +707,64 @@ function scanSummary(r, robotTab){
     h+='<div class="card"><div class="card-bd">'+Object.keys(by).map(function(sname){ return '<div class="fl">'+H(sname)+'</div>'+by[sname].map(function(x){ return '<div class="kv"><span class="l">'+H(x.label)+'</span><span class="v" style="color:'+(x.lo?"#b85c00":"var(--read)")+'">'+(x.lo? "🟠 " : "")+H(x.text||"(blank)")+'</span></div>'; }).join(""); }).join("")+'</div></div>'; }
   if(r.toFuture && r.toFuture.length) h+='<div class="hint" style="margin-top:8px">'+r.toFuture.length+' value'+(r.toFuture.length>1?"s":"")+' with no step box went into <b>Future robot parameters</b> (Robot tab).</div>';
   if(r.skipped.length) h+='<div class="hint" style="margin-top:8px">Skipped robot step'+(r.skipped.length>1?"s":"")+' '+H(r.skipped.join(", "))+' — those aren’t logged.</div>';
+  if(r.warnings.length) h+='<div class="banner warn"><div>'+r.warnings.map(H).join("<br>")+'</div></div>';
   if(r.unknown.length) h+='<div class="banner warn"><span class="bi">⚠️</span><div>Couldn’t read: '+H(r.unknown.join(", "))+'. '+TIP+'</div></div>';
-  if(!r.got.length && !r.unknown.length) h+='<div class="banner warn"><span class="bi">⚠️</span><div>No values found in '+(robotTab? "a robot step list" : "a TMC or Yizumi screen or the settings sheet")+'. '+TIP+' Or type the values in by hand.</div></div>';
+  if(!r.got.length && !r.unknown.length && !r.warnings.length) h+='<div class="banner warn"><span class="bi">⚠️</span><div>No values found in '+(robotTab? "a robot step list" : "a TMC or Yizumi screen or the settings sheet")+'. '+TIP+' Or type the values in by hand.</div></div>';
   return h+'<button class="btn primary w" style="margin-top:12px" data-act="closeModal">'+(r.got.length? "Check them" : "OK")+'</button>';
 }
 var TIP='<b>For a good photo:</b> stand straight in front of the screen, tilt it away from lights so there’s no glare, and get close enough that the screen fills the photo. On the robot pendant keep the whole step card in view, with its big step number.';
+var crewPdfReady;
+function scanPdfLib(){
+  if(!crewPdfReady) crewPdfReady=new Promise(function(resolve,reject){
+    var script=document.createElement("script"); script.src="../vendor/pdf.min.js";
+    script.onload=function(){ var lib=window.pdfjsLib; if(!lib){ reject(new Error("PDF reader did not load.")); return; }
+      lib.GlobalWorkerOptions.workerSrc="../vendor/pdf.worker.min.js"; resolve(lib); };
+    script.onerror=function(){ reject(new Error("PDF reader could not load. Check your signal and retry.")); };
+    document.head.appendChild(script);
+  }).catch(function(e){ crewPdfReady=null; throw e; });
+  return crewPdfReady;
+}
+async function scanFilePages(files, prog){
+  var out=[];
+  for(var f of files){
+    if(!(/\.pdf$/i.test(f.name||"") || f.type==="application/pdf")){ out.push(f); continue; }
+    if(f.size>30*1024*1024) throw new Error(f.name+" is over 30 MB. Pick a smaller copy.");
+    var lib=await scanPdfLib(), doc=await lib.getDocument({data:new Uint8Array(await f.arrayBuffer()),isEvalSupported:false}).promise;
+    try {
+      if(doc.numPages>12) throw new Error(f.name+" has more than 12 pages. Pick a PDF with just the setup pages.");
+      for(var i=1;i<=doc.numPages;i++){
+        prog("Opening "+f.name+" · page "+i+" of "+doc.numPages,10);
+        var pg=await doc.getPage(i), original=pg.getViewport({scale:1}), v=pg.getViewport({scale:2200/Math.max(original.width,original.height)}), c=document.createElement("canvas");
+        c.width=Math.ceil(v.width); c.height=Math.ceil(v.height);
+        try{
+          await pg.render({canvasContext:c.getContext("2d"),viewport:v}).promise;
+          var b=await new Promise(function(resolve){ c.toBlob(resolve,"image/jpeg",.93); });
+          if(!b) throw new Error("Couldn’t open page "+i+" of "+f.name+".");
+          out.push(new File([b],f.name+" · page "+i+".jpg",{type:"image/jpeg"}));
+        } finally { c.width=c.height=1; pg.cleanup(); }
+      }
+    } finally { await doc.destroy(); }
+  }
+  return out;
+}
 function runScan(files, type){
-  var j=D.job(S.scanJob); if(!j || !files.length) return; var robotTab= type? type==="pendant" : S.route.tab==="robot";   // v2.9.13: the type picked in the guided scan decides the route; no pick = the tab, as before
-  busy(true, "Reading "+(files.length>1? files.length+" photos" : "the photo")+"…", "The first scan downloads the reader (needs signal). It runs on this phone — the photo isn’t sent anywhere.", 5);
-  var prog=function(t, pc){ busy(true, null, t, pc==null? null : pc); }, P=window.TJLPendant;
-  function pend(list){ return P && list.length? P.scan(list, prog) : Promise.resolve(null); }
-  var run=robotTab
-    ? pend(files).then(function(pr){ if(pr && pr.steps.length) return {model:null, unknown:pr.unknown, pend:pr};   // robot tab: the pendant reader first, the older robot reader if it finds nothing
-        return R.scan(files, {settingsLog:[], machineSettings:null}, prog).then(function(res){ res.pend=pr; return res; }); })
-    : R.scan(files, {settingsLog:[], machineSettings:null}, prog).then(function(res){   // settings tab: TMC / Yizumi / sheet first, then any photo it didn't know goes to the pendant reader
-        var bad=files.filter(function(f, i){ return (res.unknown||[]).indexOf(f.name||("Photo "+(i+1)))>=0; }); if(!bad.length) return res;
-        return pend(bad).then(function(pr){ if(pr && pr.steps.length){ res.pend=pr; res.unknown=(res.unknown||[]).filter(function(u){ return pr.unknown.indexOf(u)>=0; }); } return res; }); });
-  run.then(function(res){ busy(false); var r=applyScan(j, res); render(); openModal(scanSummary(r, robotTab)); },
-    function(e){ busy(false); openModal('<h3>Couldn’t scan</h3><div class="banner bad"><div>'+H(e && e.message || e)+'</div></div><p class="hint">'+TIP+' You can always type the values in.</p><button class="btn primary w" data-act="closeModal">OK</button>'); });
+  var j=D.job(S.scanJob); if(!j || !files.length) return;
+  var robotTab=type? type==="pendant" : S.route.tab==="robot";
+  busy(true, "Reading "+(files.length>1? "the selected files" : "the selected file")+"…", "The reader runs on this phone. Files aren’t sent anywhere.", 5);
+  var prog=function(t, pc){ busy(true,null,t,pc==null? null : pc); }, P=window.TJLPendant;
+  function pend(list){ return P && list.length? P.scan(list,prog) : Promise.resolve(null); }
+  scanFilePages(files,prog).then(function(images){
+    var context={settingsLog:[],machineSettings:j.ms,machineType:robotTab?"":j.machineType};
+    if(robotTab) return pend(images).then(function(pr){
+      if(pr && pr.steps.length) return {model:null,unknown:pr.unknown,pend:pr};
+      return R.scan(images,context,prog).then(function(res){ res.pend=pr; return res; });
+    });
+    return R.scan(images,context,prog);
+  }).then(function(res){
+    busy(false); var r=applyScan(j,res); render(); openModal(scanSummary(r,robotTab));
+  }).catch(function(e){
+    busy(false); openModal('<h3>Couldn’t scan</h3><div class="banner bad"><div>'+H(e && e.message || e)+'</div></div><p class="hint">'+TIP+' You can always type the values in.</p><button class="btn primary w" data-act="closeModal">OK</button>');
+  });
 }
 
 /* ---------- photos ---------- */
@@ -765,7 +829,7 @@ function acceptMany(list){ var stale=[], n=0; list.forEach(function(e){ var r=D.
 function saveRow(el){ var j=job(), key=el.getAttribute("data-k"), pv=D.clone(D.draftVal(j, key)), v=readRow(el, j, key, D.draftVal(j, key)); D.draftSet(j.id, key, v); var d=D.draft(j.id);
   if(d && d.read[key]){ var rd=d.read[key];
     if(rd.ax){ var o=(pv&&pv.v)||{}, nv=(v&&v.v)||{}; Object.keys(rd.ax).forEach(function(a){ var was=a==="t"? (pv&&pv.t)||"" : o[a]||"", now=a==="t"? (v&&v.t)||"" : nv[a]||""; if(was!==now){ delete rd.ax[a]; if(rd.ok) delete rd.ok[a]; } }); if(!axVals(rd).length) delete d.read[key]; }
-    else delete d.read[key]; } D.presenceSet(j.id, "editing"); refreshRow(el, j, key); }
+    else if(!(D.msP(key.slice(3))||{}).smart || !needsCheck(rd)) delete d.read[key]; } D.presenceSet(j.id, "editing"); refreshRow(el, j, key); }
 var A={
   viewAs:function(t){ viewAs(t.getAttribute("data-u")); },
   signal:function(){ D.db.ui.online=!D.online(); D.save(); var n=D.online()? D.flushOutbox() : 0; render(); toast(D.online()? "Signal back"+(n? " — sent "+n+" waiting entr"+(n>1?"ies":"y") : "") : "No signal (pretend). What you log waits in your outbox.", 3500); },
@@ -791,6 +855,7 @@ var A={
   hasRobot:function(t){ var j=job(); D.draftSet(j.id, "job:hasRobot", t.getAttribute("data-on")==="1"); D.presenceSet(j.id, "editing"); render(); },
   xAdd:function(){ var d=D.draftEnsure(job().id); d.extras.push({name:"", value:"", unit:""}); D.save(); render(); var L=$$(".xrow input[data-f=name]"); if(L.length) L[L.length-1].focus(); },
   xDel:function(t){ var d=D.draftEnsure(job().id); d.extras.splice(+t.getAttribute("data-i"), 1); D.save(); render(); },
+  scanFiles:function(){ S.scanJob=job().id; var f=$("#fScanDocs"); f.value=""; f.click(); },
   scan:function(){ S.scanJob=job().id; var j=job(), robot=S.route.tab==="robot", T=window.TJLProScan;
     if(!T){ var f=$("#fScan"); f.value=""; f.click(); return; }   // guided scan didn't load: the plain picker still works
     T.open({ defaultType: robot? "pendant" : (j && j.machineType==="Yizumi"? "yizumi" : "tmc"), context: j? (j.toolNumber||"")+" · "+(j.machineType||"")+" "+(j.machineNumber||"") : "",
@@ -898,6 +963,7 @@ document.addEventListener("input", function(ev){ var t=ev.target, k=t.getAttribu
   if(t.hasAttribute("data-x")){ var d=D.draftEnsure(job().id), x=d.extras[+t.getAttribute("data-x")]; if(x){ x[t.getAttribute("data-f")]=t.value; if(x.rd){ delete x.rd; var xr=t.closest(".xrow"); if(xr){ xr.classList.remove("rdx", "lo"); var w=xr.nextElementSibling; if(w && w.classList.contains("xwarn")) w.remove(); } } d.at=Date.now(); D.save(); D.presenceSet(job().id, "editing"); var ab=$("#actbar"); if(ab) ab.outerHTML=actBar(job()); } return; }
   var row=t.closest("[data-k]"); if(row && row.closest("#main") && S.route.v==="job" && !D.isOwner()) saveRow(row);
 });
+$("#fScanDocs").addEventListener("change", function(){ var L=Array.prototype.slice.call(this.files||[]); if(L.length) runScan(L); });
 $("#fScan").addEventListener("change", function(){ var L=Array.prototype.slice.call(this.files||[]); if(L.length) runScan(L); });
 function gotPhoto(file){ if(!file) return; busy(true, "Getting the photo ready…", "", 50);
   resizeImg(file).then(function(b){ busy(false);

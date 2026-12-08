@@ -8,7 +8,7 @@
 "use strict";
 var D = window.CrewDemo = {};   // the shared screens (app-logic.js / ui.js) use this name
 var R = window.TJLReader, FORMS = window.CrewForms;
-D.VERSION = "2.9.25"; D.REAL = true;
+D.VERSION = "2.9.32"; D.REAL = true;
 D.USERS = {};
 var IDB_NAME = "tjlCrewLog";   // this phone's crew-log copy (drafts, my entries, photos waiting to send). Never the main app's "toolingJobLogPhotos" or tjl2.*
 var dbp = null;
@@ -132,14 +132,51 @@ D.dupCheck = function(f, exceptId){
 };
 
 /* ---------- values: official job values vs entries ---------- */
-D.msP = function(pid){ return R.MS_P[pid]; };
-D.secsFor = function(job){ return FORMS.sections(job.machineType, R.MS_DEFS); };
-D.paramDef = function(job, src, pid){ if(src==="ms") return {label:(R.MS_P[pid]||{}).label||pid, ms:R.MS_P[pid]}; var found=null;
+var MP = window.TJLMoldProfiles;
+D.msColumns = function(p){ return (p.order||p.columns.map(function(_,i){ return i; })).filter(function(i){ return !!p.columns[i]; }); };
+D.profiles = MP.profiles;
+D.msParams = Object.assign({},R.MS_P);
+Object.keys(MP.profiles).forEach(function(brand){
+  MP.profiles[brand].forEach(function(sec){ sec.params.forEach(function(p){
+    D.msParams[p[0]]={id:p[0],sec:sec,label:p[1],smart:true,text:p[2]==="text",columns:p[3],order:p[4]};
+  }); });
+});
+D.msP = function(pid){ return D.msParams[pid]; };
+D.msText = function(v,p){
+  if(!p.smart) return R.msRowText(v,p);
+  var vals=v && v.vals || [];
+  return D.msColumns(p).map(function(i){ return vals[i] ? (p.columns.length>1? p.columns[i]+": " : "")+vals[i] : ""; }).filter(Boolean).join(" · ");
+};
+D.msDefsFor = function(j){
+  var active=MP.profiles[j.machineType]; if(!active) return R.MS_DEFS;
+  var saved=j.ms.rows||{}, d=D.draft && D.draft(j.id), draft=d && d.vals || {};
+  var pending=(D.pending && D.pending(j.id)||[]).filter(function(e){ return e.src==="ms"; }).map(function(e){ return e.pid; });
+  // Keep legacy values and pending entries visible without filling the new sheet with empty duplicate fields.
+  var old=R.MS_DEFS.concat(MP.profiles.TMC,MP.profiles.Yizumi).filter(function(s){ return active.indexOf(s)<0; }).map(function(s){
+    var params=s.params.filter(function(p){ return saved[p[0]] || Object.prototype.hasOwnProperty.call(draft,"ms:"+p[0]) || pending.indexOf(p[0])>=0; });
+    return params.length? Object.assign({},s,{params:params,title:s.title+" · previously saved"}) : null;
+  }).filter(Boolean);
+  return active.concat(old);
+};
+D.secsFor = function(job){
+  var generic=FORMS.sections(job.machineType,R.MS_DEFS);
+  if(!MP.profiles[job.machineType]) return generic;
+  var ms=D.msDefsFor(job).map(function(s){ return {id:s.id,title:s.title,ms:true,staged:!!s.staged,params:s.params.map(function(p){return {id:p[0],label:p[1]};})}; });
+  // Retain general part information and any older sheet fields the crew still has in drafts or records.
+  var d=D.draft && D.draft(job.id), dv=d && d.vals || {}, pending=D.pending? D.pending(job.id) : [];
+  var sheets=generic.filter(function(s){ return !s.ms; }).map(function(s){
+    if(s.id==="moldInfo") return s;
+    var params=s.params.filter(function(p){ return job.sheet[p.id]!=null || Object.prototype.hasOwnProperty.call(dv,"sheet:"+p.id) || pending.some(function(e){ return e.src==="sheet" && e.pid===p.id; }); });
+    return params.length? Object.assign({},s,{params:params}) : null;
+  }).filter(Boolean);
+  return ms.concat(sheets);
+};
+D.paramDef = function(job, src, pid){ if(src==="ms") return {label:(D.msP(pid)||{}).label||pid, ms:D.msP(pid)}; var found=null;
   D.secsFor(job).forEach(function(s){ if(s.ms) return; s.params.forEach(function(p){ if(p.id===pid) found={label:p.label, def:p, sec:s}; }); }); return found||{label:pid}; };
 D.secOf = function(job, src, pid){ var t=""; D.secsFor(job).forEach(function(s){ s.params.forEach(function(p){ if(p.id===pid && (src==="ms")===!!s.ms) t=s.title; }); }); return t; };
 D.valText = function(job, src, pid, v){
   if(v==null) return "";
-  if(src==="ms"){ var P=R.MS_P[pid]; return P? R.msRowText(v, P) : ""; }
+  if(src==="ms"){ var P=D.msP(pid); return P? D.msText(v, P) : ""; }
   if(src==="job") return v? "Yes" : "No";
   if(src==="rb"){ if(!v || !v.v) return ""; return FORMS.ROBOT_AX.filter(function(a){ return v.v[a]; }).map(function(a){ return (a==="T"?"Time":a)+" "+v.v[a]; }).join(" · "); }
   if(Array.isArray(v)){ var d=D.paramDef(job, src, pid).def, cols=(d && d.cols)||[]; return v.map(function(x, i){ return x? (cols[i]? cols[i]+" "+x : x) : ""; }).filter(Boolean).join(" · "); }
@@ -345,7 +382,7 @@ D.mapJob = function(id, raw){
   if(raw.partName) sheet.part_name=asStr(raw.partName); if(raw.customer) sheet.customer=asStr(raw.customer); if(raw.press) sheet.machine_no=asStr(raw.press);
   var pns=splitParts(f.part_no), mt=raw.machineType==="TMC" || raw.machineType==="Yizumi"? raw.machineType : ((D.db && D.db.ui && D.db.ui.mt || {})[id] || "");
   var photos=[];
-  asArr(raw.photos).forEach(function(p){ try{ if(p && p.id) photos.push({id:asStr(p.id), label:asStr(p.label||"Photo")}); }catch(e){} });
+  asArr(raw.photos).forEach(function(p){ try{ if(p && p.id) photos.push({id:asStr(p.id), label:asStr(p.label||"Photo"),cat:asStr(p.cat),catLabel:asStr(p.catLabel)}); }catch(e){} });
   var cats=[]; try{ cats=D.cleanCats(raw.photoCats); }catch(e){ console.warn("Crew log: job "+id+" categories", e); }
   return {id:id, status:"official", mainStatus:asStr(raw.status)||"active", toolNumber:asStr(raw.toolNumber), partName:asStr(raw.partName||f.description), description:asStr(f.description), partNumber:pns[0]||"", partNumbers:pns,
     customer:asStr(raw.customer), machineNumber:asStr(raw.press), machineType:mt, typeFromAllen:!!(raw.machineType==="TMC" || raw.machineType==="Yizumi"), createdBy:"allen", createdAt:tsMs(raw.createdAt),

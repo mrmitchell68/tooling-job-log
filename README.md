@@ -19,6 +19,15 @@ tests/                 Playwright end-to-end tests (test.py, test_refsheet.py, t
 
 All URLs are relative, so it runs from any path: `https://<user>.github.io/<repo>/`, a subfolder, or localhost.
 
+## What's new in 2.9.32 — Crew Log and Sheets
+
+- Crew Log opens the TMC or Yizumi settings sheet that matches the shared job. Older values and outstanding drafts remain available.
+- Crew can scan matching screens or choose local/Drive images and PDFs. Readings stay in the crew draft until the crew logs them; the main app still reviews entries in Crew inbox before applying changes.
+- Job photos are grouped in the Crew Log and the Sheets viewer. Open **Full job PDF with photos** from the Crew Log's PDF tab for the grouped photo pages.
+- No login, storage, or sharing permissions changed.
+
+Run `node tools/sync-crew-mold-profiles.cjs` if the main app's machine-sheet definitions change. Check with `node tools/sync-crew-mold-profiles.cjs --check` and `node tools/check-crew-mold-profiles.cjs`.
+
 ## What's new in 2.9.25 — Every shared job shows up in the crew apps
 
 - The crew log and the crew viewer no longer skip a shared job if one field in it is an unexpected shape (for example a list that isn’t a list, or an older backup). That field is ignored and the job still appears, with its tooling number and part name.

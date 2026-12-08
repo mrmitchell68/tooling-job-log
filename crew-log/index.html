@@ -171,6 +171,8 @@ textarea.msv{min-height:64px;font-weight:500;text-align:left;padding:8px 10px}
 .ms-x{grid-column:1 / -1;display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:5px;align-items:center;font-size:13px;color:var(--text-dim)}
 .ms-x span{text-align:right;padding-right:6px}
 .ms-multi{display:grid;gap:5px}
+.ms-profile-grid{grid-template-columns:repeat(auto-fit,minmax(76px,1fr))}
+.owgroup+.owgroup{margin-top:15px}
 .ms-multi label{display:flex;flex-direction:column;gap:2px;font-size:10.5px;font-weight:800;color:var(--text-faint);text-align:center;min-width:0}
 .ms-row .info{grid-column:1 / -1;font-size:12px;line-height:1.25;display:flex;gap:6px;flex-wrap:wrap}
 .ms-row .info:empty{display:none}
@@ -318,6 +320,7 @@ textarea.msv{min-height:64px;font-weight:500;text-align:left;padding:8px 10px}
 <div id="toast"><div id="toastT"></div></div>
 <div id="printArea"></div>
 <input type="file" id="fScan" accept="image/*" multiple hidden>
+<input type="file" id="fScanDocs" accept="image/*,application/pdf,.pdf" multiple hidden>
 <input type="file" id="fPhotoCam" accept="image/*" capture="environment" hidden>
 <input type="file" id="fPhoto" accept="image/*" hidden>
 <input type="file" id="fFile" hidden>
@@ -326,6 +329,7 @@ textarea.msv{min-height:64px;font-weight:500;text-align:left;padding:8px 10px}
 <script src="../crew-demo/pendant.js" defer></script>
 <script src="../vendor/proscan.js" defer></script>
 <script src="../crew-demo/forms.js" defer></script>
+<script src="mold-profiles.js" defer></script>
 <script src="core.js" defer></script>
 <script src="../crew-demo/app-logic.js" defer></script>
 <script src="ui.js" defer></script>

@@ -987,12 +987,13 @@ function mscrMonitor(src, m, words, out){
       else { if(vals.length) flush(); lab.push(w); } });
     flush(); });
   out.screen={id:"tmc-monitor", title:"TMC 250E · Machine monitor screen", kw:1, found:0, total:MSCR_MON.length};
-  var found=0;
+  var found=0; out.slots={};
   items.forEach(function(it){ var lab=it.label.replace(/\s+/g," ");
     var def=null, at=-1; MSCR_MON.forEach(function(d){ if(seen[d[2]]) return; var mm=lab.match(d[0]); if(mm && mm.index>at){ def=d; at=mm.index; } }); if(!def) return; // two labels run together → the last one owns the values
     var R=it.vals.slice(-2); if(!R.length) return; seen[def[2]]=1; found++;
     var set=R[R.length-1], st=R.length>1? R[0] : null;
     var c=set.c; if(R.length<2 && def[1]!=="cavities") c=Math.min(c,0.45);
+    if(set.v) out.slots["mon:"+def[2]]={v:set.v,c:c};
     if(def[1] && MS_P[def[1]] && set.v){ var P=MS_P[def[1]], bb=it.box;
       out.rows.push({id:def[1], vals:P.staged? [set.v,"",""] : [set.v], extra:"", same:false, crop:mscrCropUrl(m.c, bb[0], bb[1], bb[2], bb[3], 6), typed:true, ocr:"setup "+set.v+(st? " (status "+st.v+")" : ""), state:"read", conf:+Math.min(0.9,c).toFixed(2), screen:true}); }
     out.notesList.push({label:def[2], text:(st? st.v+" / " : "")+set.v, conf:c}); });
@@ -1076,6 +1077,7 @@ function mscrTemp(src, m, words, out){
     pwW.forEach(function(w){ sxy+=(cx(w)-mx)*(cy(w)-my); sxx+=(cx(w)-mx)*(cx(w)-mx); }); if(sxx>0){ slP=sxy/sxx; if(Math.abs(slP)>0.12) slP=null; } }
   function rr(r){ return slP==null? r : yAt(r, xL)-slP*xL; }
   var hi=X.map(function(x){ return rd(x, rr(rows.high), 3, slP); }), lo=X.map(function(x){ return rd(x, rr(rows.low), 3, slP); });
+  out.slots={}; names.forEach(function(n,i){ out.slots["tp:"+n+".set"]=pre[i]; out.slots["tp:"+n+".act"]=st[i]; out.slots["tp:"+n+".high"]=hi[i]; out.slots["tp:"+n+".low"]=lo[i]; });
   var found=0;
   pre.forEach(function(r, i){ if(!r.v || !MS_P[ids[i]]) return; found++;
     out.rows.push({id:ids[i], vals:[r.v], extra:"", same:false, crop:r.crop, typed:true, ocr:"preset temp "+names[i]+" "+r.v+(st[i].v? " (actual "+st[i].v+")" : ""), state:"read", conf:Math.min(0.9, r.c), screen:true}); });
@@ -2548,6 +2550,30 @@ function rbReadGeo(src){
 function mkCanvas(w, h){ var c=document.createElement("canvas"); c.width=Math.max(1,Math.round(w)); c.height=Math.max(1,Math.round(h)); return c; }
 window.__tessW=function(){ return tessWorker(); };
 window.__yzPrep=function(i){ return yzPrep(i); };
+// Only the crew log supplies a profile; the practice app continues to use its original reader.
+function crewMappedPages(pages,brand){
+  var P=window.TJLMoldProfiles, rows=new Map(), conflicts=new Map(), legacy=[], warnings=[];
+  pages.forEach(function(p){
+    var sc=p.ms.screen, detected=sc && P.brandOf(sc.id);
+    if(!detected){ legacy.push(p); return; }
+    if(detected!==brand){ warnings.push(p.label+": "+detected+" screen skipped (job uses "+brand+")."); return; }
+    var mapped=P.read(sc.id,Object.assign({},p.ms.status||{},p.ms.slots||{}));
+    if(!mapped.length){ warnings.push(p.label+": no values matched the "+brand+" sheet."); return; }
+    mapped.forEach(function(r){
+      r.stitle=sc.title;
+      if(!rows.has(r.id)){ rows.set(r.id,r); return; }
+      var old=rows.get(r.id), bad=conflicts.get(r.id)||new Set();
+      r.vals.forEach(function(v,i){
+        if(!bad.has(i) && v && old.vals[i] && old.vals[i]!==v){
+          bad.add(i); warnings.push(p.label+": conflicting readings left blank. Check the original and enter the value manually.");
+        }
+        old.vals[i]=bad.has(i)? "" : (old.vals[i]||v||"");
+      });
+      conflicts.set(r.id,bad); old.conf=Math.min(old.conf,r.conf);
+    });
+  });
+  return {rows:Array.from(rows.values()).filter(function(r){return r.vals.some(Boolean);}),legacy:legacy,warnings:Array.from(new Set(warnings))};
+}
 function scanFiles(files, job, prog){
   var pages=[], unknown=[], i=0;
   function next(){
@@ -2559,9 +2585,14 @@ function scanFiles(files, job, prog){
     }, function(e){ console.warn("scan failed", e); unknown.push(label); }).then(next);
   }
   return next().then(function(){
-    var M = pages.length? msReviewModel(pages.map(function(p){ return p.ms; }), job) : null;
-    return {model:M, unknown:unknown, pages:pages.map(function(p){ return {label:p.label, kind:p.kind}; })};
+    var result=job && job.machineType && window.TJLMoldProfiles ? crewMappedPages(pages,job.machineType) : {legacy:pages,rows:[],warnings:[]};
+    var M = result.legacy.length? msReviewModel(result.legacy.map(function(p){ return p.ms; }), job) : null;
+    if(result.rows.length){
+      M=M||{rows:[],kind:"screen"};
+      M.rows=M.rows.concat(result.rows);
+    }
+    return {model:M, unknown:unknown, warnings:result.warnings, pages:pages.map(function(p){ return {label:p.label, kind:p.kind}; })};
   });
 }
-window.TJLReader = {scan:scanFiles, tessWorker:tessWorker, ppOcr:ppOcr, ppTessBox:ppTessBox, MS_DEFS:MS_DEFS, MS_P:MS_P, msNormalize:msNormalize, rbNormSteps:rbNormSteps, msRowText:msRowText, RB_AX:RB_AX};
+window.TJLReader = {scan:scanFiles, crewMappedPages:crewMappedPages, tessWorker:tessWorker, ppOcr:ppOcr, ppTessBox:ppTessBox, MS_DEFS:MS_DEFS, MS_P:MS_P, msNormalize:msNormalize, rbNormSteps:rbNormSteps, msRowText:msRowText, RB_AX:RB_AX};
 })();
