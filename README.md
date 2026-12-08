@@ -554,3 +554,10 @@ Mold Close has no High Pressure position. Injection shows 1 and 2, with End
 for pressure and velocity only. Plasticize, Hold, and Ejector show End only.
 Charge speed is labeled RPM. Hidden fields from earlier tests are preserved
 in stored job data, not read or written by the new scan review.
+
+**TMC sheet alignment (2.9.29 test):** The TMC controller layout follows the
+TMC PDF's stage order, grouped Charge PT/Timer, and Transfer Mode I/O and
+Set columns. New boxes without reliable scanner mappings, such as Transfer
+I/O, the three injection pressures, and ejector return pressure, are manual
+entry. Earlier saved readings retain their original storage positions; an old
+Actual transfer reading is not reinterpreted as I/O.

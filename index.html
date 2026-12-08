@@ -952,7 +952,7 @@ body.crew-mode .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.9.28";
+var APP_VERSION = "2.9.29";
 // v2.9.9: the same code also runs the crew viewer (./crew/), view-only. CREW is set by crew/index.html before this script runs.
 var CREW = window.TJL_CREW===true;
 var ASSET = (typeof window.__TJL_ASSET_BASE==="string")? window.__TJL_ASSET_BASE : "";   // "../" in the crew viewer
@@ -1521,10 +1521,10 @@ var MS_DEFS = [
     sec={id:"smart-"+id,title,side:profiles[brand].length%2?"R":"L",params:[]};
     profiles[brand].push(sec);
   }
-  function row(id,label,names,screen,slots,text){
+  function row(id,label,names,screen,slots,text,order){
     id=(brand==="TMC"?"tmc_":"yz_")+id;
     names=names||["Value"];
-    sec.params.push([id,label,text?"text":"number",names]);
+    sec.params.push([id,label,text?"text":"number",names,order]);
     if(screen) (map[screen]||(map[screen]=[])).push({id,slots,text,names});
   }
   function one(id,label,screen,slot,text){ row(id,label,null,screen,[slot],text); }
@@ -1533,7 +1533,8 @@ var MS_DEFS = [
     group(id+"-info","Mold Setting Information"); note("setup_info","Setup details");
     group(id+"-hanging","Mold Hanging Notes"); note("hanging","Mold hanging notes");
   }
-  function series(id,label,n,screen,k,start){ row(id,label,nums(n,start),screen,keys(k,n,start)); }
+  const reversed=n=>Array.from({length:n},(_,i)=>n-1-i);
+  function series(id,label,n,screen,k,start,order){ row(id,label,nums(n,start),screen,keys(k,n,start),false,order); }
   function pair(id,label,screen,k,names=["Actual","Set"]){ row(id,label,names,screen,cols(k,2)); }
   function grid(screen,id,title,prefix,names,labels=["Pressure (psi)","Velocity (%)","Position (in)"]){
     labels.forEach((label,i)=>row(id+i,title+" · "+label,Array.isArray(names[0])?names[i]:names,screen,prefix.map(k=>k+"."+i)));
@@ -1542,35 +1543,61 @@ var MS_DEFS = [
   // old records, backups, and new scans retain their original stage numbers.
   const twoAndEnd=["1","2",null,"End"], endOnly=[null,null,null,"End"], ch="tmc-charge", ij="tmc-inject", ej="tmc-ejclamp", y="yz-mold", pl="yz-plast", ht="yz-heat";
   head("tmc");
-  group("tmc-monitor","Machine Monitor"); one("monitor_time","Injection monitor time (as displayed)",ij,"mont"); note("monitor","Monitor notes");
-  group("tmc-height","Automatic Mold Height Adjustment"); note("height_mode","Adjustment mode"); one("height","Mold height (as displayed)"); one("height_press","Adjustment pressure (as displayed)");
+  group("tmc-monitor","Machine Monitor");
+  const mon="tmc-monitor";
+  const monitorRows=[
+    ["cycle","Cycle time"],["protect","Mold protect time"],["eject","Ejector counter"],["interval","Cycle interval time"],
+    ["shots","Shot counter"],["back","Clamp back pressure time","Clamp back press. time"],["close","Clamp close monitor time","Clamp close monit. time"],
+    ["open","Clamp open monitor time","Clamp open monit. time"],["airint","Air blast interval time"],["airdm","Air blast delay time - M","Air blast delay T.-M."],
+    ["airm","Air blast time - M","Air blast time-M."],["","Injection monitor time","Injection monit. time"],
+    ["cool","Cooling time"],["lubc","Lubrication counter"],["lubt","Lubrication time"],["part","Part counter"],["cav","Cavities on mold"],
+    ["charge","Charge monitor time"],["intrusion","Intrusion time"],["delay","Charge delay time"],["airdf","Air blast delay time - F","Air blast delay T.-F."],
+    ["airf","Air blast time - F","Air blast time-F."]
+  ];
+  monitorRows.forEach(([id,label,key])=>one(id?"monitor_"+id:"monitor_time",label,mon,"mon:"+(key||label)));
+  (map[ij]||(map[ij]=[])).push({id:"tmc_monitor_time",slots:["mont"],names:["Value"]});
+  note("monitor","Monitor notes");
+  group("tmc-height","Automatic Mold Height Adjustment");
+  one("height","Preset mold thickness"); one("height_force","Preset clamping force (ton)"); one("height_press","Mold height adjustment pressure"); one("height_speed","Mold height adjustment speed");
   group("tmc-screw","Screw & Carriage");
   row("car_press","Carriage pressure",["Forward","Backward"],ch,["carP1","carP2"]);
   row("car_pos","Carriage PT",["PT21","PT20","PT22"],ch,["carT21","carT20","carT22"]);
-  [["car_speed","Carriage speed","carS"],["screw_press","Charge pressure","chP"],["screw_speed","Charge speed","chS"],["screw_pos","Charge position","chT"]].forEach(([i,l,k])=>series(i,l,3,ch,k));
-  row("screw_pt","Charge PT",["PT1","PT2"],ch,["chPT1","chPT2"]);
-  [["charge_delay","Charge delay","dly"],["charge_timer","Charge timer","chTmr"],["sb_press","Suck back pressure","sbP"],["sb_speed","Suck back speed","sbS"],["sb_pos","Suck back position","sbX"],["sb_timer","Suck back timer","sbTmr"]].forEach(([i,l,k])=>one(i,l,ch,k));
+  [["car_speed","Carriage speed","carS"],["screw_press","Charge pressure","chP"],["screw_speed","Charge speed","chS"]].forEach(([i,l,k])=>series(i,l,3,ch,k));
+  row("screw_pos","Screw Rotate / Charge PT positions",["PT 1","PT 2","PT 3"],ch,["chT1","chT2","chT3"]);
+  row("screw_pt","Screw Rotate / Charge PT and Timer",["PT 1","PT 2","Timer"],ch,["chPT1","chPT2","chTmr"]);
+  note("back_monitor","Back pressure monitor (Yes / No)");
+  [["charge_delay","Delay time","dly"],["min_charge_press","Minimum pressure","minp"],["sb_press","Suck back pressure","sbP"],["sb_speed","Suck back speed","sbS"],["sb_pos","Suck back position","sbX"],["sb_timer","Suck back timer","sbTmr"]].forEach(([i,l,k])=>one(i,l,ch,k));
   group("tmc-temp","Temperature Settings");
   const zones=["H1","H2","H3","H4","H5","H6","Collar","Oil"];
-  row("temp_set","Temperature setpoints (as displayed)",zones,"tmc-temp",zones.map(z=>"tp:"+z+".set"));
-  row("temp_actual","Actual temperatures (as displayed)",zones,"tmc-temp",zones.map(z=>"tp:"+z+".act"));
+  one("temp_cold","Cold start protection time"); one("temp_cut","Heater cut-off temperature");
+  row("temp_set","Preset temperature",zones,"tmc-temp",zones.map(z=>"tp:"+z+".set"));
+  row("temp_power","Power switch (Yes / No)",zones,null,null,true);
+  row("temp_high","High alarm",zones,"tmc-temp",zones.map(z=>"tp:"+z+".high"));
+  row("temp_low","Low alarm",zones,"tmc-temp",zones.map(z=>"tp:"+z+".low"));
   group("tmc-inj","Injection and Cushion Monitor");
-  series("inj_speed","Injection speed",7,ij,"spd"); series("inj_pos","Injection position",6,ij,"pos",2);
+  series("inj_speed","Injection speed",7,ij,"spd",1,reversed(7));
+  row("inj_pos","Injection position",["2 → 1","3 → 2","4 → 3","5 → 4","6 → 5","7 → 6"],ij,keys("pos",6,2),false,reversed(6));
+  row("inj_pressure","Injection pressure",["Left","Middle","Right"]);
   row("cushion","Cushion",["Low limit","High limit","Actual"],ij,["cushL","cushH","cushA"]);
-  group("tmc-hold","Hold Pressure Stage"); series("hold_press","Hold pressure",5,ij,"hP"); series("hold_timer","Hold timer",5,ij,"hT"); one("hold_speed","Hold speed",ij,"hspd");
-  group("tmc-transfer","Transfer Mode"); note("transfer_mode","Mode");
-  [["Pressure","tprs"],["Position","tpos"],["Timer","ttmr"]].forEach(([l,k])=>row("trans_"+k,l,["Set","Actual"],ij,[k,k+"A"]));
+  group("tmc-hold","Hold Pressure Stage"); one("hold_speed","Hold pressure speed",ij,"hspd");
+  series("hold_press","Hold pressure",5,ij,"hP",1,reversed(5)); series("hold_timer","Hold timer",5,ij,"hT",1,reversed(5));
+  group("tmc-transfer","Transfer Mode");
+  // The old Actual field is retained at index 1, but isn't the sheet's I/O field.
+  [["Pressure","tprs"],["Position","tpos"],["Timer","ttmr"]].forEach(([l,k])=>row("trans_"+k,l,["Set",null,"I/O"],ij,[k,null,null],false,[2,0]));
   [1,2,3].forEach(n=>{
     group("tmc-core"+n,"Corepull "+n);
     [["Pressure","P"],["PT","X"],["Speed","S"],["Timer","T"]].forEach(([l,k])=>row("core"+n+k,l,["Out","In"],"tmc-core",["c"+n+"o"+k,"c"+n+"i"+k]));
+    if(n===1){ one("core1_pulse","Corepull 1 Pulse C"); one("core1_pressure","Core 1 Pressure"); }
   });
   group("tmc-clamp","Clamp & Ejector");
-  [["Opening","op"],["Closing","cl"]].forEach(([l,k])=>{
-    [["pressure","P"],["position","X"],["speed","S"]].forEach(([label,key])=>series(k+key,l+" "+label,3,ej,k+key));
-    row(k+"pt",l+" PT",["PT1","PT2"],ej,[k+"T1",k+"T2"]);
-  });
-  [["Ejector pressure","ejP"],["Ejector speed","ejS"],["Ejector PT1","ejT"]].forEach(([l,k])=>series(k,l,3,ej,k));
+  [["Ejector pressure","ejP"],["Ejector speed","ejS"]].forEach(([l,k])=>row(k,l,["Left","1","2"],ej,keys(k,3)));
+  row("ejT","Ejector PT",["1","PT 1","2"],ej,keys("ejT",3));
   one("eject_ko","Ejector PT (K.O.)",ej,"ejKO"); one("eject_count","Ejector counter",ej,"ejCnt");
+  one("eject_return","Ejector return pressure");
+  [["Clamp Open","op"],["Clamp Close","cl"]].forEach(([l,k])=>{
+    [["pressure","P"],["position (PT)","X"],["speed","S"]].forEach(([label,key])=>series(k+key,l+" "+label,3,ej,k+key,1,k==="op"?reversed(3):null));
+    row(k+"pt",l+" PT",["1","PT 2"],ej,[k+"T1",k+"T2"],false,k==="op"?reversed(2):null);
+  });
 
   brand="Yizumi"; head("yz");
   group("yz-overview","Overview");
@@ -1622,7 +1649,7 @@ var MS_DEFS = [
   function read(screen,slots){
     return (map[screen]||[]).flatMap(({id,slots:keys,text,names})=>{
       const cells=keys.map((k,i)=>{
-        if(!names[i]) return null;
+        if(!k || !names[i]) return null;
         const q=slots && slots[k], v=q && String(q.v??"").trim();
         if(!q||q.inactive||!v||!Number.isFinite(q.c)||q.c<0.2) return null;
         if(!text && !/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(v)) return null;
@@ -1642,9 +1669,13 @@ var MS_ALL=MS_DEFS.concat(MS_SMART);
 MS_SMART.forEach(function(sec){
   sec.smart=true;
   sec.params.forEach(function(p){
-    MS_P[p[0]]={id:p[0],label:p[1],sec:sec,smart:true,text:p[2]==="text",columns:p[3]};
+    MS_P[p[0]]={id:p[0],label:p[1],sec:sec,smart:true,text:p[2]==="text",columns:p[3],order:p[4]};
   });
 });
+function msColumnIndices(p){
+  return (p.order||p.columns.map(function(_,i){return i;})).filter(function(i){return !!p.columns[i];});
+}
+var MS_TMC_RETIRED={tmc_charge_timer:1,tmc_temp_actual:1,tmc_transfer_mode:1,tmc_height_mode:1};
 function msBrand(job, ms){ return machTypeOf(job && job.machineType) || machTypeOf(ms && ms.profile); }
 function msViewDefs(job, ms){
   var active=MS_PROFILES[msBrand(job,ms)]||[];
@@ -1667,6 +1698,12 @@ function msNormalize(ms){
     if(id==="__proto__" || id==="constructor" || id==="prototype") return;
     out.rows[id] = {vals:vals, extra:r.extra!=null? String(r.extra) : "", same:!!r.same};
   });
+  // Old charge timers lived in their own row. Copy once into the new Timer
+  // cell without removing the original or reviving a cell the user later clears.
+  var oldPt=o.rows && o.rows.tmc_screw_pt, oldTimer=out.rows.tmc_charge_timer;
+  if(oldTimer && oldTimer.vals[0] && (!oldPt || !Array.isArray(oldPt.vals) || oldPt.vals.length<3)){
+    msRow(out,"tmc_screw_pt").vals[2]=oldTimer.vals[0];
+  }
   out.corePull = o.corePull!=null? String(o.corePull) : ""; out.notes = o.notes!=null? String(o.notes) : "";
   if(o.verified && typeof o.verified==="object"){ out.verified={}; Object.keys(o.verified).forEach(function(k){ if(o.verified[k]) out.verified[k]=true; }); }
   if(o.updatedAt) out.updatedAt=o.updatedAt;
@@ -1680,7 +1717,7 @@ function msHas(ms){
   return Object.keys(ms.rows||{}).some(function(id){ var r=ms.rows[id]; return (r.vals||[]).some(function(v){ return String(v||"").trim(); }) || String(r.extra||"").trim(); });
 }
 function msVisibleRowHas(id,r){
-  var p=MS_P[id]; if(!r) return false;
+  var p=MS_P[id]; if(!r || MS_TMC_RETIRED[id]) return false;
   return (r.vals||[]).some(function(v,i){ return (!p || !p.smart || p.columns[i]) && String(v||"").trim(); }) || (!p?.smart && !!String(r.extra||"").trim());
 }
 function msFilled(ms){ var n=0; Object.keys((ms&&ms.rows)||{}).forEach(function(id){ if(msVisibleRowHas(id,ms.rows[id])) n++; }); return n; }
@@ -2084,8 +2121,8 @@ function msEditorHtml(ms, owner, opts){
       var P=MS_P[p[0]], r=ms.rows[p[0]] || {vals:sec.staged? ["","",""] : [""], extra:"", same:false}, id=esc(p[0]);
       if(P.smart){
         var sh='<div class="ms-smartrow" data-msrow="'+id+'"><span class="lab">'+esc(P.label)+'</span><div class="ms-smartinputs">';
-        P.columns.forEach(function(label,i){
-          if(!label) return;
+        msColumnIndices(P).forEach(function(i){
+          var label=P.columns[i];
           var tag=esc(P.label+(P.columns.length>1?" · "+label:""));
           var attrs=' data-msv="'+id+'" data-msi="'+i+'" data-msown="'+o+'" aria-label="'+tag+'"';
           sh+='<label>'+(P.columns.length>1?'<span>'+esc(label)+'</span>':'')+(P.text?
@@ -2176,7 +2213,7 @@ function msChangesForLog(j, id, before, after){ // edited value → pending chan
 function msRowText(r, P){
   if(!r) return ""; var v=(r.vals||[]).map(function(x){ return String(x||"").trim(); });
   if(P && P.check) return msIsCheckOn(v[0])? "✓" : "";
-  if(P && P.smart) return P.columns.map(function(label,i){ return label && v[i] ? (P.columns.length>1? label+": ":"")+v[i] : ""; }).filter(Boolean).join(" · ");
+  if(P && P.smart) return msColumnIndices(P).map(function(i){ return v[i] ? (P.columns.length>1? P.columns[i]+": ":"")+v[i] : ""; }).filter(Boolean).join(" · ");
   if(!P || !P.staged) return v[0]||"";
   if(r.same && v[0]) return v[0]+" (all)";
   while(v.length && !v[v.length-1]) v.pop();
@@ -2281,7 +2318,7 @@ function msReviewModel(results, job){
     var prev = msRowText(cur.rows[p[0]], MS_P[p[0]]);
     list.push({id:p[0], label:MS_P[p[0]].label, sec:sec.title, staged:sec.staged, check:MS_P[p[0]].check, vals:r.vals.slice(), extra:r.extra||"", same:!!r.same, arrow:!!r.arrow,
       conf:has? r.conf : (r.state==="unread"? 0.2 : r.conf), state:r.state, crop:r.crop||"", typed:r.typed, prev:prev, ocr:r.ocr||"", mean:r.mean||"", sid:r.sid||"", stitle:r.stitle||"",
-      smart:!!r.smart, columns:MS_P[p[0]].columns, text:MS_P[p[0]].text, scanConflict:!!conflicts[p[0]],
+      smart:!!r.smart, columns:MS_P[p[0]].columns, order:MS_P[p[0]].order, text:MS_P[p[0]].text, scanConflict:!!conflicts[p[0]],
       selected: !r.smart && has && r.conf>=0.6});
     // the job already has a different value here: never pre-check — Allen decides
     var it=list[list.length-1], nowT=msRowText({vals:it.vals, extra:it.extra, same:it.same}, MS_P[p[0]]);
@@ -2340,8 +2377,8 @@ function msReviewRowHtml(r, i){
   if(r.check) h+='<label class="msr-cb"><input type="checkbox" data-msrcb="'+i+'"'+(msIsCheckOn(r.vals[0])?' checked':'')+'> checked on the sheet</label>';
   else if(r.smart) {
     h+='<div class="ms-smartinputs">';
-    r.columns.forEach(function(label,k){
-      if(!label) return;
+    msColumnIndices(r).forEach(function(k){
+      var label=r.columns[k];
       h+='<label>'+(r.columns.length>1?'<span>'+esc(label)+'</span>':'')+'<input class="msv" data-msrv="'+i+'" data-msri="'+k+'" value="'+esc(r.vals[k]||"")+'" inputmode="'+(r.text?'text':'decimal')+'" placeholder="—" aria-label="'+esc(r.label+' '+label)+'"></label>';
     });
     h+='</div>';
@@ -2386,7 +2423,7 @@ function msApplyReview(job, M, items){
     var row=msRow(ms, r.id), before=clone(row), changed=false;
     if(P.check){ var on=msIsCheckOn(r.vals[0]); if(on && row.vals[0]!=="yes"){ row.vals=["yes"]; changed=true; } else if(!on && r.edited && row.vals[0]){ row.vals=[""]; changed=true; } }
     else {
-      (P.smart? P.columns.reduce(function(out,label,i){if(label) out.push(i);return out;},[]) : P.staged? [0,1,2] : [0]).forEach(function(k){ var v=String(r.vals[k]||"").trim(); if(v && v!==row.vals[k]){ row.vals[k]=v; changed=true; } });
+      (P.smart? msColumnIndices(P) : P.staged? [0,1,2] : [0]).forEach(function(k){ var v=String(r.vals[k]||"").trim(); if(v && v!==row.vals[k]){ row.vals[k]=v; changed=true; } });
       var x=String(r.extra||"").trim(); if(P.staged && x && x!==row.extra){ row.extra=x; changed=true; }
       if(P.staged && r.same!==row.same && (r.same || changed)){ row.same=!!r.same; changed=true; }
     }
@@ -3059,12 +3096,13 @@ function mscrMonitor(src, m, words, out){
       else { if(vals.length) flush(); lab.push(w); } });
     flush(); });
   out.screen={id:"tmc-monitor", title:"TMC 250E · Machine monitor screen", kw:1, found:0, total:MSCR_MON.length};
-  var found=0;
+  out.slots={}; var found=0;
   items.forEach(function(it){ var lab=it.label.replace(/\s+/g," ");
     var def=null, at=-1; MSCR_MON.forEach(function(d){ if(seen[d[2]]) return; var mm=lab.match(d[0]); if(mm && mm.index>at){ def=d; at=mm.index; } }); if(!def) return; // two labels run together → the last one owns the values
     var R=it.vals.slice(-2); if(!R.length) return; seen[def[2]]=1; found++;
     var set=R[R.length-1], st=R.length>1? R[0] : null;
     var c=set.c; if(R.length<2 && def[1]!=="cavities") c=Math.min(c,0.45);
+    if(set.v) out.slots["mon:"+def[2]]={v:set.v,c:c};
     if(def[1] && MS_P[def[1]] && set.v){ var P=MS_P[def[1]], bb=it.box;
       out.rows.push({id:def[1], vals:P.staged? [set.v,"",""] : [set.v], extra:"", same:false, crop:mscrCropUrl(m.c, bb[0], bb[1], bb[2], bb[3], 6), typed:true, ocr:"setup "+set.v+(st? " (status "+st.v+")" : ""), state:"read", conf:+Math.min(0.9,c).toFixed(2), screen:true}); }
     out.notesList.push({label:def[2], text:(st? st.v+" / " : "")+set.v, conf:c}); });
@@ -3150,7 +3188,7 @@ function mscrTemp(src, m, words, out){
     pwW.forEach(function(w){ sxy+=(cx(w)-mx)*(cy(w)-my); sxx+=(cx(w)-mx)*(cx(w)-mx); }); if(sxx>0){ slP=sxy/sxx; if(Math.abs(slP)>0.12) slP=null; } }
   function rr(r){ return slP==null? r : yAt(r, xL)-slP*xL; }
   var hi=X.map(function(x){ return rd(x, rr(rows.high), 3, slP); }), lo=X.map(function(x){ return rd(x, rr(rows.low), 3, slP); });
-  out.slots={}; names.forEach(function(n,i){ out.slots["tp:"+n+".set"]=pre[i]; out.slots["tp:"+n+".act"]=st[i]; });
+  out.slots={}; names.forEach(function(n,i){ out.slots["tp:"+n+".set"]=pre[i]; out.slots["tp:"+n+".act"]=st[i]; out.slots["tp:"+n+".high"]=hi[i]; out.slots["tp:"+n+".low"]=lo[i]; });
   var found=0;
   pre.forEach(function(r, i){ if(!r.v || !MS_P[ids[i]]) return; found++;
     out.rows.push({id:ids[i], vals:[r.v], extra:"", same:false, crop:r.crop, typed:true, ocr:"preset temp "+names[i]+" "+r.v+(st[i].v? " (actual "+st[i].v+")" : ""), state:"read", conf:Math.min(0.9, r.c), screen:true}); });

@@ -43,3 +43,17 @@ assert.deepEqual(asPlain(read("yz-mold",{"op1.0":v("100"),"op3.0":v("300"),"opE.
 assert.equal(read("yz-inject",{"in3.2":v("123"),"inE.2":v("234")}).length,0);
 assert.deepEqual(asPlain(read("yz-eject",{"ef1.0":v("100"),"efE.0":v("200")})[0].vals),["","","","200"]);
 console.log("Yizumi sheet column and unit checks passed.");
+
+const tf=Object.fromEntries(profiles.TMC.flatMap(section=>section.params.map(row=>[row[0],row])));
+const display=key=>(tf[key][4]||tf[key][3].map((_,i)=>i)).map(i=>tf[key][3][i]).filter(Boolean);
+assert.deepEqual(asPlain(display("tmc_inj_speed")),["7","6","5","4","3","2","1"]);
+assert.deepEqual(asPlain(display("tmc_opP")),["3","2","1"]);
+assert.deepEqual(asPlain(display("tmc_clP")),["1","2","3"]);
+assert.deepEqual(asPlain(display("tmc_screw_pt")),["PT 1","PT 2","Timer"]);
+assert.deepEqual(asPlain(display("tmc_trans_tprs")),["I/O","Set"]);
+assert.equal(tf.tmc_inj_pressure[3].length,3);
+assert.equal(tf.tmc_eject_return[1],"Ejector return pressure");
+assert.deepEqual(asPlain(read("tmc-charge",{chPT2:v("20"),chTmr:v("0030")}).find(x=>x.id==="tmc_screw_pt").vals),["","20","0030"]);
+assert.deepEqual(asPlain(read("tmc-inject",{tprs:v("100"),tprsA:v("200")}).find(x=>x.id==="tmc_trans_tprs").vals),["100","",""]);
+assert.deepEqual(asPlain(read("tmc-monitor",{"mon:Cooling time":v("0099")})[0].vals),["0099"]);
+console.log("TMC order, labels, and non-destructive scan destinations passed.");
