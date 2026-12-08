@@ -561,3 +561,9 @@ Set columns. New boxes without reliable scanner mappings, such as Transfer
 I/O, the three injection pressures, and ejector return pressure, are manual
 entry. Earlier saved readings retain their original storage positions; an old
 Actual transfer reading is not reinterpreted as I/O.
+
+**Machine selector (2.9.30 test):** In a new job or the job header, selecting
+TMC or Yizumi automatically selects its Mold Settings sheet. The machine
+and part numbers stay on the job rather than appearing again inside Mold
+Settings. Each layout keeps its own saved values.
+Standalone mold templates still have a layout selector.

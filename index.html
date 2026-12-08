@@ -919,7 +919,7 @@ body.crew-mode .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))
 .tog{width:52px;height:30px;border-radius:99px;border:0;background:#c5cdd6;position:relative;flex-shrink:0;padding:0}
 .tog:after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .15s}
 .tog.on{background:var(--good)}.tog.on:after{left:25px}
-.ms-profile{max-width:360px;margin-bottom:10px}
+.ms-profile{max-width:360px;margin-bottom:10px}.ms-hdr.date-only{grid-template-columns:minmax(0,180px)}
 .ms-smartrow{padding:10px 0;border-bottom:1px solid var(--border)}
 .ms-smartrow>.lab,.ms-smartinputs label>span{display:block;margin:0 0 5px}
 .ms-smartinputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,72px),1fr));gap:8px;width:100%}
@@ -952,7 +952,7 @@ body.crew-mode .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.9.29";
+var APP_VERSION = "2.9.30";
 // v2.9.9: the same code also runs the crew viewer (./crew/), view-only. CREW is set by crew/index.html before this script runs.
 var CREW = window.TJL_CREW===true;
 var ASSET = (typeof window.__TJL_ASSET_BASE==="string")? window.__TJL_ASSET_BASE : "";   // "../" in the crew viewer
@@ -1267,10 +1267,10 @@ function machChipsHtml(cur, act, selT, selN){
 }
 function machBoxHtml(j, mode){   // mode "job": edits the open job; "form": the New job form
   var form = mode==="form", T = form? "nfType" : "setMType", P = form? "nfPick" : "pickMachine";
-  var typ = form? (state.modal && state.modal.mt)||"" : j.machineType, num = form? "" : j.press;
+  var typ = form? (state.modal && state.modal.mt)||"" : j.machineType, num = form? nfValue(state.modal,"nfMach") : j.press;
   return '<div class="mbox"><span class="fl">Machine type</span>'+machToggleHtml(typ, T)+
     '<div class="mfield"><label class="fl" for="'+(form?'nfMach':'h_press')+'">Machine number</label><input id="'+(form?'nfMach':'h_press')+'" class="inp big"'+(form? '' : ' data-hdr="press"')+' list="pressList" value="'+esc(num)+'" placeholder="e.g. 7" autocomplete="off"></div>'+
-    (!form && !j.machineType && (j.press||"").trim()? '<div class="mhint" style="color:var(--warn);font-weight:600">No machine type yet — tap TMC or Yizumi.</div>' : '')+
+    '<div class="mhint" id="'+(form?'nfLayoutHint':'jobLayoutHint')+'" aria-live="polite">'+esc(msLayoutHint(typ))+'</div>'+
     '<div id="'+(form?'nfRecent':'mRecent')+'">'+machChipsHtml(typ, P, typ, (num||"").trim())+'</div></div>';
 }
 function stepsOf(j){ var out=[]; visSecs(j).forEach(function(s){ if(s.type==="steps" && !isPlainList(s)) out=out.concat(s.items||[]); }); return out.filter(function(it){ return String(it.text||"").trim(); }); }
@@ -1676,7 +1676,9 @@ function msColumnIndices(p){
   return (p.order||p.columns.map(function(_,i){return i;})).filter(function(i){return !!p.columns[i];});
 }
 var MS_TMC_RETIRED={tmc_charge_timer:1,tmc_temp_actual:1,tmc_transfer_mode:1,tmc_height_mode:1};
-function msBrand(job, ms){ return machTypeOf(job && job.machineType) || machTypeOf(ms && ms.profile); }
+// A job always follows its header selection. Only standalone templates own a layout preference.
+function msBrand(job, ms){ return job ? machTypeOf(job.machineType) : machTypeOf(ms && ms.profile); }
+function msLayoutHint(type){ var b=machTypeOf(type); return b ? "Mold Settings sheet: "+b : "Choose TMC or Yizumi to load its Mold Settings sheet."; }
 function msViewDefs(job, ms){
   var active=MS_PROFILES[msBrand(job,ms)]||[];
   // Keep previous records and the other machine's data visible in outputs only if populated.
@@ -2104,12 +2106,13 @@ function msSecCount(ms, sec){ return sec.params.filter(function(p){return msVisi
 function msEditorHtml(ms, owner, opts){
   opts=opts||{}; ms=msNormalize(ms); var o=esc(owner), open=state.msOpen||{}, brand=msBrand(opts.job,ms), active=MS_PROFILES[brand];
   var h='<div class="ms-ed" data-msowner="'+o+'">';
-  h+='<div class="ms-hdr"><div><label class="fl" for="msh_pn_'+o+'">Part number</label><input class="inp" id="msh_pn_'+o+'" data-msh="partNumber" data-msown="'+o+'" value="'+esc(ms.header.partNumber)+'" placeholder="e.g. PSP 36" autocomplete="off"></div>'+
-     '<div><label class="fl" for="msh_mc_'+o+'">Machine</label><input class="inp" id="msh_mc_'+o+'" data-msh="machine" data-msown="'+o+'" value="'+esc(ms.header.machine)+'" placeholder="e.g. 1-250" autocomplete="off"></div>'+
+  h+='<div class="ms-hdr'+(opts.job?' date-only':'')+'">'+(opts.job? "" :
+     '<div><label class="fl" for="msh_pn_'+o+'">Part number</label><input class="inp" id="msh_pn_'+o+'" data-msh="partNumber" data-msown="'+o+'" value="'+esc(ms.header.partNumber)+'" placeholder="e.g. PSP 36" autocomplete="off"></div>'+
+     '<div><label class="fl" for="msh_mc_'+o+'">Machine</label><input class="inp" id="msh_mc_'+o+'" data-msh="machine" data-msown="'+o+'" value="'+esc(ms.header.machine)+'" placeholder="e.g. 1-250" autocomplete="off"></div>')+
      '<div><label class="fl" for="msh_dt_'+o+'">Date</label><input class="inp" id="msh_dt_'+o+'" data-msh="date" data-msown="'+o+'" value="'+esc(ms.header.date)+'" placeholder="mm/dd/yy" autocomplete="off"></div></div>';
-  h+='<label class="fl" for="ms-prof-'+o+'">Machine layout</label><select class="inp ms-profile" id="ms-prof-'+o+'" data-msprofile data-msown="'+o+'">'+
+  if(!opts.job) h+='<label class="fl" for="ms-prof-'+o+'">Machine layout</label><select class="inp ms-profile" id="ms-prof-'+o+'" data-msprofile data-msown="'+o+'">'+
     ["","TMC","Yizumi"].map(function(k){ return '<option value="'+k+'"'+(k===brand?' selected':'')+'>'+(k||"Original setup sheet")+'</option>'; }).join("")+'</select>';
-  if(active) h+='<p class="faint">Values stay with their machine layout. Changing the selection does not erase saved settings.</p>';
+  if(active) h+='<p class="faint">'+(opts.job?'This sheet follows the machine at the top of the job. Switching machines keeps each layout’s saved values.':'Values stay with their machine layout. Changing the selection does not erase saved settings.')+'</p>';
   var legacy=!!(active && (ms.corePull || MS_DEFS.some(function(sec){ return msSecCount(ms,sec)>0; })));
   function sections(defs, onlySaved){
   defs.forEach(function(sec){
@@ -2164,7 +2167,7 @@ function msCardHtml(j){
   var ms=j.machineSettings=msNormalize(j.machineSettings), n=msFilled(ms);
   var brand=msBrand(j,ms);
   var h='<section class="card" id="msCard"><div class="sec-hd"><h2>Mold Settings</h2><span class="meta">'+n+' set</span><button class="smallbtn" data-act="msScan">'+(brand?'📷 Smart Mold Scan':'📷 Scan')+'</button></div><div class="card-bd">';
-  h+='<p class="faint" style="margin:0 0 8px">'+(brand?'Scan one or several '+esc(brand)+' screens and review the values before saving.':'Select TMC or Yizumi for a machine-specific layout. The original setup sheet is still available.')+'</p>';
+  h+='<p class="faint" style="margin:0 0 8px">'+(brand?'Scan one or several '+esc(brand)+' screens and review the values before saving.':'Use the Machine type buttons at the top of this job to open the TMC or Yizumi sheet. Until then, the original setup sheet is shown.')+'</p>';
   h+='<button class="linkbtn sl-link" data-act="go" data-hash="#/job/'+esc(j.id)+'/slog" id="slCardLink">⚙️ Settings log'+(slRuns(j).length? ' · '+slRuns(j).length+' run'+(slRuns(j).length>1?'s':'') : '')+' ›</button>';
   h+=msEditorHtml(ms, "job", {job:j});
   return h+'</div></section>';
@@ -2249,7 +2252,7 @@ function msTableHtml(ms, side, defs){
 }
 function msSheetBlock(j){
   var ms=msNormalize(j.machineSettings), H=ms.header;
-  var pn=H.partNumber||(pfield(j,"part_no")||{f:{}}).f.value||"", mc=H.machine||(pfield(j,"machine")||{f:{}}).f.value||j.press||"", dt=H.date||"";
+  var pn=H.partNumber||(pfield(j,"part_no")||{f:{}}).f.value||"", mc=machTypeOf(j.machineType)? machText(j) : (H.machine||(pfield(j,"machine")||{f:{}}).f.value||j.press||""), dt=H.date||"";
   return '<div class="ms-sheet"><div class="ms-sh-hd"><span><b>Part Number:</b> <u>'+esc(pn)+'</u></span><span><b>Machine:</b> <u>'+esc(mc)+'</u></span><span><b>Date:</b> <u>'+esc(dt)+'</u></span></div>'+
     '<div class="ms-tables">'+msTableHtml(ms,"L",msViewDefs(j,ms))+msTableHtml(ms,"R",msViewDefs(j,ms))+'</div>'+
     '<div class="ms-notes"><b>Notes:</b><div class="nl">'+esc(ms.notes||"")+'</div></div></div>';
@@ -6361,9 +6364,9 @@ function renderModal(){
       '</div><div class="actions"><button class="btn ghost" data-act="closeModal">Cancel</button></div>';
   } else if(m.type==="newForm"){
     h = '<h3>Start a job</h3><p class="sub">Fill in what you know. Everything can be changed later on the job.</p>'+
-      '<div class="field"><label class="fl" for="nfTool">Tool / mold #</label><input id="nfTool" class="inp big" placeholder="T-0000" autocapitalize="characters" autocomplete="off"></div>'+
-      '<div class="field"><label class="fl" for="nfPart">Part name</label><input id="nfPart" class="inp" placeholder="e.g. Cap, 28mm" autocomplete="off"></div>'+
-      '<div class="field"><label class="fl" for="nfCust">Customer</label><input id="nfCust" class="inp" list="nfCustList" placeholder="Customer" autocomplete="off"></div>'+
+      '<div class="field"><label class="fl" for="nfTool">Tool / mold #</label><input id="nfTool" class="inp big" value="'+esc(nfValue(m,"nfTool"))+'" placeholder="T-0000" autocapitalize="characters" autocomplete="off"></div>'+
+      '<div class="field"><label class="fl" for="nfPart">Part name</label><input id="nfPart" class="inp" value="'+esc(nfValue(m,"nfPart"))+'" placeholder="e.g. Cap, 28mm" autocomplete="off"></div>'+
+      '<div class="field"><label class="fl" for="nfCust">Customer</label><input id="nfCust" class="inp" value="'+esc(nfValue(m,"nfCust"))+'" list="nfCustList" placeholder="Customer" autocomplete="off"></div>'+
       '<datalist id="nfCustList">'+(function(){ var c={}; state.jobs.forEach(function(x){ if(x.customer) c[x.customer]=1; }); return Object.keys(c).map(function(k){ return '<option value="'+esc(k)+'">'; }).join(""); })()+'</datalist>'+
       '<div class="field">'+machBoxHtml(null, "form")+'<datalist id="pressList">'+(function(){ var pr={}; state.jobs.forEach(function(x){ if(x.press) pr[x.press]=1; }); return Object.keys(pr).map(function(k){ return '<option value="'+esc(k)+'">'; }).join(""); })()+'</datalist></div>'+
       '<div class="actions"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn primary" data-act="nfCreate">Create job</button></div>';
@@ -7506,13 +7509,9 @@ ACT.msSmartPick = function(t){
 };
 function msChooseProfile(t){
   if(!t.hasAttribute || !t.hasAttribute("data-msprofile")) return false;
-  var o=msOwner(t.getAttribute("data-msown")); if(!o) return true;
+  var o=msOwner(t.getAttribute("data-msown")); if(!o || o.job) return true;
   var brand=machTypeOf(t.value);
   if(brand) o.ms.profile=brand; else delete o.ms.profile;
-  if(o.job){
-    if(o.job.machineType && o.job.machineType!==brand) recordChange(o.job,"Machine type",o.job.machineType,brand,"");
-    o.job.machineType=brand;
-  }
   o.saveNow(); msRerenderKeep(); return true;
 }
 ACT.msrSame = function(t){ var M=state.modal && state.modal.ms, r=M && M.rows[+t.getAttribute("data-i")]; if(!r) return;
@@ -7561,15 +7560,18 @@ ACT.checkUpdate = function(){
 ACT.openJob = function(t){ go("#/job/"+encodeURIComponent(t.getAttribute("data-id"))); };
 ACT.pin = function(t, e){ e.stopPropagation(); var j=getJob(t.getAttribute("data-id")); if(!j) return; j.pinned=!j.pinned; saveJobs(); render(); showToast(j.pinned?"Pinned to top":"Unpinned"); };
 ACT.newJobMenu = function(){ openModal({type:"newJob"}); };
-ACT.newBlank = function(){ openModal({type:"newForm", mt:""}); };
-ACT.nfType = function(t){ var m=state.modal; if(!m||m.type!=="newForm") return; var v=t.getAttribute("data-t"); m.mt = (m.mt===v)? "" : v; nfSync(); };
-ACT.nfPick = function(t){ var m=state.modal; if(!m||m.type!=="newForm") return; m.mt=t.getAttribute("data-t")||m.mt||""; $("nfMach").value=t.getAttribute("data-n")||""; nfSync(); };
+ACT.newBlank = function(){ openModal({type:"newForm", mt:"", fields:{}}); };
+function nfValue(m,id){ return m && m.fields && m.fields[id]!=null? m.fields[id] : ""; }
+function nfStore(m,id,v){ m.fields=m.fields||{}; m.fields[id]=String(v||""); }
+ACT.nfType = function(t){ var m=state.modal; if(!m||m.type!=="newForm") return; var v=t.getAttribute("data-t"); m.mt = machTypeOf(v); nfSync(); };
+ACT.nfPick = function(t){ var m=state.modal; if(!m||m.type!=="newForm") return; m.mt=t.getAttribute("data-t")||m.mt||""; $("nfMach").value=t.getAttribute("data-n")||""; nfStore(m,"nfMach",$("nfMach").value); nfSync(); };
 function nfSync(){ var m=state.modal, root=$("modalRoot"); if(!m||!root) return; var n=($("nfMach").value||"").trim();
+  if($("nfLayoutHint")) $("nfLayoutHint").textContent=msLayoutHint(m.mt);
   root.querySelectorAll('[data-act="nfType"]').forEach(function(b){ var on=b.getAttribute("data-t")===m.mt; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on?"true":"false"); });
   root.querySelectorAll('[data-act="nfPick"]').forEach(function(b){ b.classList.toggle("on", (b.getAttribute("data-t")||"")===m.mt && b.getAttribute("data-n")===n); }); }
 ACT.nfCreate = function(){
   var m=state.modal; if(!m||m.type!=="newForm") return;
-  var v=function(id){ var e=$(id); return e? e.value.trim() : ""; };
+  var v=function(id){ var e=$(id); return String(e?e.value:nfValue(m,id)).trim(); };
   var j=newJob({toolNumber:v("nfTool"), partName:v("nfPart"), customer:v("nfCust"), press:v("nfMach"), machineType:m.mt||""});
   state.jobs.unshift(j); saveJobs(); askPersist(); state.modal=null; renderModal(); go("#/job/"+j.id);
 };
@@ -7580,7 +7582,7 @@ ACT.scanMenu = function(){ openModal({type:"scanMenu"}); };
 ACT.closeModal = closeModal;
 ACT.confirmOk = function(){ var m=state.modal; closeModal(); if(m && m.onOk) m.onOk(); };
 ACT.setStatus = function(t){ var j=curJob(); j.status=t.getAttribute("data-v"); touch(j); saveJobs(); render(); };
-ACT.setMType = function(t){ var j=curJob(); if(!j) return; var v=t.getAttribute("data-t"), nv=(j.machineType===v)? "" : v; if(j.machineType) recordChange(j, "Machine type", j.machineType, nv, ""); j.machineType=nv; touch(j); saveJobs(); render(); };
+ACT.setMType = function(t){ var j=curJob(), nv=machTypeOf(t.getAttribute("data-t")); if(!j || !nv || j.machineType===nv) return; if(j.machineType) recordChange(j,"Machine type",j.machineType,nv,""); j.machineType=nv; touch(j); saveJobs(); render(); };
 ACT.pickMachine = function(t){ var j=curJob(); if(!j) return; var ty=machTypeOf(t.getAttribute("data-t")), n=t.getAttribute("data-n")||"";
   if(ty && j.machineType && j.machineType!==ty) recordChange(j, "Machine type", j.machineType, ty, "");
   if((j.press||"").trim() && j.press.trim()!==n) recordChange(j, "Machine number", j.press, n, "");
@@ -11499,6 +11501,9 @@ document.addEventListener("keydown", function(e){ var t=e.target; if(e.key==="En
 document.addEventListener("focusin", function(e){ var t=e.target; msFocusIn(t); if(t.hasAttribute && (t.hasAttribute("data-fval")||t.getAttribute("data-hdr")==="press") && t.dataset.orig==null) t.dataset.orig=t.value; });
 document.addEventListener("input", function(e){
   var t=e.target, j=curJob();
+  if(state.modal && state.modal.type==="newForm" && ["nfTool","nfPart","nfCust","nfMach"].indexOf(t.id)>=0){
+    nfStore(state.modal,t.id,t.value); if(t.id==="nfMach") nfSync(); return;
+  }
   if(t.hasAttribute && t.hasAttribute("data-ce")){ if(t.type!=="checkbox") ceInput(t, false); return; }
   if(t.hasAttribute && t.hasAttribute("data-dwnote")){ var dn=j && dwFind(j, t.getAttribute("data-dwnote")); autosize(t); if(dn){ var dv=String(t.value||""); if(dv.trim()) dn.notes=dv.slice(0,2000); else delete dn.notes; touch(j); saveJobsSoon(); } return; }
   if(t.hasAttribute && t.hasAttribute("data-pdfname")){ if(!j) return; autosize(t); pdfNameStore(j, printLayout(), t.value); saveJobsSoon(); pdfNameRefresh(j, printLayout(), false); return; }
