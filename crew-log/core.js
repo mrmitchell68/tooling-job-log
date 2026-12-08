@@ -8,7 +8,7 @@
 "use strict";
 var D = window.CrewDemo = {};   // the shared screens (app-logic.js / ui.js) use this name
 var R = window.TJLReader, FORMS = window.CrewForms;
-D.VERSION = "2.9.32"; D.REAL = true;
+D.VERSION = "2.9.34"; D.REAL = true;
 D.USERS = {};
 var IDB_NAME = "tjlCrewLog";   // this phone's crew-log copy (drafts, my entries, photos waiting to send). Never the main app's "toolingJobLogPhotos" or tjl2.*
 var dbp = null;

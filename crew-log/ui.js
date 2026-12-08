@@ -5,7 +5,7 @@
 var D=window.CrewDemo, R=window.TJLReader, FORMS=window.CrewForms, H=D.esc;
 var $=function(s, r){ return (r||document).querySelector(s); }, $$=function(s, r){ return Array.prototype.slice.call((r||document).querySelectorAll(s)); };
 var S={depth:0, route:{v:"home"}, modal:null, open:{}, x4:{}, warned:{}, filt:{job:"", by:"", kind:"", status:"pending"}, q:"", pdf:{draft:true, pending:true}, nj:null, audit:{job:"", by:""}};
-var TAB_LABEL={overview:"Overview", feed:"Feed", settings:"Settings log", robot:"Robot", photos:"Photos", notes:"Notes", log:"Run history", audit:"Audit", pdf:"PDF"};
+var TAB_LABEL={overview:"Overview", feed:"Feed", settings:"Mold & operation", robot:"Robot", photos:"Photos", notes:"Notes", log:"Run history", audit:"Audit", pdf:"PDF"};
 
 /* ---------- small helpers ---------- */
 function toast(t, ms){ var el=$("#toast"); $("#toastT").textContent=t; el.classList.add("on"); clearTimeout(toast.t); toast.t=setTimeout(function(){ el.classList.remove("on"); }, ms||2800); }
@@ -343,7 +343,7 @@ function scanCard(robot){
     +'<div class="hint" style="margin-top:6px">📐 <b>Good photo:</b> stand straight in front of the screen, no glare (tilt away from lights), and fill the frame'+(robot? " — keep the whole step card in view with its big step number" : "")+'.</div></div></div>';
 }
 function settingsForm(j){
-  var h=scanCard(false)+'<div class="hint" style="margin:8px 4px">'+H(j.machineType)+" setup sheet"+'</div><div style="margin-top:6px">';
+  var h=scanCard(false)+'<div class="hint" style="margin:8px 4px">'+H(j.machineType)+" mold and operation settings"+'</div><div style="margin-top:6px">';
   D.secsFor(j).forEach(function(sec){ h+=secHtml(j, sec); });
   h+='<div class="ms-sec open"><div class="ms-bd" style="display:block;padding-top:8px">'+rowHtml(j, "msnotes", D.draftVal(j, "msnotes"), rowState(j, "msnotes"))+'</div></div></div>';
   return h+actBar(j);
@@ -652,7 +652,7 @@ function newJobView(){
     +'<span class="fl">Machine type *</span><div class="seg2"><button data-act="njType" data-t="TMC" class="'+(f.machineType==="TMC"?"on":"")+'"><span class="dot r"></span> TMC</button><button data-act="njType" data-t="Yizumi" class="'+(f.machineType==="Yizumi"?"on":"")+'"><span class="dot b"></span> Yizumi</button></div>'
     +'<span class="fl">Robot on this job?</span><div class="seg2"><button data-act="njRobot" data-on="1" class="'+(f.hasRobot?"on":"")+'">Yes</button><button data-act="njRobot" data-on="0" class="'+(!f.hasRobot?"on":"")+'">No</button></div>'
     +'<div id="dupLive"></div><div class="btnrow" style="margin-top:14px"><button class="btn primary" data-act="njCreate" id="njGo">Start job</button></div>'
-    +'<div class="hint" style="margin-top:8px">Before a job is made it’s checked against every job for the same tooling number, part number or a similar name (ignoring case, spaces, dashes and leading zeros).'+(D.isOwner()? "" : " Allen gets it in his inbox to add to his list.")+'</div></div></div>';
+    +'<div class="hint" style="margin-top:8px">Before a job is made it’s checked against every job for the same tooling number, part number or a similar name (ignoring case, spaces, dashes and leading zeros).'+(D.isOwner()? "" : " After starting, enter mold and operation settings and use Log changes to submit them for review in the main app’s Crew inbox.")+'</div></div></div>';
 }
 function dupLive(){
   var f=S.nj, box=$("#dupLive"); if(!box || !f) return; var dc=D.dupCheck(f);
@@ -983,11 +983,11 @@ D.onChange=function(){ if(D.auth.state==="in" && D.db){ var a=document.activeEle
 function demoBarSafe(){ try{ if(D.db && !$("#demoBar").hidden) demoBar(); }catch(e){} }
 document.addEventListener("focusout", function(){ setTimeout(function(){ var a=document.activeElement; if(S.dirty && !S.modal && !(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName))) render(); }, 150); });
 var startHash=location.hash;
-function routeFromHash(){ if(!startHash || !D.db || D.auth.state!=="in") return; var m=/job=([^&]+)/.exec(startHash); if(!m) { startHash=""; return; } var id=decodeURIComponent(m[1]); if(!D.job(id)) return; startHash="";
+function routeFromHash(){ if(!startHash || !D.db || D.auth.state!=="in") return; if(startHash==="#new"){ startHash=""; S.nj=null; S.route={v:"new"}; history.replaceState({r:S.route, d:S.depth}, "", location.pathname+location.search); return; } var m=/job=([^&]+)/.exec(startHash); if(!m) { startHash=""; return; } var id=decodeURIComponent(m[1]); if(!D.job(id)) return; startHash="";
   S.route={v:"job", jobId:id, tab:"settings"}; history.replaceState({r:S.route, d:S.depth}, ""); }
 D.load().then(function(){
   if(D.db){ var u=D.db.ui.user, r=(D.db.ui.routes||{})[u]||{v:"home"}; if(r.v==="job" && !D.job(r.jobId)) r={v:"home"}; if(r.v==="new") r={v:"home"}; S.route=r; history.replaceState({r:r, d:S.depth}, ""); }
-  render();
+  routeFromHash(); render();
 }).catch(function(e){ $("#boot").innerHTML='<b>Couldn’t start the crew log</b>'+H(e && e.message || e)+'<br><button class="btn primary" style="margin-top:12px" onclick="location.reload()">Try again</button>'; console.error(e); });
 if("serviceWorker" in navigator && location.protocol==="https:") navigator.serviceWorker.register("sw.js", {scope:"./"}).catch(function(){});
 document.addEventListener("visibilitychange", function(){ if(document.visibilityState==="hidden" && D.db) D.saveNow(); });

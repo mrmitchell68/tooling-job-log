@@ -948,7 +948,7 @@ body.crew-mode .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.9.33";
+var APP_VERSION = "2.9.34";
 // v2.9.9: the same code also runs the crew viewer (./crew/), view-only. CREW is set by crew/index.html before this script runs.
 var CREW = window.TJL_CREW===true;
 var ASSET = (typeof window.__TJL_ASSET_BASE==="string")? window.__TJL_ASSET_BASE : "";   // "../" in the crew viewer
@@ -12122,12 +12122,12 @@ function crewBodyHtml(){
   h += '<label class="prefrow"><input type="checkbox" id="crewExamples" data-crew-examples="1"'+(crew.st.examples?' checked':'')+'><span>Share the example jobs too<small>Off: only your real jobs are shared</small></span></label>';
   var orph=crewOrphans();
   if(orph.length) h += '<div class="crew-orph"><b>'+orph.length+' shared job'+(orph.length>1?'s are':' is')+' no longer on this phone (or no longer shared).</b><div class="faint">They stay on the crew’s phones until you remove them.</div><button class="btn ghost block" data-act="crewRemoveOrphans" style="margin-top:6px">Remove '+(orph.length>1?'them':'it')+' from the crew app</button></div>';
-  h += '<div class="crew-link"><div class="fl">Crew app link</div><div class="crew-url">'+esc(CREW_URL)+'</div><div class="btnrow"><button class="btn ghost" data-act="crewCopyLink">📋 Copy link</button><button class="btn ghost" data-act="crewShareLink">📤 Share link</button></div></div>';
-  h += '<div class="crew-link"><div class="fl">Crew log link (they log settings, robot steps and photos; you review in 📥 Crew inbox)</div><div class="crew-url">'+esc(CREW_LOG_URL)+'</div><div class="btnrow"><button class="btn ghost" data-act="crewCopyLogLink">📋 Copy link</button><button class="btn ghost" data-act="crewShareLogLink">📤 Share link</button></div></div>';
+  h += '<div class="crew-link"><div class="fl">Crew Sheets (view or print only)</div><div class="crew-url">'+esc(CREW_URL)+'</div><div class="btnrow"><button class="btn ghost" data-act="crewCopyLink">📋 Copy link</button><button class="btn ghost" data-act="crewShareLink">📤 Share link</button></div></div>';
+  h += '<div class="crew-link"><div class="fl">Crew Log (start jobs and send mold and operation settings)</div><div class="crew-url">'+esc(CREW_LOG_URL)+'</div><div class="btnrow"><button class="btn ghost" data-act="crewCopyLogLink">📋 Copy link</button><button class="btn ghost" data-act="crewShareLogLink">📤 Share link</button></div></div>';
   h += '<p id="crewNotesLine" class="muted">'+crewNotesLineHtml()+'</p>';
   // people
   h += '<div class="fl" style="margin-top:12px">Invite by email</div><div class="crew-row"><input id="crInvEmail" class="inp" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="name@example.com"><input id="crInvName" class="inp" placeholder="Name"><button class="btn primary" data-act="crewInvite" id="crewInviteBtn">Invite</button></div>';
-  h += '<p class="faint" style="margin:6px 2px 0">They install the crew app from the link, create a login with that email, and wait until you tap <b>Approve</b>.</p>';
+  h += '<p class="faint" style="margin:6px 2px 0">Send them the Crew Log invite. They sign in with that email, then you tap <b>Approve</b> here. Review their submissions in <b>Crew inbox</b>.</p>';
   h += '<div class="crew-people" id="crewPeople">';
   crew.requests.slice().sort(function(a,b){ return String(a.at).localeCompare(String(b.at)); }).forEach(function(r){
     h += '<div class="crew-person wait"><span class="crew-av">'+esc(crewInitials(r.name||r.email))+'</span><div class="grow"><b>'+esc(r.name||r.email)+'</b> <span class="cchip warn">Waiting</span><div class="faint">'+esc(r.email)+' · asked '+esc(crewWhen(r.at))+'</div><div class="btnrow" style="margin-top:6px"><button class="btn primary" data-act="crewApprove" data-id="'+esc(r.id)+'">Approve</button><button class="btn ghost" data-act="crewDecline" data-id="'+esc(r.id)+'">Decline</button></div></div></div>';
@@ -12161,7 +12161,7 @@ function crewOwnerNotesHtml(j){
 }
 function crewNeedFb(){ return fbLoad().catch(function(e){ showToast(crewErrText(e), {err:true}); throw e; }); }
 function crewBusy(btn, on){ if(btn){ btn.disabled=!!on; } crew.busy=!!on; }
-function crewInviteText(i){ return "Hi "+(i.name||"")+", here’s the Tooling Job Log crew app:\n"+CREW_URL+"\nOpen it in Chrome, tap Install (or Add to Home screen), then create your login with this email: "+i.email+". I’ll approve you after you sign up."; }
+function crewInviteText(i){ return "Hi "+(i.name||"")+", here’s Crew Log to start jobs and submit mold and operation settings:\n"+CREW_LOG_URL+"\nOpen it in Chrome and use this email: "+i.email+". Sign in if you already have an account. If you’re new, create an account and wait for my approval."; }
 function crewShareInvite(i){
   var txt=crewInviteText(i);
   if(navigator.share) return navigator.share({title:"Tooling Job Log crew app", text:txt}).catch(function(e){ if(e && e.name==="AbortError") return; copyText(txt); });
@@ -12389,7 +12389,7 @@ function crewView(){
       : '<h3>No invite for this email yet</h3><p class="muted">Ask Allen to invite <b>'+esc((u&&u.email)||"")+'</b> in his Tooling Job Log (⚙️ Settings → Crew sharing), then tap Check again.</p><button class="btn primary block" data-act="crewCheckAgain">Check again</button>';
     return '<div class="crew-auth"><div class="crew-brand"><div class="eyebrow">Crew · view only</div><div class="title">Tooling Job Log</div></div><div class="card"><div class="card-bd crew-wait">'+msg+'<button class="btn ghost block" style="margin-top:8px" data-act="crewSignOut">Sign out</button></div></div></div>';
   }
-  var j=curJob();
+  var j=curJob(), logEntry='<a class="btn primary block tall" style="margin-top:10px;text-decoration:none;display:flex;align-items:center;justify-content:center" href="../crew-log/#new">＋ Start a new job in Crew Log</a><p class="faint">This is Crew Sheets. Use Crew Log to submit mold and operation settings for review.</p>';
   if(v==="account"){
     var h=crewTop("Crew · view only","Account")+'<div class="card"><div class="card-bd"><div class="crew-me"><span class="crew-av">'+esc(crewInitials(me.name||(u&&u.email)))+'</span><div class="grow"><b>'+esc(me.name||"")+'</b><div class="faint">'+esc((u&&u.email)||"")+' · Viewer</div></div></div>'+
       '<p class="muted">You can view jobs, print or share the spec sheet, and post change notes. You can’t edit jobs. Your name and the time go on every note you post.</p><button class="btn ghost block" data-act="crewSignOut">Sign out</button></div></div>'+
@@ -12400,7 +12400,7 @@ function crewView(){
   if(v==="jobs"){
     var js=state.jobs.slice().sort(function(a,b){ var pa=(a.press||"~"), pb=(b.press||"~"); if(pa!==pb) return pa.localeCompare(pb, undefined, {numeric:true}); return (a.toolNumber||"").localeCompare(b.toolNumber||"", undefined, {numeric:true}); });
     var h2=crewTop("Crew · view only","Jobs");
-    h2+=crewJobsCountHtml();
+    h2+=logEntry+crewJobsCountHtml();
     if(!js.length) h2+='<div class="empty"><div class="big">📋</div>Allen hasn’t shared any jobs yet.</div>';
     else { h2+='<div class="jobs" style="margin-top:12px">'; js.forEach(function(x){ var on=openNotesFor(x.id).length;
       h2+='<div class="jobcard card-tap" data-act="openJob" data-id="'+esc(x.id)+'" role="button" tabindex="0"><div class="thumb">'+(x._broken? '⚠️' : crewThumbHtml(x))+'</div><div class="jm"><div class="tool">'+esc(x.toolNumber||"No tool #")+(x.example?' <span class="exbadge">Example</span>':'')+(x._broken?' <span class="exbadge">Couldn’t read fully</span>':'')+'</div><div class="part">'+esc(x.partName||"Untitled part")+'</div><div class="sub">'+esc([x.customer,x.press].filter(Boolean).join(" · ")||"—")+'</div></div><div class="jright">'+statusPill(x.status)+(on? '<span class="crew-badge" title="Notes waiting for Allen">'+on+'</span>' : '')+'</div></div>'; });
@@ -12414,13 +12414,13 @@ function crewView(){
     var fe=crewFeed(j.id), h3=crewTop((j.press||"Job")+" · view only", (j.toolNumber||"Job")+" · "+(j.partName||""), ["#/jobs","Jobs"])+crewTabs(j,"feed");
     if(j._broken) h3+='<div class="banner warn"><span>⚠️</span><span class="grow">This job didn’t load fully. The tool number and name are from the shared copy. It should show up right after Allen syncs it again.</span></div>';
     h3+='<div class="card"><div class="card-bd crew-jobhd"><div class="grow"><b>'+esc(j.partName||"Untitled part")+'</b>'+(j.example?' <span class="exbadge">Example</span>':'')+'<div class="faint">'+esc([j.customer, fieldVal(j,"material")].filter(Boolean).join(" · ")||"—")+'</div></div>'+statusPill(j.status)+'</div></div>';
-    h3+='<a class="btn primary block tall" style="margin-top:12px;text-decoration:none;display:flex;align-items:center;justify-content:center" href="../crew-log/#job='+encodeURIComponent(j.id)+'" id="crewLogLink">✍️ Log settings, robot steps or photos</a>';   // v2.9.18 crew log
+    h3+='<a class="btn primary block tall" style="margin-top:12px;text-decoration:none;display:flex;align-items:center;justify-content:center" href="../crew-log/#job='+encodeURIComponent(j.id)+'" id="crewLogLink">✍️ Log mold and operation settings, robot steps or photos</a>';   // v2.9.18 crew log
     h3+='<button class="btn ghost block" style="margin-top:8px" data-act="go" data-hash="#/job/'+esc(j.id)+'/note" id="crewNewNote">＋ Write a change note</button>';
     h3+='<div class="crew-feed">'+(fe.length? fe.map(function(it){ return crewFeedItemHtml(it, false); }).join("") : '<div class="empty" style="padding:24px 8px">No changes on this job yet.</div>')+'</div>';
     return h3;
   }
   var all=crewFeed(null).slice(0,80), h4=crewTop("Crew · signed in as "+(me.name||""), "Recent changes");
-  h4+=crewJobsCountHtml();
+  h4+=logEntry+crewJobsCountHtml();
   h4+='<div class="crew-feed">'+(all.length? all.map(function(it){ return crewFeedItemHtml(it, true); }).join("") : '<div class="empty"><div class="big">🗒️</div>No changes yet. Open a job from <b>Jobs</b> to read it or post a note.</div>')+'</div>';
   return h4+crewBottom("feed");
 }
