@@ -948,7 +948,7 @@ body.crew-mode .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.9.32";
+var APP_VERSION = "2.9.33";
 // v2.9.9: the same code also runs the crew viewer (./crew/), view-only. CREW is set by crew/index.html before this script runs.
 var CREW = window.TJL_CREW===true;
 var ASSET = (typeof window.__TJL_ASSET_BASE==="string")? window.__TJL_ASSET_BASE : "";   // "../" in the crew viewer
@@ -4506,16 +4506,23 @@ function aiReadScreen(im, prog){
 /*AI-END*/
 // one image (file or canvas) → oriented, prepped, OCR'd page; a machine settings sheet is also read cell by cell
 function msScanImage(src, label, prog, smart, localOnly){
-  var isBlob = !(src instanceof HTMLCanvasElement), base=null;
+  var isBlob = src instanceof Blob, base=null, bounded=null;
+  function releaseRead(c){ if(!c) return; if(c._raw) c._raw.width=c._raw.height=0; c._raw=null; c.width=c.height=0; }
   function readAt(o){
-    return prepForOcr(o.canvas || src, {keepRaw:true}).then(function(c){
+    return prepForOcr(o.canvas || base, {keepRaw:true}).then(function(c){
       if(prog) prog(null);
-      return ocrCanvas(c, label).then(function(r){ r.rot=o.rot||0; r._c=c; return r; });
-    });
+      return ocrCanvas(c, label).then(function(r){ r.rot=o.rot||0; r._c=c; return r; },function(e){ releaseRead(c); throw e; });
+    }).finally(function(){ if(o.canvas && o.canvas!==base) o.canvas.width=o.canvas.height=0; });
   }
   function textOf(r){ return (r.lines||[]).map(function(l){ return l.text; }).join("\n"); }
   var screenRes=null, screenSeen=false;
   return (isBlob? loadImage(src) : Promise.resolve(src)).then(function(im){
+    var w=im.naturalWidth||im.width,h=im.naturalHeight||im.height;
+    // Keep the saved original intact. Android only: cap the detector/rotation working copy.
+    if(/Android/i.test(navigator.userAgent) && Math.max(w,h)>3000){
+      var f=3000/Math.max(w,h); bounded=mkCanvas(w*f,h*f);
+      bounded.getContext("2d").drawImage(im,0,0,bounded.width,bounded.height); im=bounded;
+    }
     base=im;
     // v2.9.2: AI reader (Settings → Screen reading) gets the photo first; a failure or "not a machine screen" → the phone reader below
     if(smart || localOnly || !isBlob || !aiReady()) return im;
@@ -4543,8 +4550,8 @@ function msScanImage(src, label, prog, smart, localOnly){
     if(r.rot===0 && !msIsForm(textOf(r)) && wordScore(r.words) < 40){
       if(prog) prog("Trying the page upside down…");
       return readAt({canvas:rotCanvas(base, 180), rot:180}).then(function(r2){
-        if(wordScore(r2.words) > Math.max(30, wordScore(r.words)*2)){ r._c._raw=null; return r2; }
-        r2._c._raw=null; return r;
+        if(wordScore(r2.words) > Math.max(30, wordScore(r.words)*2)){ releaseRead(r._c); return r2; }
+        releaseRead(r2._c); return r;
       });
     }
     return r;
@@ -4555,25 +4562,25 @@ function msScanImage(src, label, prog, smart, localOnly){
         var w=base.naturalWidth||base.width,h=base.naturalHeight||base.height,scale=Math.min(1,1200/Math.max(w,h));
         var th=mkCanvas(Math.round(w*scale),Math.round(h*scale));
         th.getContext("2d").drawImage(base,0,0,th.width,th.height);
-        screenRes.reviewPhoto=th.toDataURL("image/jpeg",0.78); screenRes.photoLabel=label;
+        screenRes.reviewPhoto=th.toDataURL("image/jpeg",0.78); screenRes.photoLabel=label; th.width=th.height=0;
       }
       return {lines:screenRes.lines||[], conf:0.6, label:label, kind:"screen", ms:screenRes, rot:0}; }
     if(smart) return {lines:[],label:label,kind:"screen",unknownScreen:true};
     var c=r._c; delete r._c;
-    if(rbLooksText(textOf(r))){ var rbp=rbParseLines(r.lines); if(rbp.steps.length || /ditor for|easy program/i.test(textOf(r))){ c._raw=null; delete r.words;   // v2.9.7 robot QuickEditor
+    if(rbLooksText(textOf(r))){ var rbp=rbParseLines(r.lines); if(rbp.steps.length || /ditor for|easy program/i.test(textOf(r))){ releaseRead(c); delete r.words;   // v2.9.7 robot QuickEditor
       if(prog) prog("Robot QuickEditor screen — checking the numbers…");
       var rsrc=r.rot? rotCanvas(base, r.rot) : base;
       return rbReadGeo(rsrc).then(function(gs){ if(gs.length){ var have={}; gs.forEach(function(x){ have[x.n]=1; }); rbp={steps:rbDedupe(gs), prog:rbp.prog}; return rbp; } return rbReread(rsrc, rbp); }).then(function(p){ if(!p.steps.length){ r.unknownScreen=true; return r; } var rres=rbResult(p, "ocr"); rres.photo=label; return {lines:r.lines, conf:0.6, label:label, kind:"screen", ms:rres, rot:r.rot||0}; }); } }
     if(!msIsForm(textOf(r))){
       var tt=textOf(r); if(r.rot===0 && YZ_BRAND.filter(function(re){ return tt.split(/\s+/).some(function(x){ return re.test(x); }); }).length>=5){
-        c._raw=null; delete r.words; if(prog) prog("Machine screen photo (Yizumi) — reading it…");
+        releaseRead(c); delete r.words; if(prog) prog("Machine screen photo (Yizumi) — reading it…");
         return yzReadBest(base, function(t, pc){ if(prog) prog(t, pc); }).then(function(res){ return res.unknown? r : {lines:res.lines||[], conf:0.6, label:label, kind:"screen", ms:res, rot:0}; }, function(){ return r; }); }
-      c._raw=null; delete r.words; if(screenSeen) r.unknownScreen=true; return r; }
+      releaseRead(c); delete r.words; if(screenSeen) r.unknownScreen=true; return r; }
     if(prog) prog("Reading machine settings sheet…");
     return msExtract(c, c._raw, r.words, function(d, n){ if(prog) prog("Reading machine settings — cell "+d+" of "+n, Math.round(d/n*100)); }).then(function(res){
-      res.rot=r.rot; r.ms=res; c._raw=null; delete r.words; return r;
-    }, function(e){ console.warn("machine settings read failed", e); c._raw=null; delete r.words; return r; });
-  });
+      res.rot=r.rot; r.ms=res; releaseRead(c); delete r.words; return r;
+    }, function(e){ console.warn("machine settings read failed", e); releaseRead(c); delete r.words; return r; });
+  }).finally(function(){ if(bounded) bounded.width=bounded.height=0; });
 }
 // templates carry default settings; a new job gets a copy (date left blank — it is the date of that setup)
 function msForTemplate(ms){ var c=clone(msNormalize(ms)); delete c.verified; return c; }
@@ -4608,7 +4615,7 @@ function compressPhoto(file){
 function otsuT(hist, n){ var sum=0,i; for(i=0;i<256;i++) sum+=i*hist[i]; var sB=0,wB=0,best=0,t=128; for(i=0;i<256;i++){ wB+=hist[i]; if(!wB) continue; var wF=n-wB; if(!wF) break; sB+=i*hist[i]; var mB=sB/wB, mF=(sum-sB)/wF, v=wB*wF*(mB-mF)*(mB-mF); if(v>best){ best=v; t=i; } } return t; }
 function prepForOcr(blobOrCanvas, opt){
   opt = opt||{};
-  var p = blobOrCanvas instanceof HTMLCanvasElement ? Promise.resolve(blobOrCanvas) : loadImage(blobOrCanvas);
+  var p = blobOrCanvas instanceof Blob ? loadImage(blobOrCanvas) : Promise.resolve(blobOrCanvas);
   return p.then(function(src){
     var t0=Date.now(), W0=src.naturalWidth||src.width, H0=src.naturalHeight||src.height, i, x, y, k;
     // --- 1. small analysis copy: page bounds + skew angle ---
@@ -4636,7 +4643,7 @@ function prepForOcr(blobOrCanvas, opt){
     }
     // --- 2. crop + rotate + scale: page width ~2400 px (small print ≈ 2x a phone photo), capped for phone memory ---
     var cw=(rig-lef+1)/as, ch=(bot-top+1)/as, target=window.__ocrMax||opt.target||2400;
-    var s=Math.min(2.5, target/cw), maxPx=opt.maxPx||8e6; if(cw*s*ch*s>maxPx) s=Math.sqrt(maxPx/(cw*ch));
+    var s=Math.min(2.5, target/cw), maxPx=opt.maxPx||(/Android/i.test(navigator.userAgent)? 4.5e6 : 8e6); if(cw*s*ch*s>maxPx) s=Math.sqrt(maxPx/(cw*ch));
     var ow=Math.max(1,Math.round(cw*s)), oh=Math.max(1,Math.round(ch*s));
     var c=document.createElement("canvas"); c.width=ow; c.height=oh; var og=c.getContext("2d");
     og.fillStyle="#fff"; og.fillRect(0,0,ow,oh); og.imageSmoothingQuality="high";
@@ -8437,15 +8444,33 @@ ACT.deleteExamples = function(){ openModal({type:"confirm", title:"Remove exampl
 
 /* ---------- scanning ---------- */
 function scanJob(){ var t=state.scanTarget; if(!t) return null; return t.newJob || getJob(t.jobId); }
+function inAppScanCamera(target){
+  var job=target.jobId && getJob(target.jobId), brand=job && job.machineType;
+  loadProScan().then(function(){
+    if(state.scanTarget!==target || document.hidden) return;
+    if(window.TJLProScan.version!=="2.9.33") throw new Error("The scan camera update has not loaded yet");
+    window.TJLProScan.open({startCamera:true,singleCapture:true,
+      defaultType:target.smart && brand==="TMC" ? "tmc" : target.smart && brand==="Yizumi" ? "yizumi" : "sheet",
+      context:job? [job.toolNumber,machText(job)].filter(Boolean).join(" · ") : "New job",
+      onDone:function(files){ if(state.scanTarget===target) runScanFiles(files); },
+      onCancel:function(){ if(state.scanTarget===target){ state.scanTarget=null; openModal({type:target.newJob?"newJob":target.smart?"smartScanMenu":"scanMenu"}); } }
+    });
+  }).catch(function(){
+    if(state.scanTarget!==target) return;
+    showToast("Camera unavailable here. Take a photo with your phone, then choose it from Gallery or Files.",{err:true,ms:6500});
+    openModal({type:target.newJob?"newJob":target.smart?"smartScanMenu":"scanMenu"});
+  });
+}
 function startScan(kind, target){
   state.scanTarget = target; closeModal();
   if(kind==="paste"){ openModal({type:"paste"}); return; }
-  ({cam:$("inScanCam"), img:$("inScanImg"), pdf:$("inScanPdf"), files:$("inScanFiles")})[kind].click();
+  if(kind==="cam"){ inAppScanCamera(target); return; }
+  ({img:$("inScanImg"), pdf:$("inScanPdf"), files:$("inScanFiles")})[kind].click();
 }
 /* v2.9.13: guided scan (vendor/proscan.js) — pick what you're scanning, framed camera or gallery, on-phone photo check, then the same reader as before */
 function loadProScan(){
   if(window.TJLProScan) return Promise.resolve();
-  return new Promise(function(res, rej){ var sc=document.createElement("script"); sc.src=ASSET+"vendor/proscan.js"; sc.async=true; sc.onload=function(){ window.TJLProScan? res() : rej(new Error("guided scan didn't load")); }; sc.onerror=function(){ rej(new Error("guided scan didn't load")); }; document.head.appendChild(sc); });
+  return new Promise(function(res, rej){ var sc=document.createElement("script"); sc.src=ASSET+"vendor/proscan.js?v="+APP_VERSION; sc.async=true; sc.onload=function(){ window.TJLProScan? res() : rej(new Error("guided scan didn't load")); }; sc.onerror=function(){ rej(new Error("guided scan didn't load")); }; document.head.appendChild(sc); });
 }
 ACT.proScan = function(t){
   var isNew=!!t.getAttribute("data-new"), j=isNew? null : curJob(); if(!isNew && !j) return;
@@ -8454,7 +8479,7 @@ ACT.proScan = function(t){
     window.TJLProScan.open({ defaultType: j && j.machineType==="TMC"? "tmc" : j && j.machineType==="Yizumi"? "yizumi" : "sheet",
       context: j? [j.toolNumber, machText(j)].filter(Boolean).join(" · ") : "New job",
       onDone:function(files){ state.scanTarget = isNew? {newJob:newJob({status:"setup"})} : {jobId:jobId}; runScanFiles(files); } });
-  }, function(){ showToast("Guided scan isn’t available right now — using the plain photo picker", {err:true}); startScan("cam", isNew? {newJob:newJob({status:"setup"})} : {jobId:jobId}); });
+  }, function(){ showToast("Guided scan unavailable. Choose an existing photo or PDF from Gallery or Files.", {err:true,ms:6500}); openModal({type:isNew?"newJob":"scanMenu"}); });
 };
 ACT.scanNew = function(t){ startScan(t.getAttribute("data-kind"), {newJob:newJob({status:"setup"})}); };
 ACT.scanHere = function(t){ startScan(t.getAttribute("data-kind"), {jobId:curJob().id}); };
@@ -8505,9 +8530,11 @@ function runScanFiles(files){
             return pdfTextLines(page).then(function(lines){
               var chars = lines.reduce(function(a,l){ return a+l.text.trim().length; }, 0);
               if(chars>=25 && !(docs && msIsForm(lines.map(function(l){return l.text;}).join(" ")))){ pages.push({lines:lines, kind:"pdf-text"}); state.busy && (state.busy.text="Reading PDF text — page "+i+" of "+n, state.busy.pct=Math.round(i/n*100)); renderBusy(); return; }
-              var vp=page.getViewport({scale:window.__pdfScale||3}); var c=document.createElement("canvas"); c.width=vp.width; c.height=vp.height;
+              var vp=page.getViewport({scale:window.__pdfScale||3});
+              if(/Android/i.test(navigator.userAgent) && vp.width*vp.height>4.5e6) vp=page.getViewport({scale:(window.__pdfScale||3)*Math.sqrt(4.5e6/(vp.width*vp.height))});
+              var c=document.createElement("canvas"); c.width=vp.width; c.height=vp.height;
               if(state.busy){ state.busy.text="Rendering PDF page "+i+" of "+n+"…"; renderBusy(); }
-              return page.render({canvasContext:c.getContext("2d"), viewport:vp}).promise.then(function(){ checkCancel(); if(state.busy){ state.busy.page=i; state.busy.pages=n; } return msScanImage(c, "PDF p"+i, scanProg); }).then(function(r){ pages.push(r); });
+              return page.render({canvasContext:c.getContext("2d"), viewport:vp}).promise.then(function(){ checkCancel(); if(state.busy){ state.busy.page=i; state.busy.pages=n; } return msScanImage(c, "PDF p"+i, scanProg); }).then(function(r){ pages.push(r); }).finally(function(){ c.width=c.height=0; });
             });
           }); }); })(i);
           total+=n;

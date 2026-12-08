@@ -248,7 +248,7 @@ function open(opts){
   var root=el("div","tps"); root.setAttribute("role","dialog"); root.setAttribute("aria-label","Guided scan"); document.body.appendChild(root);
   var prevOverflow=document.body.style.overflow; document.body.style.overflow="hidden";
 
-  function stopCam(){ if(S.timer){ clearInterval(S.timer); S.timer=0; } if(S.stream){ try{ S.stream.getTracks().forEach(function(t){ t.stop(); }); }catch(e){} S.stream=null; } }
+  function stopCam(){ S.camTok=null; if(S.timer){ clearInterval(S.timer); S.timer=0; } if(S.stream){ try{ S.stream.getTracks().forEach(function(t){ t.stop(); }); }catch(e){} S.stream=null; } if(S.video){ S.video.pause(); S.video.srcObject=null; S.video=null; } if(S.layout){ window.removeEventListener("resize",S.layout); S.layout=null; } }
   function close(silent){ stopCam(); S.items.forEach(function(it){ if(it.url) URL.revokeObjectURL(it.url); }); document.removeEventListener("visibilitychange", onVis);
     if(root.parentNode) root.parentNode.removeChild(root); document.body.style.overflow=prevOverflow; open_=null; if(!silent && opts.onCancel) opts.onCancel(); }
   function onVis(){ if(document.hidden && S.mode==="cam"){ stopCam(); S.mode="camPaused"; } else if(!document.hidden && S.mode==="camPaused"){ showCam(); } }
@@ -270,13 +270,7 @@ function open(opts){
   function firstWarn(){ for(var i=0;i<S.items.length;i++) if(S.items[i].status==="warn") return i; return -1; }
   function pickFiles(){
     var inp=el("input"); inp.type="file"; inp.accept="image/*"; inp.multiple=true; inp.style.display="none"; document.body.appendChild(inp);
-    inp.addEventListener("change", function(){ var L=Array.prototype.slice.call(inp.files||[]); inp.remove(); if(!L.length) return; stopCam(); S.focusWarn=true; L.forEach(function(f){ add(f, "gallery"); }); S.mode="review"; S.cur=S.items.length-L.length; showReview(); });
-    inp.addEventListener("cancel", function(){ inp.remove(); });
-    inp.click();
-  }
-  function nativeCam(){
-    var inp=el("input"); inp.type="file"; inp.accept="image/*"; inp.setAttribute("capture","environment"); inp.style.display="none"; document.body.appendChild(inp);
-    inp.addEventListener("change", function(){ var f=inp.files&&inp.files[0]; inp.remove(); if(!f) return; S.focusWarn=true; add(f, "camera"); S.mode="review"; S.cur=S.items.length-1; showReview(); });
+    inp.addEventListener("change", function(){ var L=Array.prototype.slice.call(inp.files||[]); inp.remove(); if(!L.length) return; stopCam(); if(opts.singleCapture){ close(true); if(opts.onDone) opts.onDone(L,S.type); return; } S.focusWarn=true; L.forEach(function(f){ add(f, "gallery"); }); S.mode="review"; S.cur=S.items.length-L.length; showReview(); });
     inp.addEventListener("cancel", function(){ inp.remove(); });
     inp.click();
   }
@@ -314,7 +308,7 @@ function open(opts){
     stopCam(); S.mode="cam"; var T=TYPES[S.type];
     root.className="tps tps-cam"; root.innerHTML="";
     var hd=el("div","tps-hd"); var x=el("button","tps-x","✕"); x.setAttribute("aria-label","Back");
-    x.onclick=function(){ if(S.items.length){ S.mode="review"; showReview(); } else showType(); };
+    x.onclick=function(){ if(opts.singleCapture){ close(); return; } if(S.items.length){ S.mode="review"; showReview(); } else showType(); };
     var chip=el("button","tps-chip", esc(T.icon+" "+T.label)+" ▾"); chip.setAttribute("aria-label","Change what you are scanning"); chip.onclick=showType;
     hd.appendChild(x); hd.appendChild(el("div",null,"")).style.flex="1"; hd.appendChild(chip); root.appendChild(hd);
     var stage=el("div","tps-stage"); var vid=el("video"); vid.setAttribute("playsinline",""); vid.muted=true; vid.autoplay=true; stage.appendChild(vid);
@@ -332,16 +326,15 @@ function open(opts){
 
     function fail(msg){
       stopCam(); vid.style.display="none"; shade.style.display="none"; cue.style.display="none"; dots.style.display="none"; shut.disabled=true; shut.style.opacity=".35";
-      var m=el("div","tps-msg","<div style=\"font-size:34px\">📷</div><div>"+esc(msg)+"</div>"); var b=el("button","tps-btn p","Use the phone’s camera app"); b.style.flex="none"; b.style.minWidth="240px";
-      b.onclick=nativeCam; m.appendChild(b); var g=el("button","tps-btn","🖼️ Pick from gallery"); g.style.flex="none"; g.style.minWidth="240px"; g.style.background="#1c2128"; g.style.color="#fff"; g.onclick=pickFiles; m.appendChild(g); stage.appendChild(m); }
+      var m=el("div","tps-msg","<div style=\"font-size:34px\">📷</div><div>"+esc(msg)+"</div>"); var g=el("button","tps-btn","🖼️ Pick from gallery"); g.style.flex="none"; g.style.minWidth="240px"; g.style.background="#1c2128"; g.style.color="#fff"; g.onclick=pickFiles; m.appendChild(g); stage.appendChild(m); }
     if(!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)){ fail("This browser can’t show a live camera here."); return; }
     var mine=++S.seq; S.camTok=mine;
-    navigator.mediaDevices.getUserMedia({ video:{ facingMode:{ideal:"environment"}, width:{ideal:4032}, height:{ideal:3024} }, audio:false }).then(function(stream){
+    navigator.mediaDevices.getUserMedia({ video:{ facingMode:{ideal:"environment"}, width:{ideal:2560,max:2560}, height:{ideal:1920,max:2560} }, audio:false }).then(function(stream){
       if(S.camTok!==mine || S.mode!=="cam"){ stream.getTracks().forEach(function(t){ t.stop(); }); return; }
-      S.stream=stream; vid.srcObject=stream; var pl=vid.play(); if(pl&&pl.catch) pl.catch(function(){});
+      S.stream=stream; S.video=vid; S.layout=layout; vid.srcObject=stream; var pl=vid.play(); if(pl&&pl.catch) pl.catch(function(){});
       vid.addEventListener("loadedmetadata", layout); vid.addEventListener("resize", layout); window.addEventListener("resize", layout);
       S.timer=setInterval(tick, 500); layout();
-    }, function(e){ fail(e && /denied|permission|notallowed/i.test(e.name+" "+e.message)? "Camera access is blocked for this page. Allow the camera for this site in Chrome’s site settings, or use the phone’s camera app." : "Couldn’t start the camera ("+((e&&e.name)||"error")+"). You can use the phone’s camera app instead."); });
+    }, function(e){ if(S.camTok!==mine || S.mode!=="cam") return; fail(e && /denied|permission|notallowed/i.test(e.name+" "+e.message)? "Camera access is blocked for this page. Allow the camera for this site in Chrome’s site settings, or use the phone’s camera app." : "Couldn’t start the camera ("+((e&&e.name)||"error")+"). You can use the phone’s camera app instead."); });
 
     function layout(){
       if(!vid.videoWidth){ return; }
@@ -365,13 +358,18 @@ function open(opts){
       }, function(){ busy=false; });
     }
     shut.onclick=function(){
-      if(!S.stream) return; shut.disabled=true; var track=S.stream.getVideoTracks()[0];
-      function fromVideo(){ return new Promise(function(res, rej){ var c=document.createElement("canvas"); c.width=vid.videoWidth; c.height=vid.videoHeight; c.getContext("2d").drawImage(vid,0,0); c.toBlob(function(b){ b? res(b) : rej(new Error("no frame")); }, "image/jpeg", 0.92); }); }
-      var p;
-      if(window.ImageCapture){ try{ p=new ImageCapture(track).takePhoto().then(function(b){ if(!b||!b.size) throw new Error("empty"); return b; }).catch(fromVideo); }catch(e){ p=fromVideo(); } } else p=fromVideo();
-      p.then(function(blob){ var f=new File([blob], "scan-"+S.type+"-"+stamp()+"-"+(S.items.length+1)+".jpg", {type:"image/jpeg"});
-        stopCam(); S.focusWarn=true; add(f, "camera"); S.mode="review"; S.cur=S.items.length-1; showReview(); },
-        function(){ shut.disabled=false; });
+      if(!S.stream || vid.readyState<2 || !vid.videoWidth || !vid.videoHeight) return;
+      shut.disabled=true;
+      // Encode a bounded video frame, not the phone's full-sensor still. Preserve aspect ratio.
+      var c=drawTo(vid,2560);
+      c.toBlob(function(blob){
+        c.width=c.height=0;
+        if(S.camTok!==mine || S.mode!=="cam") return;
+        if(!blob || !blob.size){ shut.disabled=false; return; }
+        var f=new File([blob], "scan-"+S.type+"-"+stamp()+"-"+(S.items.length+1)+".jpg", {type:"image/jpeg"});
+        if(opts.singleCapture){ close(true); if(opts.onDone) opts.onDone([f],S.type); return; }
+        stopCam(); S.focusWarn=true; add(f, "camera"); S.mode="review"; S.cur=S.items.length-1; showReview();
+      }, "image/jpeg", 0.93);
     };
   }
 
@@ -421,9 +419,9 @@ function open(opts){
   }
   function refresh(){ if(S.mode==="review") showReview(); }
 
-  showType();
+  if(opts.startCamera) showCam(); else showType();
   return { close:close, setType:function(t){ if(TYPES[t]){ S.type=t; showType(); } } };
 }
 
-window.TJLProScan = { open:open, analyze:analyze, TYPES:TYPES, ORDER:ORDER, thresholds:TH, version:"2.9.13" };
+window.TJLProScan = { open:open, analyze:analyze, TYPES:TYPES, ORDER:ORDER, thresholds:TH, version:"2.9.33" };
 })();
