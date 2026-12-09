@@ -235,7 +235,7 @@ function entryCard(e, showJob){
     else h+='<div class="diff"><div class="cap">Old</div><div></div><div class="cap">New</div><div class="o">'+H(o||"blank")+'</div><div class="a">→</div><div class="n">'+H(n||"blank")+'</div></div>'; }
   if(e.kind==="robotExtra") h+='<div class="diff"><div class="cap">Parameter</div><div></div><div class="cap">Value</div><div class="o" style="text-decoration:none;background:var(--surface-2);color:var(--text)">'+H(e.name)+'</div><div class="a">=</div><div class="n">'+H(D.entryNewText(e))+'</div></div>';
   if(e.kind==="note") h+='<div class="why" style="white-space:pre-wrap;color:var(--text);font-size:15px">'+H(e.text)+'</div>'+((e.about||[]).length? '<div class="qchips">'+e.about.map(function(a){ return '<span class="chip">'+H(a)+'</span>'; }).join("")+'</div>' : "");
-  if(e.kind==="photo"){ if(e.blob) h+='<button class="ephoto" data-act="viewPhoto" data-id="'+e.id+'"><img data-blob="'+e.blob+'" alt="'+H(e.caption)+'"></button>'; h+='<div class="why" style="color:var(--text)">“'+H(e.caption)+'”</div>'; }
+  if(e.kind==="photo"){ if(e.blob) h+='<button class="ephoto" data-act="viewPhoto" data-id="'+e.id+'"><img data-blob="'+e.blob+'" alt="'+H(e.caption)+'"></button>'; h+='<div class="why" style="color:var(--text)">“'+H(e.caption||"No caption yet")+'”</div>'; }
   if(e.kind==="file") h+='<div class="why" style="color:var(--text)">'+H(e.caption||"")+' <span class="faint">· '+H(fmtSize(e.size||0))+'</span></div>'+(e.blob? '<div class="eacts"><button class="btn ghost sm" data-act="openFile" data-id="'+e.id+'">Open file</button></div>' : "");
   if(e.why) h+='<div class="why"><b>Why:</b> '+H(e.why)+'</div>';
   if(e.scanned) h+='<div class="qchips"><span class="chip read">📷 Read from '+H(e.scanned.from||"screen")+(e.scanned.conf<0.6? (e.scanned.checked? " · unsure read — checked by "+H(uname(e.by)) : " · unsure read") : "")+'</span></div>';
@@ -462,7 +462,7 @@ function photosTab(j){
   var L=D.db.entries.filter(function(e){ return e.kind==="photo" && e.jobId===j.id && e.status!=="deleted" && e.status!=="withdrawn" && (e.status!=="rejected" || own || e.by===D.db.ui.user); }).concat(D.myOutbox().filter(function(e){ return e.kind==="photo" && e.jobId===j.id; }));
   if(!L.length) return h+'<div class="empty">No photos yet.</div>';
   D.catsFor(j.id).forEach(function(c){ var P=L.filter(function(e){ return e.cat===c.id; }); if(!P.length) return;
-    h+='<div class="fl">'+c.icon+' '+H(c.label)+'</div><div class="gal">'+P.map(function(e){ return '<button data-act="viewPhoto" data-id="'+e.id+'"><img data-blob="'+e.blob+'" alt=""><span class="st">'+(e.status==="accepted"? "" : stChip(e.status))+'</span><span class="cap">'+(c.id==="other"? H(e.catLabel||"Other")+": " : "")+H(e.caption)+'</span></button>'; }).join("")+'</div>'; });
+    h+='<div class="fl">'+c.icon+' '+H(c.label)+'</div><div class="gal">'+P.map(function(e){ return '<button data-act="viewPhoto" data-id="'+e.id+'"><img data-blob="'+e.blob+'" alt=""><span class="st">'+(e.status==="accepted"? "" : stChip(e.status))+'</span><span class="cap">'+(c.id==="other"? H(e.catLabel||"Other")+": " : "")+H(e.caption||"No caption yet")+'</span></button>'; }).join("")+'</div>'; });
   return h;
 }
 function notesTab(j){
@@ -794,20 +794,25 @@ function catForm(){
 function photoForm(){
   var p=S.ph, c=D.catsFor(p.jobId).filter(function(x){ return x.id===p.cat; })[0]||D.catsFor(p.jobId)[0];
   if(!p.files.length) return '<h3>'+c.icon+' '+H(c.label)+'</h3><div class="hint">'+H(c.hint)+'</div><div class="btnrow" style="margin-top:12px"><button class="btn primary" data-act="phTake">📷 Take photo</button><button class="btn ghost" data-act="phPick">🖼 Choose from gallery</button></div><button class="btn ghost w" style="margin-top:8px" data-act="closeModal">Cancel</button>';
-  var batch=p.files.length>1 || p.batch;
-  var preview=batch? '<div class="hint">All selected photos go in this category. Use one caption for the group, or leave it blank to use the category name.</div><ul class="hint" style="max-height:24vh;overflow:auto;overflow-wrap:anywhere">'+p.files.map(function(f){ return '<li>'+H(f.name)+'</li>'; }).join("")+'</ul>' :
-    '<img id="phPreview" style="width:100%;max-height:42vh;object-fit:contain;border-radius:10px;background:#111" alt="Selected photo">';
-  return '<h3>'+ (batch? 'Add '+p.files.length+' photos' : 'Add photo') +'</h3>'+preview
-    +'<span class="fl">Category</span><select class="inp" id="phCat" data-in="phCat">'+catOptions(p.cat, p.jobId)+'</select>'
-    +'<div id="phOtherBox"'+(p.cat==="other"? "" : " hidden")+'><span class="fl">Name this category *</span><input class="inp" id="phOther" placeholder="e.g. Controller screen, Gate, Conveyor" value="'+H(p.catLabel||"")+'"></div>'
-    +'<span class="fl">'+(batch? 'Caption for all photos (optional)' : 'Caption — what does it show? *')+'</span><textarea class="inp" id="phCap" maxlength="300" placeholder="e.g. Water in on A side, tagged 1–4 in plug-in order">'+H(p.caption||"")+'</textarea>'
-    +'<span class="fl">Date</span><input type="date" class="inp" id="phDate" value="'+H(p.date||D.today())+'">'
+  var batch=p.files.length>1;
+  return '<h3>'+ (batch? 'Add '+p.files.length+' photos' : 'Add photo') +'</h3>'
+    +'<p class="hint">'+(p.wasBatch? 'Give each photo its own caption. You can leave a caption blank.' : 'Add a caption for this photo before sending.')+'</p>'
+    +'<label class="fl" for="phCat">Category</label><select class="inp" id="phCat" data-in="phCat">'+catOptions(p.cat, p.jobId)+'</select>'
+    +'<label class="fl" for="phDate">'+(batch? 'Date for these photos' : 'Date')+'</label><input type="date" class="inp" id="phDate" value="'+H(p.date||D.today())+'">'
+    +p.files.map(function(item,i){
+      return '<div class="card" style="margin-top:12px"><div class="card-bd">'
+        +'<div style="display:flex;align-items:center;gap:12px;min-width:0"><img src="'+H(item.url)+'" style="width:96px;height:84px;object-fit:contain;border-radius:8px;background:#111;flex-shrink:0" loading="lazy" alt="Photo '+(i+1)+'">'
+        +'<div style="min-width:0;overflow-wrap:anywhere"><b>Photo '+(i+1)+(batch? ' of '+p.files.length : '')+'</b><div class="hint">'+H(item.file.name)+'</div></div></div>'
+        +'<div class="phOtherBox"'+(p.cat==="other"? "" : " hidden")+'><label class="fl" for="phOther'+i+'">Name for this photo group *</label><input class="inp" id="phOther'+i+'" maxlength="60" placeholder="e.g. Controller screen" value="'+H(item.catLabel||"")+'"></div>'
+        +'<label class="fl" for="phCap'+i+'">'+(p.wasBatch? 'Caption for photo '+(i+1)+' (optional)' : 'Caption — what does it show? *')+'</label>'
+        +'<textarea class="inp" id="phCap'+i+'" maxlength="300" placeholder="e.g. Water in on A side, tagged 1–4 in plug-in order">'+H(item.caption||"")+'</textarea></div></div>';
+    }).join("")
     +'<div class="btnrow" style="margin-top:12px"><button class="btn ghost" data-act="closeModal">Cancel</button>'+'<button class="btn ghost" data-act="phPick">Choose again</button>'+'<button class="btn primary" data-act="phPost">'+(D.isOwner()? (batch? "Add photos" : "Add photo") : (batch? "Send photos to Allen" : "Send to Allen"))+'</button></div>';
 }
 function viewer(e){
   var own=D.isOwner(), j=D.job(e.jobId);
   return '<div class="viewer"><div class="vt"><button data-act="closeModal">✕ Close</button><span style="flex:1"></span>'+(own && e.status!=="deleted"? '<button data-act="edit" data-id="'+e.id+'">✎ Edit</button>' : "")+(own && e.status==="pending"? '<button data-act="accept" data-id="'+e.id+'" style="background:#1f8a4d;border-color:#1f8a4d">✓ Accept</button>' : "")+'</div>'
-    +'<div class="vi"><img data-blob="'+e.blob+'" alt="'+H(e.caption)+'"></div><div class="vc"><b>'+H(D.catLabel(e))+'</b> · '+H(j? j.toolNumber : "")+'<div style="margin-top:4px">'+H(e.caption)+'</div><div style="font-size:12.5px;color:#9fb0c0;margin-top:6px">'+H(uname(e.by))+' · '+H(e.at? D.fmtWhen(e.at) : "waiting to send")+' · '+H(e.status)+(e.edits? " · edited" : "")+'</div></div></div>';
+    +'<div class="vi"><img data-blob="'+e.blob+'" alt="'+H(e.caption)+'"></div><div class="vc"><b>'+H(D.catLabel(e))+'</b> · '+H(j? j.toolNumber : "")+'<div style="margin-top:4px">'+H(e.caption||"No caption yet")+'</div><div style="font-size:12.5px;color:#9fb0c0;margin-top:6px">'+H(uname(e.by))+' · '+H(e.at? D.fmtWhen(e.at) : "waiting to send")+' · '+H(e.status)+(e.edits? " · edited" : "")+'</div></div></div>';
 }
 
 /* ---------- Allen: reject / edit / history ---------- */
@@ -900,11 +905,17 @@ var A={
   phTake:function(){ var f=$("#fPhotoCam"); f.value=""; f.click(); },
   phPick:function(){ var f=$("#fPhoto"); f.value=""; f.click(); },
   phPost:function(){ var p=S.ph; if(!p || p.saving || !p.files.length) return;
-    var cap=$("#phCap").value.trim(), cat=$("#phCat").value, date=$("#phDate").value||D.today(), other=cat==="other"? $("#phOther").value.trim() : (D.isCustomCat(cat)? D.catLabel({cat:cat, jobId:p.jobId}) : "");
-    if(!cap && !p.batch){ $("#phCap").focus(); toast("Add a caption — what does the photo show?"); return; }
-    if(cat==="other" && !other){ $("#phOther").focus(); toast("Name the category"); return; }
-    if(!cap) cap=other||D.catLabel({cat:cat, jobId:p.jobId});
-    savePhotos(p, {cat:cat, catLabel:other, caption:cap, changeDate:date});
+    p.cat=$("#phCat").value; p.date=$("#phDate").value||D.today();
+    for(var i=0;i<p.files.length;i++){
+      p.files[i].caption=$("#phCap"+i).value.trim();
+      p.files[i].catLabel=$("#phOther"+i).value.trim();
+    }
+    if(p.cat==="other"){
+      var missing=p.files.findIndex(function(x){ return !x.catLabel; });
+      if(missing>=0){ $("#phOther"+missing).focus(); toast("Name the group for photo "+(missing+1)); return; }
+    }
+    if(p.files.length===1 && !p.wasBatch && !p.files[0].caption){ $("#phCap0").focus(); toast("Add a caption — what does the photo show?"); return; }
+    savePhotos(p);
   },
   owRetry:function(){ D.owFail={}; D.owFailAt=0; render(); },
   viewOwnerPhoto:function(t){ var jid=t.getAttribute("data-j"), pid=t.getAttribute("data-p"), j=D.job(jid), p=j && (j.ownerPhotos||[]).filter(function(x){ return x.id===pid; })[0]; if(!p) return;
@@ -976,52 +987,57 @@ document.addEventListener("input", function(ev){ var t=ev.target, k=t.getAttribu
   if(k==="filt"){ S.filt[t.getAttribute("data-k")]=t.value; render(); return; }
   if(k==="audit"){ S.audit[t.getAttribute("data-k")]=t.value; render(); return; }
   if(k==="nj"){ S.nj[t.getAttribute("data-k")]=t.value; dupLive(); return; }
-  if(k==="phCat"){ S.ph.cat=t.value; $("#phOtherBox").hidden=t.value!=="other"; return; }
+  if(k==="phCat"){ S.ph.cat=t.value; $$(".phOtherBox").forEach(function(x){ x.hidden=t.value!=="other"; }); return; }
   if(k==="edCat"){ $("#edOtherBox").hidden=t.value!=="other"; return; }
   if(t.hasAttribute("data-x")){ var d=D.draftEnsure(job().id), x=d.extras[+t.getAttribute("data-x")]; if(x){ x[t.getAttribute("data-f")]=t.value; if(x.rd){ delete x.rd; var xr=t.closest(".xrow"); if(xr){ xr.classList.remove("rdx", "lo"); var w=xr.nextElementSibling; if(w && w.classList.contains("xwarn")) w.remove(); } } d.at=Date.now(); D.save(); D.presenceSet(job().id, "editing"); var ab=$("#actbar"); if(ab) ab.outerHTML=actBar(job()); } return; }
   var row=t.closest("[data-k]"); if(row && row.closest("#main") && S.route.v==="job" && !D.isOwner()) saveRow(row);
 });
 $("#fScanDocs").addEventListener("change", function(){ var L=Array.prototype.slice.call(this.files||[]); if(L.length) runScan(L); });
 $("#fScan").addEventListener("change", function(){ var L=Array.prototype.slice.call(this.files||[]); if(L.length) runScan(L); });
+function releasePhotoItem(item){ if(item.url){ URL.revokeObjectURL(item.url); item.url=null; } }
 function clearPhotoDraft(){
-  if(S.ph && S.ph.url) URL.revokeObjectURL(S.ph.url);
+  if(S.ph) S.ph.files.forEach(releasePhotoItem);
   S.ph=null;
 }
 function gotPhotos(input){
   var files=Array.from(input.files||[]), p=S.ph;
   input.value="";
   if(!p || !S.modal || !files.length || p.saving) return;
-  if(p.url) URL.revokeObjectURL(p.url);
-  p.files=files; p.batch=files.length>1; p.url=p.batch? null : URL.createObjectURL(files[0]);
+  if($("#phDate")) p.date=$("#phDate").value||D.today();
+  p.files.forEach(releasePhotoItem);
+  p.files=files.map(function(f){ return {file:f, url:URL.createObjectURL(f), caption:"", catLabel:""}; });
+  p.wasBatch=files.length>1;
   openModal(photoForm());
-  if(p.url) $("#phPreview").src=p.url;
 }
-async function savePhotos(p, meta){
-  var files=p.files.slice(), failed=[], n=0, savedLocally=true, uid=D.db.ui.user;
+async function savePhotos(p){
+  var files=p.files.slice(), failed=[], groups=new Set(), n=0, savedLocally=true, uid=D.db.ui.user, cat=p.cat, date=p.date;
+  var customLabel=D.isCustomCat(cat)? D.catLabel({cat:cat, jobId:p.jobId}) : "";
   p.saving=true; $('[data-act="phPost"]').disabled=true;
   for(var i=0;i<files.length;i++){
     if(S.ph!==p || !D.db || D.db.ui.user!==uid || D.auth.state!=="in") break;
     busy(true, "Saving photos…", (i+1)+" of "+files.length, 100*i/files.length);
-    var id=D.uid("b");
+    var id=D.uid("b"), item=files[i], catLabel=cat==="other"? item.catLabel : customLabel;
     try{
-      var blob=await resizeImg(files[i]);
+      var blob=await resizeImg(item.file);
       if(S.ph!==p || !D.db || D.db.ui.user!==uid || D.auth.state!=="in") break;
       await D.blobPut(id, blob);
       if(S.ph!==p || !D.db || D.db.ui.user!==uid || D.auth.state!=="in"){ await D.blobDel(id).catch(function(){}); break; }
-      var o=D.post(Object.assign({jobId:p.jobId, kind:"photo", blob:id},meta));
-      n++; if(D.isOwner()) D.accept(o, true);
-    }catch(e){ failed.push(files[i]); console.warn("Could not save a crew photo", e); }
+      var o=D.post({jobId:p.jobId, kind:"photo", blob:id, cat:cat, catLabel:catLabel, caption:item.caption, changeDate:date});
+      n++; releasePhotoItem(item);
+      if(cat==="other") groups.add(catLabel);
+      if(D.isOwner()) D.accept(o, true);
+    }catch(e){ failed.push(item); console.warn("Could not save a crew photo", e); }
   }
   if(n && D.db && D.db.ui.user===uid){
-    if(meta.cat==="other") D.rememberTyped("photoOther",meta.catLabel);
+    groups.forEach(function(g){ D.rememberTyped("photoOther",g); });
     await D.saveNow().catch(function(e){ savedLocally=false; console.warn("Crew outbox save failed",e); });
   }
   busy(false); p.saving=false;
   var status=!savedLocally? "Couldn’t confirm the local save. Keep Crew Log open and check the outbox." : n===1? "1 photo saved" : n+" photos saved";
   if(S.ph!==p || !S.modal){ if(n) toast(status); return; }
   if(failed.length){
-    p.files=failed; p.cat=meta.cat; p.catLabel=meta.catLabel; p.caption=meta.caption; p.date=meta.changeDate;
-    openModal(photoForm()); if(p.url && $("#phPreview")) $("#phPreview").src=p.url;
+    p.files=failed;
+    openModal(photoForm());
     toast((n? status+". " : "")+failed.length+" couldn’t be added. Retry or choose another photo.",6000);
     return;
   }
