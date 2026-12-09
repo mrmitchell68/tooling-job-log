@@ -51,7 +51,11 @@ function go(r, replace){ rememberJobs(); leaving(r); S.route=r; D.db.ui.routes=D
   if(replace) history.replaceState({r:r, d:S.depth}, ""); else { S.depth++; history.pushState({r:r, d:S.depth}, ""); } render(); if(isJobs(r)) restoreJobs(); else window.scrollTo(0,0); }
 function leaving(next){ var cur=S.route; if(cur.v==="job" && (next.v!=="job" || next.jobId!==cur.jobId)){ var p=D.db.presence[D.db.ui.user]; if(p && p.jobId===cur.jobId) D.presenceClear(); } }
 window.addEventListener("popstate", function(ev){
-  if(S.modal){ clearPhotoDraft(); var cb=S.afterClose; S.modal=null; S.afterClose=null; $("#modal").className=""; $("#sheet").innerHTML=""; if(cb) cb(); else if(S.dirty) render(); return; }
+  if(S.modal && S.ph && S.ph.preview!=null && ev.state && ev.state.m && !ev.state.photoPreview){
+    var p=S.ph, target=p.preview; p.preview=null; p.previewClosing=false;
+    showPhotoReview(p, target); return;
+  }
+  if(S.modal){ clearPhotoDraft(); var note=S.noteReview; S.noteReview=null; var cb=S.afterClose; S.modal=null; S.afterClose=null; $("#modal").className=""; $("#sheet").innerHTML=""; if(cb) cb(); else if(S.dirty) render(); if(note) restoreNote(note); return; }
   var r=(ev.state && ev.state.r) || {v:"home"}; S.depth=(ev.state && ev.state.d)||0; rememberJobs(); leaving(r); S.route=r; render();
   if(isJobs(S.route)){ restoreJobs(); var backTo=S.route; requestAnimationFrame(function(){ if(S.route===backTo) restoreJobs(); }); }
 });
@@ -470,7 +474,7 @@ function notesTab(j){
   if(j.status!=="official") return '<div class="banner info"><span class="bi">🗒</span><div>Notes can be sent once Allen has this job in his list. Settings, robot steps and photos can be sent now.</div></div>';
   h+='<div class="card"><div class="card-bd"><span class="fl" style="margin-top:0">New note</span><textarea class="inp" id="noteText" placeholder="What happened, what you saw, what you changed and why…"></textarea>'
     +'<span class="fl">About (optional)</span><div class="qchips" id="noteAbout">'+["Clamp","Ejection","Injection","Charging","Temperature","Production","Robot","Mold","Material","Quality"].map(function(a){ return '<button data-act="chipTog" data-v="'+a+'">'+a+'</button>'; }).join("")+'</div>'
-    +'<span class="fl">Date</span><input type="date" class="inp" id="noteDate" value="'+D.today()+'"><div class="btnrow" style="margin-top:10px"><button class="btn primary" data-act="postNote">'+(own? "Add note" : "Send note to Allen")+'</button></div></div></div>';
+    +'<span class="fl">Date</span><input type="date" class="inp" id="noteDate" value="'+D.today()+'"><div class="btnrow" style="margin-top:10px"><button class="btn primary" data-act="postNote">'+(own? "Add note" : "Review note")+'</button></div></div></div>';
   var L=D.db.entries.filter(function(e){ return e.kind==="note" && e.jobId===j.id && e.status!=="deleted"; }).concat(D.myOutbox().filter(function(e){ return e.kind==="note" && e.jobId===j.id; })).sort(function(a,b){ return (b.at||b.queuedAt)-(a.at||a.queuedAt); });
   L.forEach(function(e){ h+=entryCard(e, false); });
   var files=D.db.entries.filter(function(e){ return e.kind==="file" && e.jobId===j.id && e.status!=="deleted"; });
@@ -795,19 +799,43 @@ function photoForm(){
   var p=S.ph, c=D.catsFor(p.jobId).filter(function(x){ return x.id===p.cat; })[0]||D.catsFor(p.jobId)[0];
   if(!p.files.length) return '<h3>'+c.icon+' '+H(c.label)+'</h3><div class="hint">'+H(c.hint)+'</div><div class="btnrow" style="margin-top:12px"><button class="btn primary" data-act="phTake">📷 Take photo</button><button class="btn ghost" data-act="phPick">🖼 Choose from gallery</button></div><button class="btn ghost w" style="margin-top:8px" data-act="closeModal">Cancel</button>';
   var batch=p.files.length>1;
-  return '<h3>'+ (batch? 'Add '+p.files.length+' photos' : 'Add photo') +'</h3>'
-    +'<p class="hint">'+(p.wasBatch? 'Give each photo its own caption. You can leave a caption blank.' : 'Add a caption for this photo before sending.')+'</p>'
+  return '<h3>'+ (batch? 'Review '+p.files.length+' photos' : 'Review photo') +'</h3>'
+    +'<p class="hint">'+(p.wasBatch? 'Tap a photo to see it larger. Each photo has its own optional caption.' : 'Open the preview and check the photo before sending.')+'</p>'
     +'<label class="fl" for="phCat">Category</label><select class="inp" id="phCat" data-in="phCat">'+catOptions(p.cat, p.jobId)+'</select>'
     +'<label class="fl" for="phDate">'+(batch? 'Date for these photos' : 'Date')+'</label><input type="date" class="inp" id="phDate" value="'+H(p.date||D.today())+'">'
     +p.files.map(function(item,i){
-      return '<div class="card" style="margin-top:12px"><div class="card-bd">'
-        +'<div style="display:flex;align-items:center;gap:12px;min-width:0"><img src="'+H(item.url)+'" style="width:96px;height:84px;object-fit:contain;border-radius:8px;background:#111;flex-shrink:0" loading="lazy" alt="Photo '+(i+1)+'">'
+      return '<div class="card" data-photo-index="'+i+'" style="margin-top:12px"><div class="card-bd">'
+        +'<div style="display:flex;align-items:center;gap:12px;min-width:0"><button class="btn ghost" style="padding:0;flex-shrink:0" data-act="phPreview" data-i="'+i+'" aria-label="Preview photo '+(i+1)+'"><img src="'+H(item.url)+'" style="display:block;width:96px;height:84px;object-fit:contain;border-radius:8px;background:#111" loading="lazy" alt=""></button>'
         +'<div style="min-width:0;overflow-wrap:anywhere"><b>Photo '+(i+1)+(batch? ' of '+p.files.length : '')+'</b><div class="hint">'+H(item.file.name)+'</div></div></div>'
         +'<div class="phOtherBox"'+(p.cat==="other"? "" : " hidden")+'><label class="fl" for="phOther'+i+'">Name for this photo group *</label><input class="inp" id="phOther'+i+'" maxlength="60" placeholder="e.g. Controller screen" value="'+H(item.catLabel||"")+'"></div>'
         +'<label class="fl" for="phCap'+i+'">'+(p.wasBatch? 'Caption for photo '+(i+1)+' (optional)' : 'Caption — what does it show? *')+'</label>'
-        +'<textarea class="inp" id="phCap'+i+'" maxlength="300" placeholder="e.g. Water in on A side, tagged 1–4 in plug-in order">'+H(item.caption||"")+'</textarea></div></div>';
+        +'<textarea class="inp" id="phCap'+i+'" maxlength="300" placeholder="e.g. Water in on A side, tagged 1–4 in plug-in order">'+H(item.caption||"")+'</textarea>'
+        +'<div class="btnrow" style="margin-top:8px"><button class="btn ghost sm" data-act="phReplace" data-i="'+i+'" aria-label="Replace photo '+(i+1)+'">Replace</button><button class="btn dsoft sm" data-act="phRemove" data-i="'+i+'" aria-label="Remove photo '+(i+1)+'">Remove</button></div></div></div>';
     }).join("")
-    +'<div class="btnrow" style="margin-top:12px"><button class="btn ghost" data-act="closeModal">Cancel</button>'+'<button class="btn ghost" data-act="phPick">Choose again</button>'+'<button class="btn primary" data-act="phPost">'+(D.isOwner()? (batch? "Add photos" : "Add photo") : (batch? "Send photos to Allen" : "Send to Allen"))+'</button></div>';
+    +'<div class="btnrow" style="margin-top:12px"><button class="btn ghost" data-act="closeModal">Cancel</button>'+'<button class="btn ghost" data-act="phPick">Add more photos</button>'+'<button class="btn primary" data-act="phPost">'+(D.isOwner()? (batch? "Add photos" : "Add photo") : (batch? "Send photos to Allen" : "Send to Allen"))+'</button></div>';
+}
+function keepPhotoFields(p){
+  if(!$("#phCat")) return;
+  p.cat=$("#phCat").value; p.date=$("#phDate").value||D.today();
+  p.files.forEach(function(x,i){
+    x.caption=$("#phCap"+i).value;
+    x.catLabel=$("#phOther"+i).value;
+  });
+}
+function showPhotoReview(p, i){
+  openModal(photoForm());
+  var card=$('[data-photo-index="'+Math.min(i,p.files.length-1)+'"]');
+  if(card){ card.scrollIntoView({block:"nearest"}); card.querySelector("button").focus({preventScroll:true}); }
+}
+function photoDraftPreview(p, i){
+  var x=p.files[i];
+  return '<div class="viewer"><div class="vt"><button data-act="phBack">‹ Back to review</button><span style="flex:1"></span><button data-act="phRemove" data-i="'+i+'">Remove</button></div>'
+    +'<div class="vi"><img src="'+H(x.url)+'" alt="Preview of photo '+(i+1)+'"></div><div class="vc"><b>Photo '+(i+1)+' of '+p.files.length+'</b><div style="white-space:pre-wrap;overflow-wrap:anywhere">'+H(x.caption.trim()||"No caption yet")+'</div></div></div>';
+}
+function restoreNote(note){
+  if(!job() || job().id!==note.jobId || !$("#noteText")) return;
+  $("#noteText").value=note.text; $("#noteDate").value=note.changeDate;
+  $$("#noteAbout button").forEach(function(t){ t.classList.toggle("on",note.about.indexOf(t.getAttribute("data-v"))>=0); });
 }
 function viewer(e){
   var own=D.isOwner(), j=D.job(e.jobId);
@@ -888,13 +916,22 @@ var A={
     D.save(); D.presenceSet(j.id, "editing");
     if(S.modal && $("#logWhy")){ var why=$("#logWhy").value, dt=$("#logDate").value; A.logIt(); if($("#logWhy")){ $("#logWhy").value=why; if(dt) $("#logDate").value=dt; } render(); return; }
     render(); },
-  logIt:function(){ var j=job(), ch=D.draftChanges(j), un=unresolved(j);
-    openModal((un.length? '<div class="banner warn" style="border-color:#e07a1f"><span class="bi">🟠</span><div><b>Check '+un.length+' value'+(un.length>1?"s":"")+' against the screen first.</b> The reader wasn’t sure about these. Tap <b>Looks right ✓</b> once you’ve compared with the screen, or go Back and type the right value over it. You can’t send until all are checked.</div></div><div class="card" style="margin-top:6px"><div class="card-bd">'+un.map(function(u){ return '<div class="kv" style="align-items:center;gap:6px"><span class="l">'+H(u.label)+'</span><span class="v"><span style="color:#b85c00;font-weight:700">'+H(u.text||"blank")+'</span>'+(u.why? '<br><span class="faint">'+H(u.why)+'</span>' : "")+'<br>'+okBtn(u.key||"", u.xi)+'</span></div>'; }).join("")+'</div></div>' : "")+'<h3>Log '+ch.length+' change'+(ch.length>1?"s":"")+'</h3><div class="card" style="margin-top:4px"><div class="card-bd">'+ch.map(function(c){ var lbl=c.key.indexOf("rbx:")===0? "Robot parameter “"+c.extra.name+"”" : D.keyLabel(j, c.key), o=c.key.indexOf("rbx:")===0? "new" : D.keyText(j, c.key, c.old), n=c.key.indexOf("rbx:")===0? c.extra.value+" "+(c.extra.unit||"") : D.keyText(j, c.key, c["new"]);
-      return '<div class="kv"><span class="l">'+H(lbl)+'</span><span class="v"><span style="color:var(--danger);text-decoration:line-through">'+H(o||"blank")+'</span> → <span style="color:var(--good)">'+H(n||"blank")+'</span></span></div>'; }).join("")+'</div></div>'
+  logRemove:function(t){ var j=job(), d=D.draft(j.id), key=t.getAttribute("data-key"), xi=t.getAttribute("data-xi"); if(!d || !$("#logWhy")) return;
+    var why=$("#logWhy").value, dt=$("#logDate").value;
+    if(xi!=null){
+      var i=+xi; if(!d.extras[i]) return;
+      d.extras.splice(i,1); d.at=Date.now(); D.save();
+    }else if(key){ D.draftClear(j.id,[key]); }
+    if(!D.draftCount(j)){ closeModal(function(){ render(); toast("No changes to send"); }); return; }
+    A.logIt(); $("#logWhy").value=why; $("#logDate").value=dt; render(); toast("Removed this change from your draft"); },
+  logIt:function(){ var j=job(), ch=D.draftChanges(j), un=unresolved(j), d=D.draft(j.id), extraIndexes=[];
+    ((d && d.extras)||[]).forEach(function(x,i){ if(String(x.name||"").trim() && String(x.value||"").trim()) extraIndexes.push(i); });
+    openModal((un.length? '<div class="banner warn" style="border-color:#e07a1f"><span class="bi">🟠</span><div><b>Check '+un.length+' value'+(un.length>1?"s":"")+' against the screen first.</b> The reader wasn’t sure about these. Tap <b>Looks right ✓</b> once you’ve compared with the screen, or go Back and type the right value over it. You can’t send until all are checked.</div></div><div class="card" style="margin-top:6px"><div class="card-bd">'+un.map(function(u){ return '<div class="kv" style="align-items:center;gap:6px"><span class="l">'+H(u.label)+'</span><span class="v"><span style="color:#b85c00;font-weight:700">'+H(u.text||"blank")+'</span>'+(u.why? '<br><span class="faint">'+H(u.why)+'</span>' : "")+'<br>'+okBtn(u.key||"", u.xi)+'</span></div>'; }).join("")+'</div></div>' : "")+'<h3>Review '+ch.length+' change'+(ch.length>1?"s":"")+'</h3><div class="card" style="margin-top:4px"><div class="card-bd">'+ch.map(function(c){ var lbl=c.key.indexOf("rbx:")===0? "Robot parameter “"+c.extra.name+"”" : D.keyLabel(j, c.key), o=c.key.indexOf("rbx:")===0? "new" : D.keyText(j, c.key, c.old), n=c.key.indexOf("rbx:")===0? c.extra.value+" "+(c.extra.unit||"") : D.keyText(j, c.key, c["new"]);
+      return '<div class="kv"><span class="l">'+H(lbl)+'</span><span class="v"><span style="color:var(--danger);text-decoration:line-through">'+H(o||"blank")+'</span> → <span style="color:var(--good)">'+H(n||"blank")+'</span><br><button class="btn dsoft sm" data-act="logRemove" '+(c.extra? 'data-xi="'+extraIndexes.shift()+'"' : 'data-key="'+H(c.key)+'"')+' aria-label="Remove '+H(lbl)+'">Remove</button></span></div>'; }).join("")+'</div></div>'
       +'<span class="fl">Why? *</span><textarea class="inp" id="logWhy" placeholder="e.g. Sink mark on cavity 4"></textarea><span class="fl">Date of the change</span><input type="date" class="inp" id="logDate" value="'+D.today()+'">'
       +(D.online()? "" : '<div class="banner warn"><span class="bi">🚫</span><div>No signal. These wait in your outbox and send themselves when the signal is back.</div></div>')
       +'<div class="btnrow" style="margin-top:12px"><button class="btn ghost" data-act="closeModal">Back</button><button class="btn primary" data-act="logGo"'+(un.length? ' disabled' : '')+'>'+(un.length? "Check the orange values first" : D.online()? "Send to Allen" : "Save to outbox")+'</button></div>'); },
-  logGo:function(){ if(unresolved(job()).length){ A.logIt(); toast("Check the orange values first."); return; } var why=$("#logWhy").value.trim(), dt=$("#logDate").value||D.today(); if(!why){ $("#logWhy").focus(); toast("Say why — Allen needs the reason."); return; }
+  logGo:function(){ if(!D.draftCount(job())){ closeModal(); return; } if(unresolved(job()).length){ A.logIt(); toast("Check the orange values first."); return; } var why=$("#logWhy").value.trim(), dt=$("#logDate").value||D.today(); if(!why){ $("#logWhy").focus(); toast("Say why — Allen needs the reason."); return; }
     var j=job(), on=D.online(), n=D.logDraft(j, why, dt); D.presenceSet(j.id, "viewing");
     closeModal(function(){ var r={v:"job", jobId:j.id, tab:"feed"}; S.route=r; history.replaceState({r:r, d:S.depth}, ""); render(); toast(on? "Sent "+n+" change"+(n>1?"s":"")+" to Allen" : "Saved "+n+" to your outbox"); }); },
   catAdd:function(){ openModal(catForm()); setTimeout(function(){ var x=$("#catName"); if(x) x.focus(); }, 60); },
@@ -904,12 +941,20 @@ var A={
   photoCat:function(t){ clearPhotoDraft(); S.ph={jobId:job().id, cat:t.getAttribute("data-c"), date:D.today(), files:[]}; openModal(photoForm()); },
   phTake:function(){ var f=$("#fPhotoCam"); f.value=""; f.click(); },
   phPick:function(){ var f=$("#fPhoto"); f.value=""; f.click(); },
-  phPost:function(){ var p=S.ph; if(!p || p.saving || !p.files.length) return;
-    p.cat=$("#phCat").value; p.date=$("#phDate").value||D.today();
-    for(var i=0;i<p.files.length;i++){
-      p.files[i].caption=$("#phCap"+i).value.trim();
-      p.files[i].catLabel=$("#phOther"+i).value.trim();
-    }
+  phPreview:function(t){ var p=S.ph, i=+t.getAttribute("data-i"); if(!p || p.saving || !p.files[i] || p.preview!=null) return;
+    keepPhotoFields(p); p.preview=i; history.pushState({m:1,photoPreview:true,r:S.route,d:S.depth},"");
+    openModal(photoDraftPreview(p,i),"full"); },
+  phBack:function(){ if(S.ph && S.ph.preview!=null && !S.ph.previewClosing){ S.ph.previewClosing=true; history.back(); } },
+  phRemove:function(t){ var p=S.ph, i=+t.getAttribute("data-i"); if(!p || p.saving || !p.files[i]) return;
+    if(p.previewClosing) return;
+    keepPhotoFields(p); releasePhotoItem(p.files.splice(i,1)[0]);
+    if(p.preview!=null) A.phBack(); else showPhotoReview(p,i);
+    toast("Removed from this submission only"); },
+  phReplace:function(t){ var p=S.ph, i=+t.getAttribute("data-i"); if(!p || p.saving || !p.files[i]) return;
+    keepPhotoFields(p); p.replaceItem=p.files[i]; var f=$("#fPhotoReplace"); f.value=""; f.click(); },
+  phPost:function(){ var p=S.ph; if(!p || p.saving || p.preview!=null || !p.files.length) return;
+    keepPhotoFields(p);
+    p.files.forEach(function(x){ x.caption=x.caption.trim(); x.catLabel=x.catLabel.trim(); });
     if(p.cat==="other"){
       var missing=p.files.findIndex(function(x){ return !x.catLabel; });
       if(missing>=0){ $("#phOther"+missing).focus(); toast("Name the group for photo "+(missing+1)); return; }
@@ -924,8 +969,14 @@ var A={
   openFile:function(t){ var e=E(t); D.blobUrl(e.blob).then(function(u){ if(u) window.open(u, "_blank"); }); },
   chipTog:function(t){ t.classList.toggle("on"); },
   postNote:function(){ var tx=$("#noteText").value.trim(); if(!tx){ $("#noteText").focus(); return; }
-    var o=D.post({jobId:job().id, kind:"note", text:tx, about:$$("#noteAbout button.on").map(function(b){ return b.getAttribute("data-v"); }), changeDate:$("#noteDate").value||D.today()}); if(D.isOwner()) D.accept(o, true);
-    render(); toast(D.isOwner()? "Note added" : D.online()? "Note sent to Allen" : "Note saved to your outbox"); },
+    var note={jobId:job().id,kind:"note",text:tx,about:$$("#noteAbout button.on").map(function(b){ return b.getAttribute("data-v"); }),changeDate:$("#noteDate").value||D.today()};
+    if(D.isOwner()){ D.accept(D.post(note),true); render(); toast("Note added"); return; }
+    S.noteReview=note;
+    openModal('<h3>Review note</h3><p class="hint">'+H(D.fmtDay(note.changeDate))+(note.about.length? ' · '+H(note.about.join(", ")) : '')+'</p><div style="white-space:pre-wrap;overflow-wrap:anywhere">'+H(note.text)+'</div>'
+      +'<div class="btnrow" style="margin-top:12px"><button class="btn ghost" data-act="closeModal">Back to edit</button><button class="btn dsoft" data-act="noteDiscard">Discard note</button><button class="btn primary" data-act="noteSend">Send to Allen</button></div>'); },
+  noteDiscard:function(){ if(!S.noteReview) return; S.noteReview=null; closeModal(function(){ render(); toast("Note discarded"); }); },
+  noteSend:function(){ var n=S.noteReview; if(!n || !job() || job().id!==n.jobId) return; S.noteReview=null; D.post(n);
+    closeModal(function(){ render(); toast(D.online()? "Note sent to Allen" : "Note saved to your outbox"); }); },
   accept:function(t){ var e=E(t), r=D.accept(e); if(r.stale){ S.staleList=[e.id]; openModal(staleForm([e])); return; }
     var go2=function(){ render(); toast("Accepted"+(r.run? " · Settings log Run "+r.run.n+(r.run.crew? " (From crew)" : "") : "")); }; if(S.modal) closeModal(go2); else go2(); },
   staleGo:function(){ var L=(S.staleList||[]).map(D.entry).filter(Boolean); L.forEach(function(e){ D.accept(e, true); }); S.staleList=null; closeModal(function(){ render(); toast("Accepted "+L.length); }); },
@@ -1003,11 +1054,11 @@ function gotPhotos(input){
   var files=Array.from(input.files||[]), p=S.ph;
   input.value="";
   if(!p || !S.modal || !files.length || p.saving) return;
-  if($("#phDate")) p.date=$("#phDate").value||D.today();
-  p.files.forEach(releasePhotoItem);
-  p.files=files.map(function(f){ return {file:f, url:URL.createObjectURL(f), caption:"", catLabel:""}; });
-  p.wasBatch=files.length>1;
-  openModal(photoForm());
+  keepPhotoFields(p);
+  var start=p.files.length;
+  p.files=p.files.concat(files.map(function(f){ return {file:f, url:URL.createObjectURL(f), caption:"", catLabel:""}; }));
+  p.wasBatch=p.wasBatch || p.files.length>1;
+  if(start) showPhotoReview(p,start); else openModal(photoForm());
 }
 async function savePhotos(p){
   var files=p.files.slice(), failed=[], groups=new Set(), n=0, savedLocally=true, uid=D.db.ui.user, cat=p.cat, date=p.date;
@@ -1046,8 +1097,18 @@ async function savePhotos(p){
 $("#fPhotoCam").addEventListener("change",function(){ gotPhotos(this); });
 $("#fPhoto").addEventListener("change",function(){ gotPhotos(this); });
 $("#fPhotoReplace").addEventListener("change",function(){
-  var file=this.files && this.files[0], ed=S.ed;
+  var file=this.files && this.files[0], p=S.ph, ed=S.ed;
   this.value="";
+  if(p && $("#phCat") && p.replaceItem){
+    if(!file || p.saving) return;
+    var i=p.files.indexOf(p.replaceItem); p.replaceItem=null;
+    if(i<0) return;
+    keepPhotoFields(p);
+    var item=p.files[i], url=URL.createObjectURL(file);
+    releasePhotoItem(item); item.file=file; item.url=url; item.caption="";
+    showPhotoReview(p,i); toast("Photo replaced. Check its caption before sending.");
+    return;
+  }
   if(!file || !ed || !$("#edImg")) return;
   busy(true,"Getting the photo ready…","",50);
   resizeImg(file).then(async function(b){
