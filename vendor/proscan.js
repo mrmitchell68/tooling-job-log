@@ -305,7 +305,9 @@ function open(opts){
 
   /* ---- screen 2: camera with the frame ---- */
   function showCam(){
-    stopCam(); S.mode="cam"; var T=TYPES[S.type];
+    stopCam();
+    if(document.hidden){ S.mode="camPaused"; return; }
+    S.mode="cam"; var T=TYPES[S.type];
     root.className="tps tps-cam"; root.innerHTML="";
     var hd=el("div","tps-hd"); var x=el("button","tps-x","✕"); x.setAttribute("aria-label","Back");
     x.onclick=function(){ if(opts.singleCapture){ close(); return; } if(S.items.length){ S.mode="review"; showReview(); } else showType(); };
@@ -320,18 +322,21 @@ function open(opts){
     dots.appendChild(dSharp); dots.appendChild(dGlare); dots.appendChild(dFill); ft.appendChild(dots);
     var sr=el("div","tps-shutrow"), left=el("div","tps-side"), right=el("div","tps-side");
     var gal=el("button",null,"🖼️ Gallery"); gal.onclick=pickFiles; left.appendChild(gal);
-    var shut=el("button","tps-shut"); shut.setAttribute("aria-label","Take photo"); shut.setAttribute("data-go","shutter");
+    var shut=el("button","tps-shut"); shut.setAttribute("aria-label","Take photo"); shut.setAttribute("data-go","shutter"); shut.disabled=true;
+    var status=el("div","tps-note","Starting camera…"); status.setAttribute("role","status"); status.style.color="#ddd";
     if(S.items.length){ var dn=el("button",null,"Done ("+S.items.length+")"); dn.onclick=function(){ S.mode="review"; showReview(); }; right.appendChild(dn); }
-    sr.appendChild(left); sr.appendChild(shut); sr.appendChild(right); ft.appendChild(sr); root.appendChild(ft);
+    sr.appendChild(left); sr.appendChild(shut); sr.appendChild(right); ft.appendChild(sr); ft.appendChild(status); root.appendChild(ft);
 
     function fail(msg){
-      stopCam(); vid.style.display="none"; shade.style.display="none"; cue.style.display="none"; dots.style.display="none"; shut.disabled=true; shut.style.opacity=".35";
+      stopCam(); status.textContent=""; vid.style.display="none"; shade.style.display="none"; cue.style.display="none"; dots.style.display="none"; shut.disabled=true; shut.style.opacity=".35";
       var m=el("div","tps-msg","<div style=\"font-size:34px\">📷</div><div>"+esc(msg)+"</div>"); var g=el("button","tps-btn","🖼️ Pick from gallery"); g.style.flex="none"; g.style.minWidth="240px"; g.style.background="#1c2128"; g.style.color="#fff"; g.onclick=pickFiles; m.appendChild(g); stage.appendChild(m); }
     if(!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)){ fail("This browser can’t show a live camera here."); return; }
     var mine=++S.seq; S.camTok=mine;
     navigator.mediaDevices.getUserMedia({ video:{ facingMode:{ideal:"environment"}, width:{ideal:2560,max:2560}, height:{ideal:1920,max:2560} }, audio:false }).then(function(stream){
       if(S.camTok!==mine || S.mode!=="cam"){ stream.getTracks().forEach(function(t){ t.stop(); }); return; }
       S.stream=stream; S.video=vid; S.layout=layout; vid.srcObject=stream; var pl=vid.play(); if(pl&&pl.catch) pl.catch(function(){});
+      function ready(){ if(S.camTok===mine && S.mode==="cam" && vid.videoWidth && vid.readyState>=2){ shut.disabled=false; status.textContent="Tap the white button to take the photo."; } }
+      vid.addEventListener("loadeddata", ready); vid.addEventListener("playing", ready); ready();
       vid.addEventListener("loadedmetadata", layout); vid.addEventListener("resize", layout); window.addEventListener("resize", layout);
       S.timer=setInterval(tick, 500); layout();
     }, function(e){ if(S.camTok!==mine || S.mode!=="cam") return; fail(e && /denied|permission|notallowed/i.test(e.name+" "+e.message)? "Camera access is blocked for this page. Allow the camera for this site in Chrome’s site settings, or use the phone’s camera app." : "Couldn’t start the camera ("+((e&&e.name)||"error")+"). You can use the phone’s camera app instead."); });
@@ -360,16 +365,28 @@ function open(opts){
     shut.onclick=function(){
       if(!S.stream || vid.readyState<2 || !vid.videoWidth || !vid.videoHeight) return;
       shut.disabled=true;
-      // Encode a bounded video frame, not the phone's full-sensor still. Preserve aspect ratio.
-      var c=drawTo(vid,2560);
-      c.toBlob(function(blob){
+      status.textContent="Capturing photo…";
+      // Snapshot before releasing the camera. A visibility change must not discard a frame already taken.
+      var c;
+      try{ c=drawTo(vid,2560); }catch(e){ shut.disabled=false; status.textContent="No photo captured. Tap the white button to try again."; return; }
+      stopCam(); S.mode="encoding";
+      var capture=++S.seq; S.encodeTok=capture;
+      var timeout=setTimeout(function(){ complete(null); },6000);
+      function complete(blob){
+        clearTimeout(timeout);
+        if(S.encodeTok!==capture || S.mode!=="encoding" || !root.isConnected) return;
+        S.encodeTok=null;
         c.width=c.height=0;
-        if(S.camTok!==mine || S.mode!=="cam") return;
-        if(!blob || !blob.size){ shut.disabled=false; return; }
+        if(!blob || !blob.size){
+          status.textContent="No photo captured.";
+          var retry=el("button","tps-btn p","Try camera again");
+          retry.onclick=showCam; ft.appendChild(retry); return;
+        }
         var f=new File([blob], "scan-"+S.type+"-"+stamp()+"-"+(S.items.length+1)+".jpg", {type:"image/jpeg"});
         if(opts.singleCapture){ close(true); if(opts.onDone) opts.onDone([f],S.type); return; }
-        stopCam(); S.focusWarn=true; add(f, "camera"); S.mode="review"; S.cur=S.items.length-1; showReview();
-      }, "image/jpeg", 0.93);
+        S.focusWarn=true; add(f, "camera"); S.mode="review"; S.cur=S.items.length-1; showReview();
+      }
+      try{ c.toBlob(complete, "image/jpeg", 0.93); }catch(e){ complete(null); }
     };
   }
 
@@ -406,7 +423,7 @@ function open(opts){
         row.appendChild(rt); row.appendChild(ua); ft.appendChild(row);
         ft.appendChild(el("div","tps-note","“Use it anyway” sends this photo to the reader as it is."));
       } else {
-        var go=el("button","tps-btn p","Read "+(S.items.length>1? S.items.length+" photos" : "this photo")+" →"); go.setAttribute("data-go","read");
+        var go=el("button","tps-btn p",S.items.length>1? "Read "+S.items.length+" photos →" : "Use photo and scan →"); go.setAttribute("data-go","read");
         go.disabled = pending || warnAt>=0; go.onclick=finish; ft.appendChild(go);
         if(warnAt>=0){ var nx=el("button","tps-btn w","Fix photo "+(warnAt+1)+" first"); nx.onclick=function(){ S.cur=warnAt; showReview(); }; ft.insertBefore(nx, go); }
         var row2=el("div","tps-row"), more=el("button","tps-btn", it2.source==="gallery"? "🖼️ Add more" : "📷 Add another photo"); more.setAttribute("data-go","more");
@@ -423,5 +440,5 @@ function open(opts){
   return { close:close, setType:function(t){ if(TYPES[t]){ S.type=t; showType(); } } };
 }
 
-window.TJLProScan = { open:open, analyze:analyze, TYPES:TYPES, ORDER:ORDER, thresholds:TH, version:"2.9.33" };
+window.TJLProScan = { open:open, analyze:analyze, TYPES:TYPES, ORDER:ORDER, thresholds:TH, version:"2.9.39" };
 })();

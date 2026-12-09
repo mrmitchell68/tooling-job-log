@@ -940,7 +940,7 @@ body.crew-mode .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.9.38";
+var APP_VERSION = "2.9.39";
 // v2.9.9: the same code also runs the crew viewer (./crew/), view-only. CREW is set by crew/index.html before this script runs.
 var CREW = window.TJL_CREW===true;
 var ASSET = (typeof window.__TJL_ASSET_BASE==="string")? window.__TJL_ASSET_BASE : "";   // "../" in the crew viewer
@@ -6318,7 +6318,7 @@ function viewSettings(){
   h += '<div class="card" id="driveCard"><div class="sec-hd"><h2>Google Drive copy</h2></div><div class="card-bd"><p class="muted" id="driveCopyLine" style="margin-top:0"><b>'+esc(driveStatusLine())+'</b></p><p class="muted" id="driveSetupNote">'+(GOOGLE_CLIENT_ID
     ? 'Scans can be saved straight into <b>DCT / Building Material</b>. The first time, Google asks you to sign in. If this app cannot see that folder yet, choose <b>Building Material</b> once.'
     : 'Drive save needs a one-time Google setup. Until then, <b>Share to Google Drive</b> uses the Android share sheet so you can drop the scan in DCT / Building Material today.')+'</p>'+
-    '<label class="prefrow"><input type="checkbox" id="prefDriveCopy" data-meta-bool="driveCopy"'+(state.meta.driveCopy===false?'':' checked')+'><span>Send a Drive copy after each scan<small>'+(GOOGLE_CLIENT_ID?'Uploads the original into DCT / Building Material':'Shows Share to Google Drive after each scan (tap it, then DCT → Building Material)')+'</small></span></label></div></div>';
+    '<label class="prefrow"><input type="checkbox" id="prefDriveCopy" data-meta-bool="driveCopy"'+(state.meta.driveCopy===false?'':' checked')+'><span>Send a Drive copy after each scan<small>'+(GOOGLE_CLIENT_ID?'Uses an active Drive connection; otherwise tap Save a copy to Drive':'Shows Share to Google Drive after each scan (tap it, then DCT → Building Material)')+'</small></span></label></div></div>';
   h += crewCardHtml();
   h += '<div class="card"><div class="sec-hd"><h2>Backup</h2></div><div class="card-bd">';
   h += '<dl class="kvlist"><dt>Jobs</dt><dd>'+state.jobs.length+'</dd><dt>Templates</dt><dd>'+state.templates.length+'</dd><dt>Photos</dt><dd>'+photos+' ('+fmtBytes(bytes)+')</dd>'+(origN? '<dt>Kept originals</dt><dd>'+origN+' ('+fmtBytes(origB)+') <small class="faint">for Revert</small></dd>' : '')+'<dt>Last backup</dt><dd style="color:'+(lb && Date.now()-new Date(lb)<14*DAY?'var(--good)':'var(--danger)')+'">'+(lb? esc(fmtDate(lb))+' ('+esc(ago(lb))+')' : 'Never')+'</dd><dt>Storage</dt><dd id="storageInfo">…</dd></dl><div class="sp"></div>';
@@ -6429,7 +6429,7 @@ function renderModal(){
       (tpls.length? '<div class="sectitle">From a mold template</div>'+tpls.map(function(t){ return '<button data-act="useTemplate" data-id="'+esc(t.id)+'"><span class="ic">📑</span><span>'+esc(t.name)+'<small>'+esc(t.data.toolNumber||"")+' · '+esc(t.data.partName||"")+'</small></span></button>'; }).join("")+(state.templates.length>4?'<button data-act="go" data-hash="#/templates"><span class="ic">…</span><span>All templates</span></button>':'') : '')+
       '<div class="sectitle">Fill from a document</div>'+
       '<button data-act="proScan" data-new="1"><span class="ic">🎯</span><span>Guided scan<small>Pick sheet, TMC, Yizumi or robot pendant → framed camera → photo check</small></span></button>'+
-      '<button data-act="scanNew" data-kind="cam"><span class="ic">📷</span><span>Photo of process sheet<small>Camera → OCR → you review</small></span></button>'+
+      '<button data-act="scanNew" data-kind="cam"><span class="ic">📷</span><span>Photo of process sheet<small>Take the photo here, then review the results</small></span></button>'+
       '<button data-act="scanNew" data-kind="img"><span class="ic">🖼️</span><span>Image(s) from gallery</span></button>'+
       '<button data-act="scanNew" data-kind="files"><span class="ic">📁</span><span>From Google Drive / Files<small>Photos or PDFs saved in Drive</small></span></button>'+
       '<button data-act="scanNew" data-kind="pdf"><span class="ic">📄</span><span>PDF (all pages)</span></button>'+
@@ -8511,8 +8511,8 @@ function scanJob(){ var t=state.scanTarget; if(!t) return null; return t.newJob 
 function inAppScanCamera(target){
   var job=target.jobId && getJob(target.jobId), brand=job && job.machineType;
   loadProScan().then(function(){
-    if(state.scanTarget!==target || document.hidden) return;
-    if(window.TJLProScan.version!=="2.9.33") throw new Error("The scan camera update has not loaded yet");
+    if(state.scanTarget!==target) return;
+    if(window.TJLProScan.version!=="2.9.39") throw new Error("The scan camera update has not loaded yet");
     window.TJLProScan.open({startCamera:true,singleCapture:true,
       defaultType:target.smart && brand==="TMC" ? "tmc" : target.smart && brand==="Yizumi" ? "yizumi" : "sheet",
       context:job? [job.toolNumber,machText(job)].filter(Boolean).join(" · ") : "New job",
@@ -8542,6 +8542,7 @@ ACT.proScan = function(t){
   loadProScan().then(function(){
     window.TJLProScan.open({ defaultType: j && j.machineType==="TMC"? "tmc" : j && j.machineType==="Yizumi"? "yizumi" : "sheet",
       context: j? [j.toolNumber, machText(j)].filter(Boolean).join(" · ") : "New job",
+      onCancel:function(){ openModal({type:isNew?"newJob":"scanMenu"}); },
       onDone:function(files){ state.scanTarget = isNew? {newJob:newJob({status:"setup"})} : {jobId:jobId}; runScanFiles(files); } });
   }, function(){ showToast("Guided scan unavailable. Choose an existing photo or PDF from Gallery or Files.", {err:true,ms:6500}); openModal({type:isNew?"newJob":"scanMenu"}); });
 };
@@ -8765,19 +8766,19 @@ function scheduleAutoDriveCopy(files){
       if(asub.length) autoAlbumSave({files:asub, job:actx.job, modal:actx.modal});
     }
   }, 20);
-  // Android only opens the share sheet right after a tap, so without a direct Drive save the user taps Share to Google Drive.
+  // Never launch Google sign-in or a folder picker after a scan. Reuse a token only in this page session.
   if(!GOOGLE_CLIENT_ID) return;
   setTimeout(function(){
-    if(state.meta.driveCopy===false) return;
-    if(state.driveBusy) return;
+    if(state.meta.driveCopy===false || state.driveBusy || state.busy || navigator.onLine===false) return;
+    var folder=rememberedFolder(), token=scanDriveToken(scopeForRemembered());
+    if(!folder || !folder.id || !token) return;
     if(!state.modal || state.modal.type!=="review") return;
     if(driveAlreadyOffered(ids)) return;
     var ctx=currentScanCtx(); if(!ctx || !ctx.files.length) return;
     var subset=ctx.files.filter(function(f){ return ids.indexOf(f.id)>=0; });
     if(!subset.length) return;
     var sub={files:subset, job:ctx.job, modal:ctx.modal};
-    markDriveOffered(subset.map(function(f){ return f.id; }));
-    uploadScanFiles(sub);
+    uploadScanFiles(sub, {token:token, folder:folder});
   }, 40);
 }
 function driveBoxHtml(){
@@ -8790,7 +8791,7 @@ function driveBoxHtml(){
     : state.meta.driveCopy===false
     ? "Only these scan files are sent — not the rest of the job. They stay on this phone until you save or skip."
     : (GOOGLE_CLIENT_ID
-        ? "A copy is sent to DCT / Building Material. Only these scan files are sent — not the rest of the job. The originals stay on this phone."
+        ? "The originals stay on this phone. Tap Save a copy to Drive if it hasn’t already been sent to DCT / Building Material."
         : "Tap Share to Google Drive, then choose Google Drive → DCT → Building Material. Only these scan files are sent — not the rest of the job. They stay in this app if you cancel.");
   return '<div class="drivebox" id="driveBox"><div class="dlab" style="font-weight:800">Original scan file'+(state.modal.scanFiles.length>1?"s":"")+'</div><p>'+note+'</p>'+
     '<button class="btn primary block" id="driveSaveBtn" data-act="saveDrive"><span>'+label+'</span><small>'+sub+'</small></button>'+
@@ -8882,6 +8883,12 @@ function loadScriptOnce(src){
     if(!existing) document.head.appendChild(s);
   });
 }
+// In memory only. A background scan copy must never prompt for sign-in or a destination.
+var scanDriveSessions=Object.create(null);
+function scanDriveToken(scope){
+  var item=scanDriveSessions[scope];
+  return item && item.until>Date.now() ? item.token : null;
+}
 function requestDriveToken(scope){
   if(typeof window.__tjlDriveToken==="function"){
     return Promise.resolve().then(function(){ return window.__tjlDriveToken(scope); }).then(function(t){
@@ -8897,7 +8904,11 @@ function requestDriveToken(scope){
         client_id: GOOGLE_CLIENT_ID,
         scope: scope,
         callback: function(resp){
-          if(resp && resp.access_token) res(resp.access_token);
+          if(resp && resp.access_token){
+            var expires=Number(resp.expires_in);
+            if(Number.isFinite(expires) && expires>60) scanDriveSessions[scope]={token:resp.access_token,until:Date.now()+(expires-60)*1000};
+            res(resp.access_token);
+          }
           else { var e=new Error("Sign-in cancelled"); e.cancelled=true; rej(e); }
         },
         error_callback: function(){ var e=new Error("Sign-in cancelled"); e.cancelled=true; rej(e); }
@@ -9021,7 +9032,7 @@ function shareScanFiles(ctx, opts){
     });
   }).catch(function(e){ showToast((e && e.message) || "Couldn't read the scan file.", {err:true, ms:6000}); return false; });
 }
-function uploadScanFiles(ctx){
+function uploadScanFiles(ctx, silent){
   if(navigator.onLine===false){ showToast("You're offline. Connect to the internet to save a copy to Drive.", {err:true, ms:6000}); return; }
   state.driveBusy=true; state.driveAbort=false;
   state.driveAbortCtrl=(typeof AbortController==="function") ? new AbortController() : null;
@@ -9029,13 +9040,20 @@ function uploadScanFiles(ctx){
   var n=files.length;
   var auth={token:null};
   var scope=scopeForRemembered();
-  driveProgress("Signing in to Google…", 8);
-  requestDriveToken(scope).then(function(token){
-    if(state.driveAbort){ var e=new Error("cancelled"); e.cancelled=true; throw e; }
-    auth.token=token;
-    driveProgress("Checking the Building Material folder…", 15);
-    return resolveDriveFolder(auth, scope);
-  }).then(function(folder){
+  var folderP;
+  if(silent){
+    auth.token=silent.token;
+    folderP=Promise.resolve(silent.folder);
+  }else{
+    driveProgress("Signing in to Google…", 8);
+    folderP=requestDriveToken(scope).then(function(token){
+      if(state.driveAbort){ var e=new Error("cancelled"); e.cancelled=true; throw e; }
+      auth.token=token;
+      driveProgress("Checking the Building Material folder…", 15);
+      return resolveDriveFolder(auth, scope);
+    });
+  }
+  folderP.then(function(folder){
     if(state.driveAbort){ var e=new Error("cancelled"); e.cancelled=true; throw e; }
     return Promise.all(files.map(getScanBlob)).then(function(blobs){
       var links=[];
@@ -9044,7 +9062,7 @@ function uploadScanFiles(ctx){
         seq=seq.then(function(){
           if(state.driveAbort){ var e=new Error("cancelled"); e.cancelled=true; throw e; }
           var name=driveFileName(ctx.job, files[i], ctx.modal && ctx.modal.type==="review" ? ctx.modal : null);
-          driveProgress("Saving "+(i+1)+" of "+n+" to Drive…", Math.round(20+((i)/Math.max(1,n))*70));
+          if(!silent) driveProgress("Saving "+(i+1)+" of "+n+" to Drive…", Math.round(20+((i)/Math.max(1,n))*70));
           return driveUploadOne(auth.token, folder.id, name, blob).then(function(info){ links.push(info||{}); });
         });
       });
@@ -9053,11 +9071,17 @@ function uploadScanFiles(ctx){
   }).then(function(res){
     // Keep local originals: PDF upload / re-send / phone save still need them. "Save a copy" means copy, not move.
     markDriveOffered(files.map(function(f){ return f.id; }));
-    setBusy(null);
+    if(!silent) setBusy(null);
     var link=(res.links[0] && res.links[0].webViewLink) || ("https://drive.google.com/drive/folders/"+(res.folder && res.folder.id || DRIVE_FOLDER_HINT));
     showToast(n===1 ? "Saved a copy to Drive. Original still on this phone." : ("Saved "+n+" copies to Drive. Originals still on this phone."), {link:link, linkLabel:"OPEN", ms:9000});
     refreshDriveUi();
   }).catch(function(e){
+    if(silent){
+      delete scanDriveSessions[scope];
+      showToast("Drive copy not sent. The scan is still on this phone.", {err:true, ms:5500});
+      return;
+    }
+    delete scanDriveSessions[scope];
     setBusy(null);
     if(state.driveAbort || (e && e.name==="AbortError")){ showToast("Drive save cancelled. The scan files are still on this phone.", {err:true, ms:5500}); return; }
     if(e && e.cancelled){
