@@ -474,7 +474,7 @@ pre.raw{white-space:pre-wrap;font-size:12px;background:var(--surface-2);padding:
 .ps-id{border:2px solid #fff;border-radius:6px;padding:4px 8px;text-align:center;align-self:flex-start}
 .ps-id .k{font-size:8px;letter-spacing:.12em;font-weight:700;opacity:.85}
 .ps-id .v{font-family:'Barlow Condensed',sans-serif;font-size:20px;font-weight:700;letter-spacing:.06em}
-.ps-info{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid #c9d3dd}
+.ps-info{display:flex;border-bottom:1px solid #c9d3dd}.ps-info>div{flex:1;min-width:0}
 .ps-info div{padding:5px 8px;border-left:1px solid #c9d3dd}
 .ps-info div:first-child{border-left:0}
 .ps-info .k{font-size:8px;letter-spacing:.1em;text-transform:uppercase;color:#5a6b7b;font-weight:700}
@@ -544,8 +544,7 @@ pre.raw{white-space:pre-wrap;font-size:12px;background:var(--surface-2);padding:
 .rs-more .rs-other{grid-column:1/-1}
 .rs-morebody{display:flex;flex-direction:column;gap:.06in}
 .rs-bot{flex:1 0 auto;display:flex;gap:.06in;min-height:0}
-.rs-col{display:flex;flex-direction:column;gap:.06in;min-width:0}
-.rs-col.c1{width:35.5%}.rs-col.c2{width:32.5%}.rs-col.c3{flex:1}
+.rs-col{display:flex;flex:1;flex-direction:column;gap:.06in;min-width:0}
 .rs-box{border:1px solid #7f9cbf;display:flex;flex-direction:column;min-width:0}
 .rs-box.grow{flex:1 0 auto}
 .rs-box h5{margin:0;background:linear-gradient(180deg,#1659aa,#0b3a75);color:#fff;font-size:8.6px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:2.5px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -631,12 +630,9 @@ textarea.inp.dw-notes-inp{min-height:64px;font-size:16px}
 .dw-id u{text-decoration:none;border-bottom:1px solid #111;padding:0 3px;font-weight:700}
 .dw-well{flex:1 1 0;min-height:0;border:1.2px solid #0b3a75;background:#fff;position:relative;overflow:hidden}
 .dw-well img{position:absolute;left:4px;top:4px;width:calc(100% - 8px);height:calc(100% - 8px);object-fit:contain;display:block}
-.dw-notes{flex-shrink:0;border:1.2px solid #0b3a75;height:1.2in;display:flex;flex-direction:column;overflow:hidden}
+.dw-notes{flex-shrink:0;border:1.2px solid #0b3a75;display:flex;flex-direction:column}
 .dw-notes h4{margin:0;background:#0b3a75;color:#fff;font-size:8.6px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:3px 7px;line-height:1.2}
-.dw-ruled{flex:1;position:relative;overflow:hidden}
-.dw-ruled i{position:absolute;left:0;right:0;height:0;border-top:1px solid #c9d3dd}
-.dw-ruled i:nth-child(1){top:20px}.dw-ruled i:nth-child(2){top:38px}.dw-ruled i:nth-child(3){top:56px}.dw-ruled i:nth-child(4){top:74px}.dw-ruled i:nth-child(5){top:92px}
-.dw-ntxt{position:relative;font-size:10.5px;line-height:18px;padding:1px 7px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.dw-ntxt{font-size:10.5px;line-height:1.35;padding:4px 7px;white-space:pre-wrap;overflow-wrap:anywhere}
 .tv-blk.tv-dw{display:flex;flex-direction:column}
 .tv-dw .dw-body{padding:0}
 .dw-pswrap{margin-top:.25in}
@@ -944,7 +940,7 @@ body.crew-mode .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.9.37";
+var APP_VERSION = "2.9.38";
 // v2.9.9: the same code also runs the crew viewer (./crew/), view-only. CREW is set by crew/index.html before this script runs.
 var CREW = window.TJL_CREW===true;
 var ASSET = (typeof window.__TJL_ASSET_BASE==="string")? window.__TJL_ASSET_BASE : "";   // "../" in the crew viewer
@@ -5787,7 +5783,7 @@ function keySettings(j){
 }
 function viewSetup(){
   var j = curJob(); if(!j) return viewList();
-  var sp = stepProgress(j);
+  var sp = stepProgress(printJob(j));
   var h = topbar(backBtn("#/job/"+j.id,"Exit"), jobTitle(j)+(machText(j)?" · "+machText(j):""), "Setup mode"+(wakeLock?" · screen stays on":""), '<button class="iconbtn" data-act="cycleTheme" aria-label="Theme">'+themeIcon()+'</button>');
   if(sp.total) h += '<div class="bigprog"><div class="row"><span class="n">'+sp.done+' / '+sp.total+' steps</span><span class="pct">'+sp.pct+'%</span></div><div class="prog"><i style="width:'+sp.pct+'%"></i></div></div>';
   var ks = keySettings(j);
@@ -5795,8 +5791,8 @@ function viewSetup(){
   if(sp.total && sp.done===sp.total) h += '<div class="donecard">✅ Setup complete. Log the run, then reset for next time.</div>';
   var firstOpen = true, n=0;
   visSecs(j).forEach(function(s){
-    if(s.type!=="steps" || isPlainList(s)) return;
-    var items=(s.items||[]).filter(function(it){ return String(it.text||"").trim(); });
+    if(s.type!=="steps" || isPlainList(s) || omittedReportSection(s)) return;
+    var items=printSteps(s);
     if(!items.length) return;
     h += '<div class="card"><div class="sec-hd"><h2>'+esc(s.title)+'</h2></div>';
     items.forEach(function(it){
@@ -5839,10 +5835,30 @@ function viewLog(){
 }
 
 /* ---------- print sheet ---------- */
+// Filter at render time so existing jobs and templates keep their saved data.
+function printText(v){ return String(v==null?"":v).trim(); }
+function printPairs(pairs){ return pairs.filter(function(p){ return printText(p[1]); }); }
+function printFields(s){ return (s && s.fields||[]).filter(function(f){ return printText(f.value); }); }
+function printSteps(s){ return (s && s.items||[]).filter(function(i){ return printText(i.text); }); }
+function printRows(s){ return (s && s.rows||[]).filter(function(r){ return printText(r.desc)||printText(r.qty); }); }
+function omittedReportSection(s){ return /^(sign[\s-]*off|revision[\s-]*history)$/i.test(printText(s.title)); }
+function printJob(j){
+  j=vj(j);
+  return Object.assign({},j,{sections:(j.sections||[]).filter(function(s){ return !omittedReportSection(s); })});
+}
+function printListTable(rows,cls){
+  var hasQty=rows.some(function(r){ return printText(r.qty); });
+  return '<table'+(cls?' class="'+cls+'"':'')+'><thead><tr><th class="n">No.</th><th>Description</th>'+
+    (hasQty?'<th class="q">Qty.</th>':'')+'</tr></thead><tbody>'+rows.map(function(r,i){
+      var desc=printText(r.desc), qty=printText(r.qty);
+      return '<tr><td class="n">'+(i+1)+'</td>'+
+        (desc && qty? '<td>'+esc(desc)+'</td><td class="q">'+esc(qty)+'</td>' :
+          '<td'+(hasQty?' colspan="2"':'')+'>'+esc(desc||"Qty: "+qty)+'</td>')+'</tr>';
+    }).join("")+'</tbody></table>';
+}
 function printLayout(){ var v=state.meta.printLayout; return (v==="process"||v==="reference")? v : "traveler"; }
 function printSheetHtml(j, layout){ var l=layout||printLayout(); return l==="process" ? processSheetHtml(j) : l==="reference" ? refSheetHtml(j) : travelerSheetHtml(j); }
 /* ---------- v2.8.0: Manufacturing Traveler sheet (Allen's approved Sample C) — default print layout ---------- */
-function tvVal(j, key){ var h=pfield(j,key); return h? rsVal(h.f) : ""; }
 function tvHead(j, B, sub, slim){
   var doc='DCT-SPEC-'+esc(j.toolNumber||shortId(j)), pn=esc(j.partName||j.toolNumber||"Untitled part")+(j.example?' <span class="tv-ex">EXAMPLE</span>':''), ttl='MANUFACTURING TRAVELER'+(sub?' — '+esc(sub):'');
   if(slim) return '<table class="tv-hdr slim"><tr><td class="tv-co"><div class="co">'+esc(B.company||"")+'</div></td><td><div class="t">'+ttl+'</div><div class="pn">'+pn+'</div></td><td class="dv">'+doc+'<br>Page <span class="pgn"></span> of <span class="pgt"></span></td></tr></table>';
@@ -5863,36 +5879,43 @@ function tvMsRows(groups, side){
 var TV_MSHEAD='<tr><th>Parameter</th><th>Value(s)</th></tr>';
 var TV_CTX={};
 function travelerSheetHtml(j){
-  j=vj(j);   // v2.9.15: hidden sections never print
+  j=printJob(j);
   var B=getBrand(), msData=msPrintData(j), printed={}; TV_CTX={j:j,B:B};
-  function F(key){ var h=pfield(j,key); if(h && String(h.f.value||"").trim()) printed[h.f.id]=1; return h? rsVal(h.f) : ""; }
-  var pairs=[["Customer",esc(j.customer||"")],["Part Name",esc(j.partName||"")],["Part No.",esc(F("part_no"))],["Tool No.",esc(j.toolNumber||"")],
-    ["Description",esc(F("description"))],["Material",esc(F("material"))],["Color",esc(F("color"))],["Cavities",esc(F("cavities"))],
-    ["Part Wt.",esc(F("part_wt"))],["Shot Wt.",esc(F("shot_wt"))],["Avg. Cycle",esc(F("cycle"))],["Mach. Cycle",esc(F("mach_cycle"))],
-    ["Parts/Hr",esc(F("pph"))],["Machine",esc(F("machine")||j.press||"")],["Work Order",esc(F("work_order"))],["Date",esc(rsDate(F("date")))]];
-  var idRows=[]; for(var q=0;q<pairs.length;q+=2) idRows.push('<tr><td class="lb w">'+pairs[q][0]+'</td><td>'+pairs[q][1]+'</td><td class="lb w">'+pairs[q+1][0]+'</td><td>'+pairs[q+1][1]+'</td></tr>');
-  var rev=F("revision"), dt=rsDate(tvVal(j,"date"));
-  var h=tvBlk('1. PART / MOLD IDENTIFICATION', tvTbl("tv-id","",idRows,'<colgroup><col style="width:1.12in"><col><col style="width:1.12in"><col></colgroup>'), {np:1,full:1,sub:"",nosplit:1});
-  var mp=[]; MP_KEYS.forEach(function(k){ var hh=pfield(j,k); if(hh && String(hh.f.value||"").trim() && !printed[hh.f.id]){ printed[hh.f.id]=1; mp.push([hh.f.label||(DEF_BY_KEY[k]||{}).label||k, rsVal(hh.f)]); } });
-  var car=secByRole(j,"carton"); if(car) (car.fields||[]).forEach(function(f){ printed[f.id]=1; });
-  var other=[]; (j.sections||[]).forEach(function(s){ if(s.type!=="fields") return; (s.fields||[]).forEach(function(f){ if(printed[f.id] || !String(f.value||"").trim()) return; printed[f.id]=1; other.push([f.label||"Spec", rsVal(f)]); }); });
-  var kvT=function(list){ return tvTbl("",'',list.map(function(r){ return '<tr><td class="lb w2">'+esc(r[0])+'</td><td>'+esc(r[1])+'</td></tr>'; })); };
-  h+=tvBlk('2. MATERIAL &amp; PROCESS', mp.length? kvT(mp) : tvTbl("","",['<tr><td style="height:.3in"></td></tr>']));
-  if(other.length) h+=tvBlk('2b. OTHER SPECS', kvT(other));
-  var sup=secByRole(j,"supplies"), srows=sup? (sup.rows||[]).filter(function(r){ return String(r.desc||"").trim()||String(r.qty||"").trim(); }) : [];
-  h+=tvBlk('3. '+esc(((sup&&sup.title)||ROLE_TITLES.supplies).toUpperCase()), tvTbl("",'<tr><th class="n">No.</th><th>Description</th><th class="q">Qty.</th><th class="q">Issued</th></tr>',(srows.length? srows : [{},{},{}]).map(function(r,i){ return '<tr><td class="n">'+(i+1)+'</td><td>'+esc(r.desc||"")+'</td><td class="q">'+esc(r.qty||"")+'</td><td></td></tr>'; })));
-  function items(sec){ return sec? (sec.items||[]).filter(function(it){ return String(it.text||"").trim(); }) : []; }
-  var ins=secByRole(j,"instructions");
-  var insI=items(ins);
-  h+=tvBlk('4. '+esc(((ins&&ins.title)||ROLE_TITLES.instructions).toUpperCase()), tvTbl("",'<tr><th class="n">#</th><th>Step</th><th class="q">Init.</th></tr>',(insI.length? insI:[{text:""}]).map(function(it,i){ return '<tr><td class="n">'+(i+1)+'</td><td>'+esc(it.text)+'</td><td></td></tr>'; })));
-  h+=tvBlk('5. '+esc(((car&&car.title)||ROLE_TITLES.carton).toUpperCase()), tvTbl("","",(car? (car.fields||[]) : []).map(function(f){ return '<tr><td class="lb w2">'+esc(f.label)+'</td><td>'+esc(rsVal(f))+'</td></tr>'; })), {nosplit:1});
-  var bn=6; (j.sections||[]).forEach(function(s){ if(s.role) return;
-    if(s.type==="notes" && String(s.text||"").trim()){ h+=tvBlk((bn++)+'. '+esc(String(s.title||"Notes").toUpperCase()), tvTbl("","",String(s.text).split(/\n/).map(function(n){ return '<tr><td class="pre">'+esc(n)+'</td></tr>'; }))); }
-    else if(s.type==="table"){ var tr=(s.rows||[]).filter(function(r){ return String(r.desc||"").trim()||String(r.qty||"").trim(); }); if(tr.length) h+=tvBlk((bn++)+'. '+esc(String(s.title).toUpperCase()), tvTbl("",'<tr><th class="n">No.</th><th>Description</th><th class="q">Qty.</th></tr>',tr.map(function(r,i){ return '<tr><td class="n">'+(i+1)+'</td><td>'+esc(r.desc)+'</td><td class="q">'+esc(r.qty)+'</td></tr>'; }))); }
-    else if(s.type==="steps"){ var it=items(s); if(it.length && !isStockSteps(s)) h+=tvBlk((bn++)+'. '+esc(String(s.title).toUpperCase()), tvTbl("","",it.map(function(x,i){ return '<tr><td class="n">'+(i+1)+'</td><td>'+esc(x.text)+'</td></tr>'; }))); }
+  function F(key){ var h=pfield(j,key); if(h && printText(h.f.value)) printed[h.f.id]=1; return h? rsVal(h.f) : ""; }
+  var pairs=printPairs([["Customer",j.customer],["Part Name",j.partName],["Part No.",F("part_no")],["Tool No.",j.toolNumber],
+    ["Description",F("description")],["Material",F("material")],["Color",F("color")],["Cavities",F("cavities")],
+    ["Part Wt.",F("part_wt")],["Shot Wt.",F("shot_wt")],["Avg. Cycle",F("cycle")],["Mach. Cycle",F("mach_cycle")],
+    ["Parts/Hr",F("pph")],["Machine",F("machine")||j.press],["Work Order",F("work_order")],["Date",rsDate(F("date"))],["Revision",F("revision")]]);
+  var h="", bn=1, idRows=[];
+  for(var q=0;q<pairs.length;q+=2){
+    var x=pairs[q], y=pairs[q+1];
+    idRows.push('<tr><td class="lb w">'+esc(x[0])+'</td><td'+(y?'':' colspan="3"')+'>'+esc(x[1])+'</td>'+
+      (y?'<td class="lb w">'+esc(y[0])+'</td><td>'+esc(y[1])+'</td>':'')+'</tr>');
+  }
+  if(idRows.length) h+=tvBlk((bn++)+'. PART / MOLD IDENTIFICATION',tvTbl("tv-id","",idRows,'<colgroup><col style="width:1.12in"><col><col style="width:1.12in"><col></colgroup>'),{np:1,full:1,sub:"",nosplit:1});
+  var mp=[]; MP_KEYS.forEach(function(k){ var hh=pfield(j,k); if(hh && printText(hh.f.value) && !printed[hh.f.id]){ printed[hh.f.id]=1; mp.push([hh.f.label||(DEF_BY_KEY[k]||{}).label||k,rsVal(hh.f)]); } });
+  var car=secByRole(j,"carton"), cf=printFields(car);
+  cf.forEach(function(f){ printed[f.id]=1; });
+  var other=[]; (j.sections||[]).forEach(function(s){ if(s.type!=="fields") return; printFields(s).forEach(function(f){
+    if(printed[f.id]) return; printed[f.id]=1; other.push([f.label||"Spec",rsVal(f)]);
+  }); });
+  var kvT=function(list){ return tvTbl("",'',list.map(function(r){ return '<tr><td class="lb w2">'+esc(r[0])+'</td><td class="pre">'+esc(r[1])+'</td></tr>'; })); };
+  if(mp.length) h+=tvBlk((bn++)+'. MATERIAL &amp; PROCESS',kvT(mp));
+  if(other.length) h+=tvBlk((bn++)+'. OTHER SPECS',kvT(other));
+  var sup=secByRole(j,"supplies"), srows=printRows(sup);
+  if(srows.length) h+=tvBlk((bn++)+'. '+esc(sup.title.toUpperCase()),printListTable(srows));
+  var ins=secByRole(j,"instructions"), insI=printSteps(ins);
+  if(insI.length) h+=tvBlk((bn++)+'. '+esc(ins.title.toUpperCase()),tvTbl("",'<tr><th class="n">#</th><th>Step</th></tr>',insI.map(function(it,i){
+    return '<tr><td class="n">'+(i+1)+'</td><td>'+esc(it.text)+'</td></tr>';
+  })));
+  if(cf.length) h+=tvBlk((bn++)+'. '+esc(car.title.toUpperCase()),kvT(cf.map(function(f){ return [f.label,rsVal(f)]; })),{nosplit:1});
+  j.sections.forEach(function(s){
+    if(s.role) return;
+    var title=esc(String(s.title||"Notes").toUpperCase());
+    if(s.type==="notes" && printText(s.text)){ h+=tvBlk((bn++)+'. '+title,tvTbl("","",printText(s.text).split(/\n/).map(function(n){ return '<tr><td class="pre">'+esc(n)+'</td></tr>'; }))); }
+    else if(s.type==="table"){ var tr=printRows(s); if(tr.length) h+=tvBlk((bn++)+'. '+title,printListTable(tr)); }
+    else if(s.type==="steps"){ var it=printSteps(s); if(it.length && !isStockSteps(s)) h+=tvBlk((bn++)+'. '+title,tvTbl("","",it.map(function(x,i){ return '<tr><td class="n">'+(i+1)+'</td><td>'+esc(x.text)+'</td></tr>'; }))); }
   });
-  h+=tvBlk((bn++)+'. SIGN-OFF', tvTbl("sg",'<tr><th>Role</th><th>Name</th><th>Signature</th><th>Date</th></tr>',['Setup','First-piece QC','Supervisor'].map(function(r){ return '<tr><td>'+r+'</td><td></td><td></td><td></td></tr>'; })), {nosplit:1});
-  h+=tvBlk((bn++)+'. REVISION HISTORY', tvTbl("sg",'<tr><th>Rev</th><th>Description</th><th>By</th><th>Date</th></tr>',['<tr><td>'+esc(rev)+'</td><td>'+(rev?'Current release':'')+'</td><td></td><td>'+esc(rev? dt : "")+'</td></tr>','<tr><td></td><td></td><td></td><td></td></tr>','<tr><td></td><td></td><td></td><td></td></tr>']), {nosplit:1});
   if(dwHas(j)) h+=dwTvBlocks(j);   // v2.9.8 mold drawings, one page each
   if(msData){
     var msFirst={np:1,full:1,sub:"MACHINE SETTINGS"};
@@ -5958,6 +5981,7 @@ function tvPaginate(inner){
   }
   blocks.forEach(function(b){ work.removeChild(b); place(b); });
   pgPlan(j).forEach(function(page){ sub=page.title.toUpperCase(); newPage(); cur.body.innerHTML=pgBody(page); });
+  if(!pages.length) newPage(); // an otherwise empty job still exports its title and footer
   var npg=pages.length;
   pages.forEach(function(P, i){
     P.el.querySelector(".pgn").textContent=i+1; P.el.querySelector(".pgt").textContent=npg; });
@@ -6026,9 +6050,10 @@ function pgPlan(j){
 }
 function pgBody(page){
   return '<div class="pg-content">'+page.groups.map(function(g){
-    return '<section class="pg-group"><h3>'+esc(g.title)+'</h3><div class="pg-grid" style="--pg-cols:'+page.cols+'">'+g.photos.map(function(p,i){
-      var label=p.label||("Photo "+(g.start+i+1));
-      return '<figure class="pg-photo"><div class="pg-frame"><img data-pid="'+esc(p.id)+'" alt=""></div><figcaption>'+esc(label)+'</figcaption></figure>';
+    return '<section class="pg-group"><h3>'+esc(g.title)+'</h3><div class="pg-grid" style="--pg-cols:'+page.cols+'">'+g.photos.map(function(p){
+      var label=printText(p.label);
+      return '<figure class="pg-photo"><div class="pg-frame"><img data-pid="'+esc(p.id)+'" alt=""></div>'+
+        (label?'<figcaption>'+esc(label)+'</figcaption>':'')+'</figure>';
     }).join("")+'</div></section>';
   }).join("")+'</div>';
 }
@@ -6045,7 +6070,7 @@ function pgProcessPages(j){
 }
 function rsUnit(u){ return ({"s":"seconds","lb":"lbs"})[u] || u; }
 function rsVal(f){
-  if(!f) return ""; var v=String(f.value||"").trim(); if(!v) return "";
+  if(!f) return ""; var v=printText(f.value); if(!v) return "";
   if(!f.unit) return v;
   var m=v.match(/^(-?[\d.,]+)(.*)$/); var u=rsUnit(f.unit);
   return m ? m[1]+" "+u+m[2] : v+" "+u;
@@ -6067,7 +6092,7 @@ var MP_KEYS = ["grade","colorant","ldr","regrind","dryer","clamp","shot_size","b
 function isStockSteps(s){ var it=(s.items||[]).filter(function(i){ return String(i.text||"").trim(); }).map(function(i){ return i.text.trim(); }); return it.length===DEFAULT_STEPS.length && it.every(function(t,i){ return t===DEFAULT_STEPS[i]; }); }
 function rsKv(label, f){ if(f && f.unit) label=String(label).replace(/\s*(\([^)]*\)|\[[^\]]*\]|%)\s*$/,""); return '<span><b>'+esc(label)+':</b> '+esc(rsVal(f))+'</span>'; }
 function refSheetHtml(j){
-  j=vj(j);   // v2.9.15: hidden sections never print
+  j=printJob(j);
   var B=getBrand(), photoPages=pgPlan(j);
   var msData=msPrintData(j), slOn=slHas(j), rbOn=slOn && rbHas(j), dwN=dwPagesN(j), pages=1+dwN+photoPages.length+(msData?1:0)+slPagesN(j);
   var title = j.partName || j.toolNumber || "Untitled part", tl=title.length;
@@ -6075,7 +6100,7 @@ function refSheetHtml(j){
   var ex = j.example? '<span class="rs-ex">EXAMPLE</span>' : '';
   var hd = '<div class="rs-hd">'+rsBrandHtml(B)+'<div class="rs-title"><div class="rs-t1">MOLD / JOB REFERENCE SHEET'+ex+'</div><div class="rs-t2" style="font-size:'+tsize+'px">'+esc(title)+'</div>'+(String(B.subline||"").trim()?'<div class="rs-t3">'+esc(B.subline)+'</div>':'')+'</div><div class="rs-slogan">'+esc(B.slogan||"")+'</div></div>';
   var printed = {}; // field ids already on the sheet
-  function fld(key){ var h=pfield(j,key); if(h && String(h.f.value||"").trim()) printed[h.f.id]=1; return h? h.f : null; }
+  function fld(key){ var h=pfield(j,key); if(h && printText(h.f.value)) printed[h.f.id]=1; return h? h.f : null; }
   // column 1: part info (fixed template rows, then extra part-info fields)
   var pi = secByRole(j,"partinfo");
   var rows = [["Customer", j.customer],["Part Name", j.partName],["Part Number", rsVal(fld("part_no"))],["Description", rsVal(fld("description"))],
@@ -6083,22 +6108,19 @@ function refSheetHtml(j){
     ["Shot Weight", rsVal(fld("shot_wt"))],["Avg. Cycle Time", rsVal(fld("cycle"))],["Machine Cycle Time", rsVal(fld("mach_cycle"))],["Parts Per Hour", rsVal(fld("pph"))],
     ["Machine", rsVal(fld("machine")) || j.press],["Tool Number", j.toolNumber],["Work Order", rsVal(fld("work_order"))],["Date", rsDate(rsVal(fld("date")))],["Revision", rsVal(fld("revision"))]];
   var known={}; PARTINFO_DEFS.concat(SPEC_DEFS).forEach(function(d){ known[d[2]]=1; });
-  if(pi) (pi.fields||[]).forEach(function(f){ if(!known[f.key] && !printed[f.id] && !(f.key && printed[(bestField(j,f.key)||{f:{}}).f.id])){ rows.push([f.label, rsVal(f)]); if(String(f.value||"").trim()) printed[f.id]=1; } });
-  var c1 = '<div class="rs-box grow"><h5>'+esc((pi&&pi.title)||ROLE_TITLES.partinfo)+'</h5><table class="rs-kv">'+rows.map(function(r){ return '<tr><td class="k">'+esc(r[0])+':</td><td>'+esc(r[1]||"")+'</td></tr>'; }).join("")+'</table></div>';
-  // column 2: supplies, carton, packaging
-  var sup=secByRole(j,"supplies"), car=secByRole(j,"carton");
-  var srows = sup? (sup.rows||[]).filter(function(r){ return String(r.desc||"").trim() || String(r.qty||"").trim(); }) : [];
-  var c2 = '';
-  if(sup) c2 += '<div class="rs-box"><h5>'+esc(sup.title)+'</h5><table class="rs-sup"><tr><th class="n">No.</th><th>Description</th><th class="q">Qty.</th></tr>'+(srows.length? srows.map(function(r,i){ return '<tr><td class="n">'+(i+1)+'</td><td>'+esc(r.desc)+'</td><td class="q">'+esc(r.qty)+'</td></tr>'; }).join("") : '<tr><td class="n">1</td><td></td><td></td></tr><tr><td class="n">2</td><td></td><td></td></tr><tr><td class="n">3</td><td></td><td></td></tr>')+'</table></div>';
-  if(car){ (car.fields||[]).forEach(function(f){ printed[f.id]=1; }); c2 += '<div class="rs-box"><h5>'+esc(car.title)+'</h5><table class="rs-kv">'+(car.fields||[]).map(function(f){ return '<tr><td class="k">'+esc(f.label)+':</td><td>'+esc(rsVal(f))+'</td></tr>'; }).join("")+'</table></div>'; }
-  // column 3: instructions
-  var ins=secByRole(j,"instructions");
-  function items(sec){ return sec? (sec.items||[]).filter(function(it){ return String(it.text||"").trim(); }) : []; }
-  var c3 = '';
-  if(ins) c3 += '<div class="rs-box grow"><h5>'+esc(ins.title)+'</h5><ol class="rs-ol">'+items(ins).map(function(it){ return '<li>'+esc(it.text)+'</li>'; }).join("")+'</ol></div>';
+  if(pi) (pi.fields||[]).forEach(function(f){ if(!known[f.key] && !printed[f.id] && !(f.key && printed[(bestField(j,f.key)||{f:{}}).f.id])){ rows.push([f.label, rsVal(f)]); if(printText(f.value)) printed[f.id]=1; } });
+  rows=printPairs(rows);
+  var kvRows=function(list){ return '<table class="rs-kv">'+list.map(function(r){ return '<tr><td class="k">'+esc(r[0])+':</td><td>'+esc(r[1])+'</td></tr>'; }).join("")+'</table>'; };
+  var c1=rows.length? '<div class="rs-box"><h5>'+esc((pi&&pi.title)||ROLE_TITLES.partinfo)+'</h5>'+kvRows(rows)+'</div>' : '';
+  var sup=secByRole(j,"supplies"), car=secByRole(j,"carton"), srows=printRows(sup), cf=printFields(car);
+  var c2=srows.length? '<div class="rs-box"><h5>'+esc(sup.title)+'</h5>'+printListTable(srows,"rs-sup")+'</div>' : '';
+  cf.forEach(function(f){ printed[f.id]=1; });
+  if(cf.length) c2+='<div class="rs-box"><h5>'+esc(car.title)+'</h5>'+kvRows(cf.map(function(f){ return [f.label,rsVal(f)]; }))+'</div>';
+  var ins=secByRole(j,"instructions"), it=printSteps(ins);
+  var c3=it.length? '<div class="rs-box"><h5>'+esc(ins.title)+'</h5><ol class="rs-ol">'+it.map(function(x){ return '<li>'+esc(x.text)+'</li>'; }).join("")+'</ol></div>' : '';
   // material & process strip (compact, only filled values)
   var pv=[];
-  MP_KEYS.forEach(function(k){ var h=pfield(j,k); if(h && String(h.f.value||"").trim() && !printed[h.f.id]){ printed[h.f.id]=1; pv.push(rsKv(h.f.label || DEF_BY_KEY[k].label, h.f)); } });
+  MP_KEYS.forEach(function(k){ var h=pfield(j,k); if(h && printText(h.f.value) && !printed[h.f.id]){ printed[h.f.id]=1; pv.push(rsKv(h.f.label || DEF_BY_KEY[k].label, h.f)); } });
   var proc = pv.length ? '<div class="rs-proc" data-mv="proc"><h5>MATERIAL &amp; PROCESS</h5><div class="pv">'+pv.join("")+'</div></div>' : '';
   // everything else that has a value: other specs + custom sections (so nothing entered silently fails to print)
   var seen={}; // hide exact duplicates of values already printed (same meaning + same value)
@@ -6107,7 +6129,7 @@ function refSheetHtml(j){
   (j.sections||[]).forEach(function(s){
     if(s.type==="fields"){
       (s.fields||[]).forEach(function(f){
-        if(printed[f.id] || !String(f.value||"").trim()) return;
+        if(printed[f.id] || !printText(f.value)) return;
         var d=f.key? DEF_BY_KEY[f.key] : defForLabel(f.label), sig=(d? d.key : normKey(f.label))+"|"+normKey(f.value);
         if(seen[sig]) return; seen[sig]=1;
         other.push(rsKv(f.label || (d&&d.label) || "Spec", f));
@@ -6115,14 +6137,15 @@ function refSheetHtml(j){
       return;
     }
     if(s.role) return;
-    if(s.type==="notes" && String(s.text||"").trim()) blocks.push('<div class="rs-box"><h5>'+esc(s.title||"Notes")+'</h5><div class="rs-txt">'+esc(s.text)+'</div></div>');
-    else if(s.type==="table"){ var tr=(s.rows||[]).filter(function(r){ return String(r.desc||"").trim() || String(r.qty||"").trim(); }); if(tr.length) blocks.push('<div class="rs-box"><h5>'+esc(s.title)+'</h5><table class="rs-sup"><tr><th class="n">No.</th><th>Description</th><th class="q">Qty.</th></tr>'+tr.map(function(r,i){ return '<tr><td class="n">'+(i+1)+'</td><td>'+esc(r.desc)+'</td><td class="q">'+esc(r.qty)+'</td></tr>'; }).join("")+'</table></div>'); }
-    else if(s.type==="steps"){ var it=items(s); if(it.length && !isStockSteps(s)) blocks.push('<div class="rs-box"><h5>'+esc(s.title)+'</h5>'+(s.style==="bullets"? '<ul class="rs-ul">' : '<ol class="rs-ol">')+it.map(function(x){ return '<li>'+esc(x.text)+'</li>'; }).join("")+(s.style==="bullets"? '</ul>' : '</ol>')+'</div>'); }
+    if(s.type==="notes" && printText(s.text)) blocks.push('<div class="rs-box"><h5>'+esc(s.title||"Notes")+'</h5><div class="rs-txt">'+esc(s.text)+'</div></div>');
+    else if(s.type==="table"){ var tr=printRows(s); if(tr.length) blocks.push('<div class="rs-box"><h5>'+esc(s.title)+'</h5>'+printListTable(tr,"rs-sup")+'</div>'); }
+    else if(s.type==="steps"){ var it=printSteps(s); if(it.length && !isStockSteps(s)) blocks.push('<div class="rs-box"><h5>'+esc(s.title)+'</h5>'+(s.style==="bullets"? '<ul class="rs-ul">' : '<ol class="rs-ol">')+it.map(function(x){ return '<li>'+esc(x.text)+'</li>'; }).join("")+(s.style==="bullets"? '</ul>' : '</ol>')+'</div>'); }
   });
   if(other.length) blocks.unshift('<div class="rs-proc rs-other"><h5>OTHER SPECS</h5><div class="pv">'+other.join("")+'</div></div>');
   var more = blocks.length ? '<div class="rs-more" data-mv="more">'+blocks.join("")+'</div>' : '';
+  var cols=[c1,c2,c3].filter(Boolean).map(function(c){ return '<div class="rs-col">'+c+'</div>'; }).join("");
   var out = '<div class="rs-pages"><div class="rs-page first">'+hd+proc+
-    '<div class="rs-bot"><div class="rs-col c1">'+c1+'</div><div class="rs-col c2">'+c2+'</div><div class="rs-col c3">'+c3+'</div></div>'+more+rsFooter(B, j, 1, pages)+'</div>';
+    (cols?'<div class="rs-bot">'+cols+'</div>':'')+more+rsFooter(B, j, 1, pages)+'</div>';
   // overflow page: fitSheet moves "other specs"/custom sections (and if needed the process strip) here when page 1 is full
   var chd = function(t, gallery){ return '<div class="rs-hd small">'+rsBrandHtml(B, true)+'<div class="rs-title"><div class="rs-t1">'+ (gallery?'':'MOLD / JOB REFERENCE SHEET — ')+t+ex+'</div><div class="rs-t2" style="font-size:'+Math.min(tsize,20)+'px">'+esc(title)+'</div></div><div class="rs-slogan">'+esc(B.slogan||"")+'</div></div>'; };
   if(dwN) out += dwRsPages(j, chd, B, 2, pages);   // v2.9.8 mold drawings right after the reference page
@@ -6147,16 +6170,16 @@ function fitSheet(){
     var inch=96, bot=p1.querySelector(".rs-bot"), ft=p1.querySelector(".rs-ft");
     if(mp){ // undo an earlier move
       var body=mp.querySelector(".rs-morebody");
-      Array.prototype.slice.call(body.children).forEach(function(el){ p1.insertBefore(el, el.getAttribute("data-mv")==="proc" ? bot : ft); });
+      Array.prototype.slice.call(body.children).forEach(function(el){ p1.insertBefore(el, el.getAttribute("data-mv")==="proc" ? (bot||ft) : ft); });
       mp.remove(); mp=null;
     }
     var needMore = function(){ if(!mp && tpl){ mp=tpl.content.firstElementChild.cloneNode(true); p1.parentNode.insertBefore(mp, p1.nextSibling); } return mp; };
     var over = function(){
-      bot.style.flexGrow="0";
+      if(bot) bot.style.flexGrow="0";
       var gap=parseFloat(getComputedStyle(p1).rowGap)||0, sum=0, kids=p1.children;
       for(var i=0;i<kids.length;i++) sum+=kids[i].offsetHeight;
       sum += gap*(kids.length-1);
-      bot.style.flexGrow="";
+      if(bot) bot.style.flexGrow="";
       return sum - RS.pageH*inch;
     };
     var o = over();
@@ -6175,43 +6198,38 @@ function fitSheet(){
   else wrap.style.height="";
 }
 function processSheetHtml(j){
-  j=vj(j);   // v2.9.15: hidden sections never print
+  j=printJob(j);
   // Process sheet = settings-focused (old layout). Supplies / packaging / instructions / QC live on the Reference sheet.
   var REF_ONLY = {supplies:1, carton:1, packaging:1, instructions:1, quality:1};
   var secs = j.sections.map(function(s){
     if(REF_ONLY[s.role]) return '';
-    if(s.role==="partinfo"){
-      var pf=(s.fields||[]).filter(function(f){ return String(f.value||"").trim(); });
-      if(!pf.length) return '';
-      return '<div class="ps-sec"><h4>'+esc(s.title)+'</h4><table>'+pf.map(function(f){ return '<tr><td class="k">'+esc(f.label)+'</td><td class="v">'+esc(f.value)+(f.unit?' '+esc(f.unit):'')+'</td></tr>'; }).join("")+'</table></div>';
-    }
-    if(s.type==="table"){
-      var tr=(s.rows||[]).filter(function(r){ return String(r.desc||"").trim(); });
-      if(!tr.length) return '';
-      return '<div class="ps-sec"><h4>'+esc(s.title)+'</h4><table>'+tr.map(function(r,i){ return '<tr><td class="k">'+(i+1)+'. '+esc(r.desc)+'</td><td class="v">'+esc(r.qty||"")+'</td></tr>'; }).join("")+'</table></div>';
-    }
-    if(s.type==="steps" && isPlainList(s)){
-      var li=(s.items||[]).filter(function(i){ return String(i.text||"").trim(); });
-      if(!li.length) return '';
-      return '<div class="ps-sec"><h4>'+esc(s.title)+'</h4><div class="nt">'+li.map(function(it,i){ return (s.style==="bullets"?"• ":(i+1)+". ")+esc(it.text); }).join("\n")+'</div></div>';
-    }
+    function section(body){ return body? '<div class="ps-sec"><h4>'+esc(s.title)+'</h4>'+body+'</div>' : ''; }
     if(s.type==="fields"){
-      var rows=(s.fields||[]).map(function(f){ return '<tr><td class="k">'+esc(f.label)+'</td><td class="v">'+(f.value? esc(f.value)+(f.unit?' '+esc(f.unit):'') : '<span style="color:#aab">—</span>')+'</td></tr>'; }).join("");
-      return '<div class="ps-sec"><h4>'+esc(s.title)+'</h4><table>'+rows+'</table></div>';
+      var f=printFields(s);
+      return section(f.length?'<table>'+f.map(function(field){
+        return '<tr><td class="k">'+esc(field.label)+'</td><td class="v">'+esc(rsVal(field))+'</td></tr>';
+      }).join("")+'</table>':'');
     }
+    if(s.type==="table"){ var tr=printRows(s); return section(tr.length?printListTable(tr):''); }
     if(s.type==="steps"){
-      return '<div class="ps-sec"><h4>'+esc(s.title)+'</h4><ol>'+(s.items||[]).filter(function(i){ return String(i.text||"").trim(); }).map(function(it,i){ return '<li><span class="b"></span><span>'+(i+1)+'. '+esc(it.text)+'</span></li>'; }).join("")+'</ol></div>';
+      var it=printSteps(s); if(!it.length) return '';
+      if(isPlainList(s)) return section('<div class="nt">'+it.map(function(x,i){ return (s.style==="bullets"?"• ":(i+1)+". ")+esc(x.text); }).join("\n")+'</div>');
+      return section('<ol>'+it.map(function(x,i){ return '<li><span class="b"></span><span>'+(i+1)+'. '+esc(x.text)+'</span></li>'; }).join("")+'</ol>');
     }
-    return s.text ? '<div class="ps-sec"><h4>'+esc(s.title)+'</h4><div class="nt">'+esc(s.text)+'</div></div>' : '';
+    return section(printText(s.text)?'<div class="nt">'+esc(s.text)+'</div>':'');
   }).join("");
-  var log = (j.runLog||[]).slice().sort(function(a,b){ return (b.date||"").localeCompare(a.date||""); }).slice(0,3);
+  var info=printPairs([["Customer",j.customer],["Press",j.press],["Status",j.status?statusLabel(j.status):""],["Updated",j.updatedAt?fmtDate(j.updatedAt):""]]);
+  var runs=(j.runLog||[]).slice().sort(function(a,b){ return (b.date||"").localeCompare(a.date||""); }).map(function(e){
+    return printPairs([["Date",e.date],["Operator",e.operator],["Change",e.change],["Cycle",printText(e.cycle)?e.cycle+" s":""],["Issues",e.issues]]);
+  }).filter(function(p){ return p.length; }).slice(0,3);
   var msData=msPrintData(j);
   return '<div class="ps">'+
-    '<div class="ps-hd"><div class="l"><div class="ey">TOOLING JOB SHEET'+(j.example?' <span class="ps-ex">EXAMPLE</span>':'')+'</div><div class="tn">'+esc(j.toolNumber||"No tool #")+'</div><div class="pn">'+esc(j.partName||"")+'</div></div>'+
-    '<div class="ps-id"><div class="k">JOB ID</div><div class="v">'+esc(shortId(j))+'</div></div></div>'+
-    '<div class="ps-info"><div><div class="k">Customer</div><div class="v">'+esc(j.customer||"—")+'</div></div><div><div class="k">Press</div><div class="v">'+esc(j.press||"—")+'</div></div><div><div class="k">Status</div><div class="v">'+esc(statusLabel(j.status))+'</div></div><div><div class="k">Updated</div><div class="v">'+esc(fmtDate(j.updatedAt))+'</div></div></div>'+
-    '<div class="ps-body">'+secs+'</div>'+(msData? '<div class="ps-sec ps-ms"><h4>Machine settings</h4>'+msSheetBlock(msData)+'</div>' : '')+(slHas(j)? '<div class="ps-sec ps-sl"><h4>Settings report</h4>'+slSheetBlock(j)+rbSheetBlock(j, true)+'</div>' : '')+
-    (log.length? '<div class="ps-log"><div class="ps-sec"><h4>Recent runs</h4></div><table><tr><th>Date</th><th>Operator</th><th>Change</th><th>Cycle</th><th>Issues</th></tr>'+log.map(function(e){ return '<tr><td>'+esc(e.date)+'</td><td>'+esc(e.operator)+'</td><td>'+esc(e.change)+'</td><td>'+esc(e.cycle? e.cycle+' s':'')+'</td><td>'+esc(e.issues)+'</td></tr>'; }).join("")+'</table></div>' : '')+
+    '<div class="ps-hd"><div class="l"><div class="ey">TOOLING JOB SHEET'+(j.example?' <span class="ps-ex">EXAMPLE</span>':'')+'</div>'+
+    (printText(j.toolNumber)? '<div class="tn">'+esc(j.toolNumber)+'</div>':'')+(printText(j.partName)? '<div class="pn">'+esc(j.partName)+'</div>':'')+'</div>'+
+    '<div class="ps-id"><div class="k">JOB ID</div><div class="v">'+esc(shortId(j))+'</div></div>'+
+    (info.length? '<div class="ps-info">'+info.map(function(p){ return '<div><div class="k">'+esc(p[0])+'</div><div class="v">'+esc(p[1])+'</div></div>'; }).join("")+'</div>' : '')+
+    (secs? '<div class="ps-body">'+secs+'</div>' : '')+(msData? '<div class="ps-sec ps-ms"><h4>Machine settings</h4>'+msSheetBlock(msData)+'</div>' : '')+(slHas(j)? '<div class="ps-sec ps-sl"><h4>Settings report</h4>'+slSheetBlock(j)+rbSheetBlock(j, true)+'</div>' : '')+
+    (runs.length? '<div class="ps-log"><div class="ps-sec"><h4>Recent runs</h4></div><table><tbody>'+runs.map(function(pairs){ return '<tr><td>'+pairs.map(function(p){ return '<b>'+esc(p[0])+':</b> '+esc(p[1]); }).join(" · ")+'</td></tr>'; }).join("")+'</tbody></table></div>' : '')+
     '<div class="ps-ft"><span>Tooling Job Log · '+esc(shortId(j))+'</span><span>Printed '+esc(fmtDate(nowIso()))+' — verify against the current process before running</span></div></div>'+dwPsHtml(j)+pgProcessPages(j);
 }
 function viewPrint(){
@@ -6221,7 +6239,7 @@ function viewPrint(){
   if(CREW) h += crewTabs(j, "print");
   h += '<div class="seg no-print" style="grid-template-columns:1fr 1fr 1fr;margin-top:12px" role="tablist" aria-label="Sheet layout"><button class="active'+(lay==="traveler"?' sel':'')+'" data-act="setLayout" data-v="traveler" role="tab" aria-selected="'+(lay==="traveler")+'">🧾 Traveler</button><button class="active'+(lay==="reference"?' sel':'')+'" data-act="setLayout" data-v="reference" role="tab" aria-selected="'+(lay==="reference")+'">📋 Reference sheet</button><button class="active'+(lay==="process"?' sel':'')+'" data-act="setLayout" data-v="process" role="tab" aria-selected="'+(lay==="process")+'">⚙️ Process sheet</button></div>';
   if(n) h += '<div class="no-print" style="margin-top:10px"><div class="faint" style="font-weight:700;margin:0 2px 4px">Mold &amp; part photo layout</div><div class="seg" style="grid-template-columns:repeat(2,1fr)" role="tablist" aria-label="Mold and part photo layout">'+PHOTO_LAYOUTS.map(function(o){ var on=photoLayout()===o[0]; return '<button class="active'+(on?' sel':'')+'" data-act="setPhotoLayout" data-v="'+o[0]+'" role="tab" aria-selected="'+on+'">'+o[1]+'</button>'; }).join("")+'</div></div>';
-  if(lay==="traveler") h += '<p class="faint no-print" style="margin:6px 2px 0">Part info, material &amp; process, supplies, instructions, carton, sign-off, machine settings, and separate mold, part &amp; setup photo galleries · Letter · '+'<span id="tvPageCount">…</span>. Branding: ⚙️ Settings.</p>'; else
+  if(lay==="traveler") h += '<p class="faint no-print" style="margin:6px 2px 0">Part info, material &amp; process, supplies, instructions, carton, machine settings, and separate mold, part &amp; setup photo galleries · Letter · '+'<span id="tvPageCount">…</span>. Branding: ⚙️ Settings.</p>'; else
   h += '<p class="faint no-print" style="margin:6px 2px 0">'+(lay==="reference"? 'Photos ('+n+'), part info, material &amp; process, supplies, carton, instructions &amp; any other specs · Letter · <span id="rsPageCount">'+pages+' page'+(pages>1?'s':'')+'</span>. Branding: ⚙️ Settings.' : 'Specs, temperatures, pressures, setup steps and recent runs.')+'</p>';
   h += pdfNameBoxHtml(j, lay);
   h += '<div class="btnrow no-print" style="margin-top:12px"><button class="btn primary tall" data-act="sharePdf" id="sharePdfBtn">📤 Share PDF</button><button class="btn ghost tall" data-act="print">🖨️ Print / Save PDF</button></div>';
@@ -6830,12 +6848,12 @@ function dwNormalize(j){
 function dwKindText(d){ return d.kind==="image"? "Photo" : "PDF · "+d.pages.length+" page"+(d.pages.length>1?"s":""); }
 // the printed body of one drawing page (shared by the reference, traveler and process layouts)
 function dwBodyHtml(j, d, k){
-  var n=d.pages.length, p=d.pages[k], notes=String(d.notes||"").trim();
-  return '<div class="dw-body"><div class="dw-id"><span>Part: <u>'+esc(j.partName||"—")+'</u></span><span>Tool#: <u>'+esc(j.toolNumber||"—")+'</u></span>'+
-    '<span>Drawing: <u>'+esc(d.name)+(n>1? ' — page '+(k+1)+' of '+n : '')+'</u></span>'+(d.addedAt? '<span>Added: <u>'+esc(fmtDate(d.addedAt))+'</u></span>' : '')+
-    '<span>File: <u>'+esc(dwKindText(d))+'</u></span></div>'+
+  var n=d.pages.length, p=d.pages[k], notes=printText(d.notes);
+  var info=printPairs([["Part",j.partName],["Tool#",j.toolNumber],
+    ["Drawing",d.name+(n>1?" — page "+(k+1)+" of "+n:"")],["Added",d.addedAt?fmtDate(d.addedAt):""],["File",dwKindText(d)]]);
+  return '<div class="dw-body"><div class="dw-id">'+info.map(function(x){ return '<span>'+esc(x[0])+': <u>'+esc(x[1])+'</u></span>'; }).join("")+'</div>'+
     '<div class="dw-well"><img data-pid="'+esc(p.id)+'" data-dwimg="1" alt="'+esc(d.name)+'"></div>'+
-    '<div class="dw-notes"><h4>Setup notes</h4><div class="dw-ruled">'+'<i></i>'.repeat(5)+'<div class="dw-ntxt">'+esc(notes)+'</div></div></div></div>';
+    (notes?'<div class="dw-notes"><h4>Setup notes</h4><div class="dw-ntxt">'+esc(notes)+'</div></div>':'')+'</div>';
 }
 function dwRsPages(j, chd, B, first, total){
   var out="", i=0;
@@ -7146,14 +7164,22 @@ function slSplitCols(groups){ var tot=0; groups.forEach(function(g){ tot+=g.rows
 function slSheetTable(groups, hasRef, refLabel, robotHtml){
   var h='<table class="sl-t"><colgroup><col style="width:'+(hasRef?'38':'55')+'%"><col>'+(hasRef? '<col style="width:24%"><col style="width:9%">' : '')+'</colgroup><thead><tr><th>Setting</th><th class="c">Now</th>'+(hasRef? '<th class="c">'+esc(refLabel)+'</th><th class="c">✓</th>' : '')+'</tr></thead><tbody>';
   groups.forEach(function(g){ h+='<tr class="sec"><td colspan="'+(hasRef?4:2)+'">'+esc(g.title)+'</td></tr>';
-    g.rows.forEach(function(r){ h+='<tr class="'+(r.st==="up"||r.st==="down"? 'out' : r.st==="chg"? 'chg' : '')+'"><td class="lab">'+esc(r.label)+'</td><td class="v">'+esc(r.now)+'</td>'+(hasRef? '<td class="dim">'+esc(r.ref||"—")+'</td><td class="c">'+slMark(r.st)+'</td>' : '')+'</tr>'; }); });
+    g.rows.forEach(function(r){ h+='<tr class="'+(r.st==="up"||r.st==="down"? 'out' : r.st==="chg"? 'chg' : '')+'"><td class="lab">'+esc(r.label)+'</td><td class="v">'+esc(r.now)+'</td>'+(hasRef? '<td class="dim">'+esc(r.ref||"")+'</td><td class="c">'+slMark(r.st)+'</td>' : '')+'</tr>'; }); });
   if(robotHtml) h+='<tr class="sec"><td colspan="'+(hasRef?4:2)+'">Robot (Engel Teachbox)</td></tr><tr><td colspan="'+(hasRef?4:2)+'" class="rob">'+robotHtml+'</td></tr>';
   return h+'</tbody></table>';
+}
+function slPrintHistory(hist,cls){
+  var machine=hist.some(function(r){ return printText(r.machine); }), appr=hist.some(function(r){ return r.appr; });
+  var head='<tr><th>Run</th><th>Date</th>'+(machine?'<th>Machine</th>':'')+'<th>What changed</th>'+(appr?'<th class="c">★</th>':'')+'</tr>';
+  return tvTbl(cls,head,hist.map(function(r){
+    return '<tr><td><b>Run '+r.n+'</b></td><td>'+esc(r.when)+'</td>'+(machine?'<td>'+esc(r.machine)+'</td>':'')+
+      '<td class="w">'+esc(r.what)+(printText(r.note)?'<div class="sl-n">Why: '+esc(r.note)+'</div>':'')+'</td>'+(appr?'<td class="c">'+(r.appr?'★':'')+'</td>':'')+'</tr>';
+  }));
 }
 function slSheetBlock(j){
   var R=slReport(j); if(!R) return "";
   var hasRef=!!R.refLabel, last=R.last, cols=slSplitCols(R.groups), rob=R.rb.length? "Program steps and alarms: see the Robot page" : slRobotLine(R.robot);
-  var head='<div class="sl-id"><span><b>Part / Tool:</b> <u>'+esc([j.partName, j.toolNumber].filter(Boolean).join(" · ")||"—")+'</u></span><span><b>Machine:</b> <u>'+esc(last.machine||j.press||"—")+'</u></span><span><b>Latest run:</b> <u>Run '+last.n+' · '+esc(slWhen(last))+'</u></span><span><b>Approved:</b> <u>'+(R.apprN? 'Run '+R.apprN+' ★' : 'not set')+'</u></span></div>';
+  var head=slPrintHeader(j,R);
   var title = !hasRef? 'Settings now (first run)' : R.refIsLast? 'Settings now — this run is the ★ approved setup' : 'Settings now vs. '+(R.refIsAppr? 'the ★ approved run' : 'the run before');
   var body = !R.groups.length? (rob? '<div class="sl-box">'+esc(rob)+'</div>' : '') : (!cols[1].length && !rob)? slSheetTable(cols[0], hasRef, R.refLabel, "") :
     '<div class="sl-cols"><div>'+slSheetTable(cols[0], hasRef, R.refLabel, "")+'</div><div>'+slSheetTable(cols[1], hasRef, R.refLabel, rob? esc(rob) : "")+'</div></div>';
@@ -7163,17 +7189,19 @@ function slSheetBlock(j){
     (diffT? '<div>'+diffT+'</div>' : R.diffs.map(function(d){ return '<div class="sl-dl"><span><b>'+esc(d.label)+'</b> '+esc(d.ref)+' → '+esc(d.now)+'</span>'+slMark(d.st)+'</div>'; }).join(""))+rdl+'</div>';
   var legend='<div class="sl-box help"><div class="sl-h">How to read this page</div><div>'+slMark("same")+' same as '+(R.refIsAppr? 'the ★ approved run' : 'the run before')+'</div><div>'+slMark("chg")+' changed, still inside the allowed band</div><div>'+slMark("up")+' '+slMark("down")+' outside the band (temperatures ±10°, times ±10 %, other settings ±5 %) — check before running</div>'+
     '<div class="sl-n">Values are the set points typed on the machine, read from photos of its screens. Source photos are kept in the app (job → ⋮ → Settings log).</div></div>';
-  var hist='<div class="sl-h2">Settings history (latest '+R.hist.length+' run'+(R.hist.length>1?'s':'')+')</div><table class="sl-t sl-hist"><colgroup><col style="width:9%"><col style="width:20%"><col style="width:13%"><col><col style="width:5%"></colgroup><thead><tr><th>Run</th><th>Date</th><th>Machine</th><th>What changed</th><th class="c">★</th></tr></thead><tbody>'+
-    R.hist.map(function(x){ return '<tr><td><b>Run '+x.n+'</b></td><td>'+esc(x.when)+'</td><td>'+esc(x.machine)+'</td><td class="w">'+esc(x.what)+(x.note? '<div class="sl-n">Why: '+esc(x.note)+'</div>' : '')+'</td><td class="c">'+(x.appr?'★':'')+'</td></tr>'; }).join("")+'</tbody></table>';
+  var hist='<div class="sl-h2">Settings history (latest '+R.hist.length+' run'+(R.hist.length>1?'s':'')+')</div>'+slPrintHistory(R.hist,"sl-t sl-hist");
   return '<div class="sl-sheet">'+head+'<div class="sl-h2">'+title+'</div>'+body+'<div class="sl-two">'+diff+legend+'</div>'+hist+'</div>';
 }
 // traveler layout: same report as flowing blocks (tables split across pages like the other traveler sections)
 function slTvBlocks(j, bn){
   var R=slReport(j); if(!R) return {html:"", bn:bn};
   var last=R.last, hasRef=!!R.refLabel, h="", rob=slRobotLine(R.robot);
-  h+=tvBlk('', tvTbl("tv-id","",['<tr><td class="lb w">Latest run</td><td>Run '+last.n+' · '+esc(slWhen(last))+'</td><td class="lb w">Machine</td><td>'+esc(last.machine||j.press||"")+'</td></tr><tr><td class="lb w">Compared with</td><td>'+esc(hasRef? R.refLabel : "— (first run)")+'</td><td class="lb w">Approved</td><td>'+(R.apprN? 'Run '+R.apprN+' ★' : 'not set')+'</td></tr>'],'<colgroup><col style="width:1.12in"><col><col style="width:1.12in"><col></colgroup>'), {np:1,full:1,sub:"SETTINGS REPORT",nosplit:1});
+  var meta=slPrintPairs(j,R).filter(function(x){ return x[0]!=="Part / Tool"; });
+  if(hasRef) meta.push(["Compared with",R.refLabel]);
+  h+=tvBlk('',tvTbl("tv-id","",meta.map(function(x){ return '<tr><td class="lb w">'+esc(x[0])+'</td><td>'+esc(x[1])+'</td></tr>'; }),
+    '<colgroup><col style="width:1.12in"><col></colgroup>'),{np:1,full:1,sub:"SETTINGS REPORT",nosplit:1});
   var rows=[]; R.groups.forEach(function(g){ rows.push('<tr class="keep"><td class="sub" colspan="'+(hasRef?4:2)+'">'+esc(g.title)+'</td></tr>');
-    g.rows.forEach(function(r){ rows.push('<tr'+(r.st==="up"||r.st==="down"? ' class="sl-out"' : r.st==="chg"? ' class="sl-chg"' : '')+'><td>'+esc(r.label)+'</td><td class="c"><b>'+esc(r.now)+'</b></td>'+(hasRef? '<td class="c">'+esc(r.ref||"—")+'</td><td class="c">'+esc(slMarkTxt(r.st))+'</td>' : '')+'</tr>'); }); });
+    g.rows.forEach(function(r){ rows.push('<tr'+(r.st==="up"||r.st==="down"? ' class="sl-out"' : r.st==="chg"? ' class="sl-chg"' : '')+'><td>'+esc(r.label)+'</td><td class="c"><b>'+esc(r.now)+'</b></td>'+(hasRef? '<td class="c">'+esc(r.ref||"")+'</td><td class="c">'+esc(slMarkTxt(r.st))+'</td>' : '')+'</tr>'); }); });
   if(rob) rows.push('<tr class="keep"><td class="sub" colspan="'+(hasRef?4:2)+'">Robot (Engel Teachbox)</td></tr><tr><td colspan="'+(hasRef?4:2)+'">'+esc(rob)+'</td></tr>');
   if(rob && R.rb.length) rows=rows.slice(0, rows.length-2);   // alarms go with the robot steps block
   if(rows.length) h+=tvBlk((bn++)+'. SETTINGS NOW'+(hasRef? ' VS '+esc(R.refLabel.toUpperCase()) : ''), tvTbl("tv-sl", '<tr><th>Setting</th><th class="c">Now</th>'+(hasRef? '<th class="c">'+esc(R.refLabel)+'</th><th class="c" style="width:.45in">✓</th>' : '')+'</tr>', rows, hasRef? '<colgroup><col><col style="width:1.9in"><col style="width:1.9in"><col style="width:.45in"></colgroup>' : '<colgroup><col><col style="width:3in"></colgroup>'));
@@ -7181,7 +7209,7 @@ function slTvBlocks(j, bn){
   var AD=R.diffs.concat(R.rdiffs);
   var dl = !hasRef? ['<tr><td>This is the first run — nothing to compare yet.</td></tr>'] : R.refIsLast? ['<tr><td>The latest run is the ★ approved setup.</td></tr>'] : AD.length? AD.map(function(d){ return '<tr><td><b>'+esc(d.label)+'</b> '+esc(d.ref)+' → '+esc(d.now)+'</td><td class="c" style="width:.45in">'+esc(slMarkTxt(d.st))+'</td></tr>'; }) : ['<tr><td>No differences — every setting matches '+esc(R.refLabel)+'.</td></tr>'];
   h+=tvBlk((bn++)+'. '+(R.refIsAppr && !R.refIsLast? 'DIFFERENT FROM '+esc(R.refLabel.toUpperCase()) : hasRef && !R.refIsLast? 'CHANGED SINCE '+esc(R.refLabel.toUpperCase()) : 'CHANGES'), tvTbl("","",dl), dl.length<6? {nosplit:1} : {});
-  h+=tvBlk((bn++)+'. SETTINGS HISTORY', tvTbl("",'<tr><th style="width:.6in">Run</th><th style="width:1.5in">Date</th><th style="width:1in">Machine</th><th>What changed</th><th class="c" style="width:.35in">★</th></tr>', R.hist.map(function(x){ return '<tr><td><b>'+x.n+'</b></td><td>'+esc(x.when)+'</td><td>'+esc(x.machine)+'</td><td>'+esc(x.what)+(x.note? '<br><i>Why: '+esc(x.note)+'</i>' : '')+'</td><td class="c">'+(x.appr?'★':'')+'</td></tr>'; })), {nosplit:1});
+  h+=tvBlk((bn++)+'. SETTINGS HISTORY',slPrintHistory(R.hist,""),{nosplit:1});
   h+=tvBlk('HOW TO READ', tvTbl("","",['<tr><td>✓ same as '+(R.refIsAppr? 'the ★ approved run' : 'the run before')+' · ~ changed, still inside the allowed band · ▲ ▼ outside the band (temperatures ±10°, times ±10 %, other settings ±5 %) — check before running.'+(R.rb.length? ' Robot program values have no band: every change is ▲ ▼.' : '')+' Values are the set points typed on the machine, read from photos of its screens.</td></tr>']), {nosplit:1});
   return {html:h, bn:bn};
 }
@@ -7345,7 +7373,16 @@ ACT.rbSave = function(){
 ACT.rbRemove = function(){ var m=state.modal; if(!m || m.type!=="rbStep") return; var j=getJob(m.jobId), r=j && slFind(j, m.runId); if(!r){ closeModal(); return; }
   if(r.rsteps) delete r.rsteps[m.n]; r.machine=slMachineOf(r); touch(j); saveJobs(); closeModal(); render(); showToast("Robot step "+m.n+" removed from Run "+r.n); };
 /* Settings report: robot steps page (reference) and block (traveler / process) */
-function rbHeadHtml(j, R){ var last=R.last; return '<div class="sl-id"><span><b>Part / Tool:</b> <u>'+esc([j.partName, j.toolNumber].filter(Boolean).join(" · ")||"—")+'</u></span><span><b>Machine:</b> <u>'+esc(last.machine||j.press||"—")+'</u></span><span><b>Latest run:</b> <u>Run '+last.n+' · '+esc(slWhen(last))+'</u></span><span><b>Approved:</b> <u>'+(R.apprN? 'Run '+R.apprN+' ★' : 'not set')+'</u></span></div>'; }
+function slPrintPairs(j,R){
+  return printPairs([["Part / Tool",[j.partName,j.toolNumber].filter(printText).join(" · ")],
+    ["Machine",printText(R.last.machine)||j.press],["Latest run","Run "+R.last.n+" · "+slWhen(R.last)],
+    ["Approved",R.apprN?"Run "+R.apprN+" ★":""]]);
+}
+function slPrintHeader(j,R){
+  return '<div class="sl-id">'+slPrintPairs(j,R).map(function(x){
+    return '<span><b>'+esc(x[0])+':</b> <u>'+esc(x[1])+'</u></span>';
+  }).join("")+'</div>';
+}
 function rbAxesOf(R){ return RB_AX.filter(function(a){ return R.rb.some(function(s){ return s.cells[a]; }); }); }
 function rbSheetBlock(j, inProcess){
   var R=slReport(j); if(!R || !R.rb.length) return "";
@@ -7353,7 +7390,7 @@ function rbSheetBlock(j, inProcess){
   var title = !hasRef? 'Robot program steps now (first run)' : R.refIsLast? 'Robot program steps now — this run is the ★ approved setup' : 'Robot program steps now vs. '+(R.refIsAppr? 'the ★ approved run' : 'the run before')+' ('+esc(R.refLabel)+')';
   var t='<table class="sl-t rb-t"><colgroup><col style="width:7%"><col>'+axes.map(function(){ return '<col style="width:'+(axes.length>5? 9.5 : 11)+'%">'; }).join("")+'</colgroup><thead><tr><th>Step</th><th>Title</th>'+axes.map(function(a){ return '<th class="c">'+RB_AXL[a]+(a==="T"? ' (s)' : '')+'</th>'; }).join("")+'</tr></thead><tbody>';
   R.rb.forEach(function(s){ var any=axes.some(function(a){ var c=s.cells[a]; return c && c.st && c.st!=="same" && c.st!=="new"; });
-    t+='<tr class="'+(any? 'out' : '')+'"><td class="v">'+esc(s.n)+'</td><td class="lab">'+esc(s.t||"")+(s.isNew? ' '+slMark("new") : '')+'</td>'+axes.map(function(a){ var c=s.cells[a]; if(!c) return '<td class="c dim">—</td>';
+    t+='<tr class="'+(any? 'out' : '')+'"><td class="v">'+esc(s.n)+'</td><td class="lab">'+esc(s.t||"")+(s.isNew? ' '+slMark("new") : '')+'</td>'+axes.map(function(a){ var c=s.cells[a]; if(!c) return '<td class="c dim"></td>';
       var ch=c.st && c.st!=="same" && c.st!=="new"; return '<td class="c v">'+esc(c.now)+(ch? '<div class="rb-was">was '+esc(c.ref)+' '+slMark(c.st)+'</div>' : '')+'</td>'; }).join("")+'</tr>'; });
   t+='</tbody></table>';
   var diffT = !hasRef? 'This is the first run — nothing to compare yet.' : R.refIsLast? 'The latest run is the ★ approved setup.' : R.rdiffs.length? '' : 'No differences — every robot value matches '+esc(R.refLabel)+'.';
@@ -7361,12 +7398,12 @@ function rbSheetBlock(j, inProcess){
   var help='<div class="sl-box help"><div class="sl-h">How to read</div><div>Values as shown on the Engel Teachbox QuickEditor. Time in seconds.</div><div>'+slMark("up")+' '+slMark("down")+' changed from '+(hasRef? esc(R.refLabel) : 'the reference run')+' — robot values have no allowed band, so every change is flagged. '+slMark("new")+' = step not in that run.</div>'+
     '<div class="sl-n">Lists the program steps captured on photos or typed in. Source photos are kept in the app (job → ⋮ → Settings log).</div></div>';
   var alarms= rob? '<div class="sl-box"><div class="sl-h">Alarms at scan</div><div>'+esc(rob)+'</div></div>' : '';
-  return '<div class="sl-sheet rb-sheet">'+(inProcess? '' : rbHeadHtml(j, R))+'<div class="sl-h2">'+title+'</div>'+t+'<div class="sl-two">'+diff+help+'</div>'+alarms+'</div>';
+  return '<div class="sl-sheet rb-sheet">'+(inProcess? '' : slPrintHeader(j,R))+'<div class="sl-h2">'+title+'</div>'+t+'<div class="sl-two">'+diff+help+'</div>'+alarms+'</div>';
 }
 function rbTvBlock(j, R, bn){
   if(!R.rb.length) return {html:"", bn:bn};
   var hasRef=!!R.refLabel, axes=rbAxesOf(R), rob=slRobotLine(R.robot);
-  var rows=R.rb.map(function(s){ return '<tr><td><b>'+esc(s.n)+'</b></td><td>'+esc(s.t||"")+(s.isNew? ' (new)' : '')+'</td>'+axes.map(function(a){ var c=s.cells[a]; if(!c) return '<td class="c">—</td>';
+  var rows=R.rb.map(function(s){ return '<tr><td><b>'+esc(s.n)+'</b></td><td>'+esc(s.t||"")+(s.isNew? ' (new)' : '')+'</td>'+axes.map(function(a){ var c=s.cells[a]; if(!c) return '<td class="c"></td>';
     var ch=c.st && c.st!=="same" && c.st!=="new"; return '<td class="c'+(ch? ' rb-ch' : '')+'"><b>'+esc(c.now)+'</b>'+(ch? '<br><small>was '+esc(c.ref)+' '+slMarkTxt(c.st)+'</small>' : '')+'</td>'; }).join("")+'</tr>'; });
   if(rob) rows.push('<tr><td colspan="'+(2+axes.length)+'">'+esc(rob)+'</td></tr>');
   var h=tvBlk((bn++)+'. ROBOT PROGRAM STEPS'+(hasRef && !R.refIsLast? ' VS '+esc(R.refLabel.toUpperCase()) : ''), tvTbl("tv-sl rb-tv", '<tr><th style="width:.5in">Step</th><th>Title</th>'+axes.map(function(a){ return '<th class="c" style="width:.8in">'+RB_AXL[a]+(a==="T"? ' (s)' : '')+'</th>'; }).join("")+'</tr>', rows));
