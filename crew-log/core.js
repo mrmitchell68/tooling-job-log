@@ -8,7 +8,7 @@
 "use strict";
 var D = window.CrewDemo = {};   // the shared screens (app-logic.js / ui.js) use this name
 var R = window.TJLReader, FORMS = window.CrewForms;
-D.VERSION = "2.9.35"; D.REAL = true;
+D.VERSION = "2.9.36"; D.REAL = true;
 D.USERS = {};
 var IDB_NAME = "tjlCrewLog";   // this phone's crew-log copy (drafts, my entries, photos waiting to send). Never the main app's "toolingJobLogPhotos" or tjl2.*
 var dbp = null;
@@ -504,7 +504,8 @@ D.syncNow = function(){
   var bad=0, lastErr=null;
   return L.reduce(function(p, x){ return p.then(function(){ return upOne(x).catch(function(e){ bad++; lastErr=e; if(/permission/i.test(e && (e.code||e.message) || "")) D.sync.rulesMissing=true; }); }); }, Promise.resolve())
     .then(function(){ D.sync.busy=false; D.sync.waiting=D.waiting().length; D.sync.err=bad? errText(lastErr) : ""; if(!bad) D.sync.lastOk=Date.now(); D.saveQuiet(); changed();
-      if(bad){ clearTimeout(syncT); syncT=setTimeout(function(){ D.syncNow(); }, 30000); } });
+      if(bad){ clearTimeout(syncT); syncT=setTimeout(function(){ D.syncNow(); }, 30000); }
+      else if(D.waiting().some(function(x){ return L.indexOf(x)<0; })) D.syncSoon(); });
 };
 window.addEventListener("online", function(){ D.syncSoon(); });
 
