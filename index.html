@@ -702,23 +702,19 @@ textarea.inp.dw-notes-inp{min-height:64px;font-size:16px}
 .rv .crop{display:block;width:100%;max-height:80px;object-fit:contain;object-position:left center;background:#fff;border:1px solid var(--border);border-radius:6px;margin:6px 0}
 /* printed sheet: two tables like the paper form */
 .ms-sheet{font-family:'Barlow',Arial,sans-serif;color:#111;font-size:8.6px;line-height:1.2}
-.ms-sh-hd{display:flex;gap:.3in;align-items:baseline;font-size:11px;margin:.04in 0 .06in}
+.ms-sh-hd{display:flex;flex-wrap:wrap;gap:.3in;align-items:baseline;font-size:11px;margin:.04in 0 .06in}
 .ms-sh-hd u{display:inline-block;min-width:1.1in;text-decoration:none;border-bottom:1px solid #111;padding:0 4px;font-weight:600}
 .ms-tables{display:flex;gap:.12in;align-items:flex-start}
 .ms-t{flex:1;border-collapse:collapse;table-layout:fixed;width:50%}
-.ms-t col.cf{width:22%} .ms-t col.cp{width:38%} .ms-t col.c1,.ms-t col.c2,.ms-t col.c3{width:13.33%}
+.ms-t col.cf{width:22%} .ms-t col.cp{width:38%}
 .ms-t th{border:1.3px solid #111;padding:2px 3px;font-size:9.5px;font-weight:700;background:#fff}
 .ms-t td{border:1px solid #111;padding:2px 3px;height:.205in;vertical-align:middle}
 .ms-t td.f{vertical-align:top;font-style:italic}
 .ms-t td.f b{font-style:italic}
-.ms-t td.f .cp{font-style:normal;font-size:7.6px;margin-top:3px;white-space:pre-wrap;color:#222}
 .ms-t td.p{font-style:italic}
-.ms-t td.v{text-align:center;font-weight:700;font-size:9.2px}
-.ms-t td.v.s{border-left:1px dotted #777;border-right:1px dotted #777}
-.ms-t td.v .x{font-weight:700}
-.ms-t td.v.same{letter-spacing:.02em}
+.ms-t td.v{font-weight:700;font-size:9.2px;white-space:pre-wrap;overflow-wrap:anywhere}
 .ms-notes{margin-top:.08in;font-size:10px}
-.ms-notes .nl{min-height:.5in;border-bottom:1px solid #111;white-space:pre-wrap;padding:2px 0}
+.ms-notes .nl{white-space:pre-wrap;overflow-wrap:anywhere;padding:2px 0}
 .rs-page.msp{min-height:10.25in}
 /* v2.9.7 settings log */
 .sl-link{display:inline-flex;align-items:center;min-height:40px;margin:0 0 6px;font-weight:700}
@@ -948,7 +944,7 @@ body.crew-mode .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.9.35";
+var APP_VERSION = "2.9.37";
 // v2.9.9: the same code also runs the crew viewer (./crew/), view-only. CREW is set by crew/index.html before this script runs.
 var CREW = window.TJL_CREW===true;
 var ASSET = (typeof window.__TJL_ASSET_BASE==="string")? window.__TJL_ASSET_BASE : "";   // "../" in the crew viewer
@@ -2221,37 +2217,52 @@ function msRowText(r, P){
   return s;
 }
 
-/* ---- Machine Settings: printed page (looks like the paper form: two tables, Value(s) in 3 sub-columns) ---- */
-function msValCells(r, P){
-  if(P.check) return '<td class="v" colspan="3">'+(r && msIsCheckOn(r.vals[0])? '✓' : '')+'</td>';
-  var v=r? (r.vals||[]).map(function(x){ return String(x||"").trim(); }) : [];
-  if(!P.staged) return '<td class="v" colspan="3">'+esc(P.smart?msRowText(r,P):v[0]||"")+'</td>';
-  var x=r? String(r.extra||"").trim() : "";
-  if(r && r.same && v[0]) return '<td class="v same" colspan="3">← '+esc(v[0])+' →</td>';
-  if(v[0] && !v[1] && !v[2] && !x) return '<td class="v" colspan="3">'+esc(v[0])+'</td>';
-  return '<td class="v s">'+esc(v[0]||"")+'</td><td class="v s">'+esc(v[1]||"")+'</td><td class="v s">'+esc(v[2]||"")+(x? ' <span class="x">/ '+esc(x)+'</span>' : '')+'</td>';
+/* ---- Mold Settings: a read-only print model for every PDF layout. ---- */
+function msPrintValue(p, r){
+  if(!r) return "";
+  var v=r.vals.map(function(x){ return String(x).trim(); }), x=String(r.extra||"").trim();
+  if(p.smart) return msRowText(r,p);
+  if(p.check) return msIsCheckOn(v[0])? "Yes" : (v[0]||"");
+  if(!p.staged) return v[0]||"";
+  var values=r.same && v[0] ? [v[0]+" (all stages)"] : v.map(function(y,i){ return y? "Stage "+(i+1)+": "+y : ""; }).filter(Boolean);
+  if(x) values.push("4th value: "+x);
+  return values.join(" · ");
 }
-function msTableHtml(ms, side, defs){
-  var h='<table class="ms-t"><colgroup><col class="cf"><col class="cp"><col class="c1"><col class="c2"><col class="c3"></colgroup><thead><tr><th>Function</th><th>Parameter</th><th colspan="3">Value(s)</th></tr></thead><tbody>';
-  (defs||MS_DEFS).filter(function(s){ return s.side===side; }).forEach(function(sec){
-    sec.params.forEach(function(p, i){
-      var P=MS_P[p[0]], r=ms.rows[p[0]];
-      h+='<tr'+(i===0?' class="first"':'')+'>';
-      if(i===0){
-        var note = sec.id==="ejection" && String(ms.corePull||"").trim() ? '<div class="cp">Core pull: '+esc(ms.corePull)+'</div>' : '';
-        h+='<td class="f" rowspan="'+sec.params.length+'"><b>'+esc(sec.title)+'</b>'+note+'</td>';
-      }
-      h+='<td class="p">'+esc(P.label.charAt(0).toLowerCase()+P.label.slice(1))+'</td>'+msValCells(r, P)+'</tr>';
-    });
-  });
-  return h+'</tbody></table>';
-}
-function msSheetBlock(j){
+function msPrintData(j){
   var ms=msNormalize(j.machineSettings), H=ms.header;
-  var pn=H.partNumber||(pfield(j,"part_no")||{f:{}}).f.value||"", mc=machTypeOf(j.machineType)? machText(j) : (H.machine||(pfield(j,"machine")||{f:{}}).f.value||j.press||""), dt=H.date||"";
-  return '<div class="ms-sheet"><div class="ms-sh-hd"><span><b>Part Number:</b> <u>'+esc(pn)+'</u></span><span><b>Machine:</b> <u>'+esc(mc)+'</u></span><span><b>Date:</b> <u>'+esc(dt)+'</u></span></div>'+
-    '<div class="ms-tables">'+msTableHtml(ms,"L",msViewDefs(j,ms))+msTableHtml(ms,"R",msViewDefs(j,ms))+'</div>'+
-    '<div class="ms-notes"><b>Notes:</b><div class="nl">'+esc(ms.notes||"")+'</div></div></div>';
+  var header=[["Part Number",H.partNumber],["Machine",H.machine],["Date",H.date]].filter(function(p){ return p[1].trim(); });
+  var groups=msViewDefs(j,ms).map(function(sec){
+    var rows=sec.params.flatMap(function(p){
+      var id=p[0], r=ms.rows[id];
+      if(!msVisibleRowHas(id,r)) return [];
+      var value=msPrintValue(MS_P[id],r);
+      return value? [[MS_P[id].label,value]] : [];
+    });
+    return {title:sec.title, side:sec.side, rows:rows};
+  }).filter(function(g){ return g.rows.length; });
+  var notes=[["Core pull",ms.corePull],["Notes",ms.notes]].filter(function(p){ return p[1].trim(); });
+  return header.length || groups.length || notes.length ? {header:header,groups:groups,notes:notes} : null;
+}
+function msTableHtml(groups, side){
+  var list=groups.filter(function(g){ return g.side===side; });
+  if(!list.length) return "";
+  return '<table class="ms-t"><colgroup><col class="cf"><col class="cp"><col></colgroup><thead><tr><th>Function</th><th>Parameter</th><th>Value(s)</th></tr></thead><tbody>'+
+    list.map(function(g){
+      return g.rows.map(function(row,i){
+        return '<tr>'+(i===0? '<td class="f" rowspan="'+g.rows.length+'"><b>'+esc(g.title)+'</b></td>' : '')+
+          '<td class="p">'+esc(row[0])+'</td><td class="v">'+esc(row[1])+'</td></tr>';
+      }).join("");
+    }).join("")+'</tbody></table>';
+}
+function msSheetBlock(data){
+  return '<div class="ms-sheet">'+
+    (data.header.length ? '<div class="ms-sh-hd">'+data.header.map(function(p){
+      return '<span><b>'+esc(p[0])+':</b> <u>'+esc(p[1])+'</u></span>';
+    }).join("")+'</div>' : '')+
+    (data.groups.length ? '<div class="ms-tables">'+msTableHtml(data.groups,"L")+msTableHtml(data.groups,"R")+'</div>' : '')+
+    data.notes.map(function(p){
+      return '<div class="ms-notes"><b>'+esc(p[0])+':</b><div class="nl">'+esc(p[1])+'</div></div>';
+    }).join("")+'</div>';
 }
 
 /* ---- Machine Settings: setup mode (verify each set value on the machine) ---- */
@@ -5841,23 +5852,19 @@ function tvFoot(j, B){ return '<div class="tv-ft"><span>'+esc(B.footer||"")+'</s
 // v2.8.2: tables are built as flowing blocks (bar + table); tvPaginate() lays them onto Letter pages so nothing is clipped
 function tvTbl(cls, head, rows, cols){ return '<table'+(cls?' class="'+cls+'"':'')+'>'+(cols||'')+(head?'<thead>'+head+'</thead>':'')+'<tbody>'+rows.join("")+'</tbody></table>'; }
 function tvBlk(bar, tbl, opt){ opt=opt||{}; return '<div class="tv-blk"'+(opt.np?' data-np="1"':'')+(opt.sub?' data-sub="'+esc(opt.sub)+'"':'')+(opt.full?' data-full="1"':'')+(opt.nosplit?' data-nosplit="1"':'')+'>'+(bar?'<div class="tv-bar">'+bar+'</div>':'')+tbl+'</div>'; }
-function tvMsRows(ms, side, defs){
+function tvMsRows(groups, side){
   var rows=[];
-  defs.filter(function(s){ return s.side===side; }).forEach(function(sec){
-    rows.push('<tr class="keep"><td class="sub" colspan="4">'+esc(sec.title)+'</td></tr>');
-    sec.params.forEach(function(p){ var P=MS_P[p[0]], r=ms.rows[p[0]]||{vals:[]}, v=(r.vals||[]).map(function(x){ return String(x||""); });
-      var cells = P.smart? '<td colspan="3">'+esc(msRowText(r,P))+'</td>' : P.staged? (r.same && v[0]? '<td colspan="3" class="c">'+esc(v[0])+' (all stages)</td>' : [0,1,2].map(function(k){ return '<td class="c">'+esc(v[k]||"")+'</td>'; }).join("")) : '<td colspan="3" class="c">'+esc(P.check? (msIsCheckOn(v[0])? "Yes" : (v[0]||"")) : (v[0]||""))+'</td>';
-      if(r.extra) cells=cells.replace(/<\/td>$/, ' · '+esc(r.extra)+'</td>');
-      rows.push('<tr><td>'+esc(P.label)+'</td>'+cells+'</tr>'); });
+  groups.filter(function(g){ return g.side===side; }).forEach(function(g){
+    rows.push('<tr class="keep"><td class="sub" colspan="2">'+esc(g.title)+'</td></tr>');
+    g.rows.forEach(function(p){ rows.push('<tr><td>'+esc(p[0])+'</td><td class="pre">'+esc(p[1])+'</td></tr>'); });
   });
   return rows;
 }
-var TV_MSCOLS='<colgroup><col><col style="width:1.05in"><col style="width:1.05in"><col style="width:1.05in"></colgroup>';
-var TV_MSHEAD='<tr><th>Parameter</th><th class="c">1</th><th class="c">2</th><th class="c">3</th></tr>';
+var TV_MSHEAD='<tr><th>Parameter</th><th>Value(s)</th></tr>';
 var TV_CTX={};
 function travelerSheetHtml(j){
   j=vj(j);   // v2.9.15: hidden sections never print
-  var B=getBrand(), msOn=msHas(j.machineSettings), printed={}; TV_CTX={j:j,B:B};
+  var B=getBrand(), msData=msPrintData(j), printed={}; TV_CTX={j:j,B:B};
   function F(key){ var h=pfield(j,key); if(h && String(h.f.value||"").trim()) printed[h.f.id]=1; return h? rsVal(h.f) : ""; }
   var pairs=[["Customer",esc(j.customer||"")],["Part Name",esc(j.partName||"")],["Part No.",esc(F("part_no"))],["Tool No.",esc(j.toolNumber||"")],
     ["Description",esc(F("description"))],["Material",esc(F("material"))],["Color",esc(F("color"))],["Cavities",esc(F("cavities"))],
@@ -5887,13 +5894,22 @@ function travelerSheetHtml(j){
   h+=tvBlk((bn++)+'. SIGN-OFF', tvTbl("sg",'<tr><th>Role</th><th>Name</th><th>Signature</th><th>Date</th></tr>',['Setup','First-piece QC','Supervisor'].map(function(r){ return '<tr><td>'+r+'</td><td></td><td></td><td></td></tr>'; })), {nosplit:1});
   h+=tvBlk((bn++)+'. REVISION HISTORY', tvTbl("sg",'<tr><th>Rev</th><th>Description</th><th>By</th><th>Date</th></tr>',['<tr><td>'+esc(rev)+'</td><td>'+(rev?'Current release':'')+'</td><td></td><td>'+esc(rev? dt : "")+'</td></tr>','<tr><td></td><td></td><td></td><td></td></tr>','<tr><td></td><td></td><td></td><td></td></tr>']), {nosplit:1});
   if(dwHas(j)) h+=dwTvBlocks(j);   // v2.9.8 mold drawings, one page each
-  if(msOn){ var ms=msNormalize(j.machineSettings), H=ms.header, defs=msViewDefs(j,ms), brand=msBrand(j,ms);
-    h+=tvBlk('', tvTbl("tv-id","",['<tr><td class="lb w">Part No.</td><td>'+esc(H.partNumber||tvVal(j,"part_no"))+'</td><td class="lb w">Machine</td><td>'+esc(brand? machText(j) : H.machine||tvVal(j,"machine")||j.press||"")+'</td></tr><tr><td class="lb w">Date</td><td colspan="3">'+esc(H.date||"")+'</td></tr>'],'<colgroup><col style="width:1.12in"><col><col style="width:1.12in"><col></colgroup>'), {np:1,full:1,sub:"MACHINE SETTINGS",nosplit:1});
-    h+=tvBlk((bn++)+'. CLAMP · EJECTION · INJECTION', tvTbl("tv-ms",TV_MSHEAD,tvMsRows(ms,"L",defs),TV_MSCOLS));
-    h+=tvBlk((bn++)+'. CHARGING · TEMPERATURE · PRODUCTION', tvTbl("tv-ms",TV_MSHEAD,tvMsRows(ms,"R",defs),TV_MSCOLS));
-    if(String(ms.corePull||"").trim()) h+=tvBlk('CORE PULL', tvTbl("","",String(ms.corePull).split(/\n/).map(function(n){ return '<tr><td class="pre">'+esc(n)+'</td></tr>'; })));
-    h+=tvBlk((bn++)+'. MACHINE NOTES', tvTbl("","",String(ms.notes||"").trim()? String(ms.notes).split(/\n+/).map(function(n){ return '<tr><td>'+esc(n)+'</td></tr>'; }) : ['<tr><td style="height:.5in"></td></tr>']));
-    h+=tvBlk('SETTINGS VERIFIED', tvTbl("sg",'<tr><th>Name</th><th>Signature</th><th>Date</th></tr>',['<tr><td></td><td></td><td></td></tr>']), {nosplit:1}); }
+  if(msData){
+    var msFirst={np:1,full:1,sub:"MACHINE SETTINGS"};
+    function addMs(bar, table){
+      h+=tvBlk(bar,table,msFirst);
+      msFirst={};
+    }
+    if(msData.header.length) addMs('MACHINE SETTINGS',kvT(msData.header));
+    ["L","R"].forEach(function(side){
+      var rows=tvMsRows(msData.groups,side);
+      if(rows.length) addMs((msFirst.np?"MACHINE SETTINGS":""),
+        tvTbl("tv-ms",TV_MSHEAD,rows,'<colgroup><col style="width:43%"><col></colgroup>'));
+    });
+    msData.notes.forEach(function(p){
+      addMs(esc(p[0].toUpperCase()),tvTbl("","",['<tr><td class="pre">'+esc(p[1])+'</td></tr>']));
+    });
+  }
   if(slHas(j)){ var slb=slTvBlocks(j, bn); h+=slb.html; bn=slb.bn; }   // v2.9.7 settings report
   return '<div class="rs-pages tv-pages"><div class="tv-src">'+h+'</div></div>';
 }
@@ -6053,7 +6069,7 @@ function rsKv(label, f){ if(f && f.unit) label=String(label).replace(/\s*(\([^)]
 function refSheetHtml(j){
   j=vj(j);   // v2.9.15: hidden sections never print
   var B=getBrand(), photoPages=pgPlan(j);
-  var msOn=msHas(j.machineSettings), slOn=slHas(j), rbOn=slOn && rbHas(j), dwN=dwPagesN(j), pages=1+dwN+photoPages.length+(msOn?1:0)+slPagesN(j);
+  var msData=msPrintData(j), slOn=slHas(j), rbOn=slOn && rbHas(j), dwN=dwPagesN(j), pages=1+dwN+photoPages.length+(msData?1:0)+slPagesN(j);
   var title = j.partName || j.toolNumber || "Untitled part", tl=title.length;
   var tsize = tl<=16? 30 : tl<=22? 26 : tl<=30? 21 : 17;
   var ex = j.example? '<span class="rs-ex">EXAMPLE</span>' : '';
@@ -6111,7 +6127,7 @@ function refSheetHtml(j){
   var chd = function(t, gallery){ return '<div class="rs-hd small">'+rsBrandHtml(B, true)+'<div class="rs-title"><div class="rs-t1">'+ (gallery?'':'MOLD / JOB REFERENCE SHEET — ')+t+ex+'</div><div class="rs-t2" style="font-size:'+Math.min(tsize,20)+'px">'+esc(title)+'</div></div><div class="rs-slogan">'+esc(B.slogan||"")+'</div></div>'; };
   if(dwN) out += dwRsPages(j, chd, B, 2, pages);   // v2.9.8 mold drawings right after the reference page
   photoPages.forEach(function(page, i){ out+=pgRsPage(page,chd(esc(page.title.toUpperCase()),true),B,j,i+2+dwN,pages); });
-  if(msOn) out += '<div class="rs-page msp">'+chd("MACHINE SETTINGS")+msSheetBlock(j)+rsFooter(B, j, pages-slPagesN(j), pages)+'</div>';
+  if(msData) out += '<div class="rs-page msp">'+chd("MACHINE SETTINGS")+msSheetBlock(msData)+rsFooter(B, j, pages-slPagesN(j), pages)+'</div>';
   if(slOn) out += '<div class="rs-page slp">'+chd("SETTINGS REPORT")+slSheetBlock(j)+rsFooter(B, j, pages-(rbOn?1:0), pages)+'</div>';
   if(rbOn) out += '<div class="rs-page slp rbp">'+chd("ROBOT SETTINGS")+rbSheetBlock(j)+rsFooter(B, j, pages, pages)+'</div>';
   if(proc || more) out += '<template class="rs-more-tpl"><div class="rs-page more">'+chd("CONT.")+'<div class="rs-cont">Material, process &amp; other specs (continued from page 1)</div><div class="rs-morebody"></div>'+rsFooter(B, j, 2, pages+1)+'</div></template>';
@@ -6189,17 +6205,18 @@ function processSheetHtml(j){
     return s.text ? '<div class="ps-sec"><h4>'+esc(s.title)+'</h4><div class="nt">'+esc(s.text)+'</div></div>' : '';
   }).join("");
   var log = (j.runLog||[]).slice().sort(function(a,b){ return (b.date||"").localeCompare(a.date||""); }).slice(0,3);
+  var msData=msPrintData(j);
   return '<div class="ps">'+
     '<div class="ps-hd"><div class="l"><div class="ey">TOOLING JOB SHEET'+(j.example?' <span class="ps-ex">EXAMPLE</span>':'')+'</div><div class="tn">'+esc(j.toolNumber||"No tool #")+'</div><div class="pn">'+esc(j.partName||"")+'</div></div>'+
     '<div class="ps-id"><div class="k">JOB ID</div><div class="v">'+esc(shortId(j))+'</div></div></div>'+
     '<div class="ps-info"><div><div class="k">Customer</div><div class="v">'+esc(j.customer||"—")+'</div></div><div><div class="k">Press</div><div class="v">'+esc(j.press||"—")+'</div></div><div><div class="k">Status</div><div class="v">'+esc(statusLabel(j.status))+'</div></div><div><div class="k">Updated</div><div class="v">'+esc(fmtDate(j.updatedAt))+'</div></div></div>'+
-    '<div class="ps-body">'+secs+'</div>'+(msHas(j.machineSettings)? '<div class="ps-sec ps-ms"><h4>Machine settings</h4>'+msSheetBlock(j)+'</div>' : '')+(slHas(j)? '<div class="ps-sec ps-sl"><h4>Settings report</h4>'+slSheetBlock(j)+rbSheetBlock(j, true)+'</div>' : '')+
+    '<div class="ps-body">'+secs+'</div>'+(msData? '<div class="ps-sec ps-ms"><h4>Machine settings</h4>'+msSheetBlock(msData)+'</div>' : '')+(slHas(j)? '<div class="ps-sec ps-sl"><h4>Settings report</h4>'+slSheetBlock(j)+rbSheetBlock(j, true)+'</div>' : '')+
     (log.length? '<div class="ps-log"><div class="ps-sec"><h4>Recent runs</h4></div><table><tr><th>Date</th><th>Operator</th><th>Change</th><th>Cycle</th><th>Issues</th></tr>'+log.map(function(e){ return '<tr><td>'+esc(e.date)+'</td><td>'+esc(e.operator)+'</td><td>'+esc(e.change)+'</td><td>'+esc(e.cycle? e.cycle+' s':'')+'</td><td>'+esc(e.issues)+'</td></tr>'; }).join("")+'</table></div>' : '')+
     '<div class="ps-ft"><span>Tooling Job Log · '+esc(shortId(j))+'</span><span>Printed '+esc(fmtDate(nowIso()))+' — verify against the current process before running</span></div></div>'+dwPsHtml(j)+pgProcessPages(j);
 }
 function viewPrint(){
   var j = curJob(); if(!j) return viewList();
-  var lay = printLayout(), n=(j.photos||[]).length, pages = lay==="reference" ? 1+pgPlan(j).length+(msHas(j.machineSettings)?1:0)+slPagesN(j)+dwPagesN(j) : 0;
+  var lay = printLayout(), n=(j.photos||[]).length, pages = lay==="reference" ? 1+pgPlan(j).length+(msPrintData(j)?1:0)+slPagesN(j)+dwPagesN(j) : 0;
   var h = topbar(backBtn(CREW? "#/jobs" : "#/job/"+j.id, CREW? "Jobs" : j.toolNumber||"Job"), CREW? (j.toolNumber||"Job")+" · Print" : "Print / share", lay==="traveler"?"Manufacturing traveler":lay==="reference"?"Mold / job reference sheet":"Process sheet", "");
   if(CREW) h += crewTabs(j, "print");
   h += '<div class="seg no-print" style="grid-template-columns:1fr 1fr 1fr;margin-top:12px" role="tablist" aria-label="Sheet layout"><button class="active'+(lay==="traveler"?' sel':'')+'" data-act="setLayout" data-v="traveler" role="tab" aria-selected="'+(lay==="traveler")+'">🧾 Traveler</button><button class="active'+(lay==="reference"?' sel':'')+'" data-act="setLayout" data-v="reference" role="tab" aria-selected="'+(lay==="reference")+'">📋 Reference sheet</button><button class="active'+(lay==="process"?' sel':'')+'" data-act="setLayout" data-v="process" role="tab" aria-selected="'+(lay==="process")+'">⚙️ Process sheet</button></div>';
