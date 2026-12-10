@@ -940,7 +940,7 @@ body.crew-mode .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.9.39";
+var APP_VERSION = "2.9.42";
 // v2.9.9: the same code also runs the crew viewer (./crew/), view-only. CREW is set by crew/index.html before this script runs.
 var CREW = window.TJL_CREW===true;
 var ASSET = (typeof window.__TJL_ASSET_BASE==="string")? window.__TJL_ASSET_BASE : "";   // "../" in the crew viewer
@@ -5514,7 +5514,7 @@ function onRoute(){
   if(state.route.view==="setup" && r.view!=="setup") releaseWake();
   if(CE) ceClose(false, true); // navigating away (e.g. Android back) discards an open clean-up
   if(state.route.view==="arrange" && (r.view!=="arrange" || r.id!==state.route.id)) arrLeave();
-  state.route = r; state.modal=null; state.editSec={};
+  psClose(state.modal); state.route = r; state.modal=null; state.editSec={};
   if(r.id && !getJob(r.id) && (!CREW || crew.jobsLoaded)){ state.route={view:"list"}; history.replaceState(null,"","#/"); }
   if(r.view==="tplms" && !state.templates.some(function(t){ return t.id===r.tid; })){ state.route={view:"templates"}; history.replaceState(null,"","#/templates"); }
   if(r.openNew){ state.route={view:"list"}; history.replaceState(null,"","#/"); state.modal={type:"newJob"}; }
@@ -5524,6 +5524,7 @@ function onRoute(){
   var y=restore? (crewListSpots[dest.view]||0) : 0;
   window.scrollTo(0,y);
   if(restore && y) requestAnimationFrame(function(){ if(state.route===dest) window.scrollTo(0,y); });
+  if(!CREW && psAfterCreate && r.id===psAfterCreate && r.view==="detail"){ psAfterCreate=""; psOpen(curJob()); }
 }
 
 /* ---------- render root ---------- */
@@ -5672,6 +5673,7 @@ function viewDetail(){
   h += '<div class="full" id="machBox">'+machBoxHtml(j, "job")+'</div>';
   h += '<div class="full"><span class="fl">Status</span><div class="seg">'+STATUSES.map(function(s){ return '<button class="'+s.k+(j.status===s.k?' sel':'')+'" data-act="setStatus" data-v="'+s.k+'">'+esc(s.label)+'</button>'; }).join("")+'</div></div>';
   h += '</div></div></div>';
+  if(!CREW && !j.example) h += '<div class="btnrow no-print" style="margin:8px 0 14px"><button class="btn ghost" data-act="psOpen">Preview suggested photos</button></div>';
   if(!CREW) h += ciChecksHtml(j);   // v2.9.16 unsure crew values
   h += datalists();
   h += '<div id="pendingBox">'+pendingHtml(j)+'</div><div id="crewNotesBox">'+crewOwnerNotesHtml(j)+'</div><div id="missingBox"></div>';
@@ -6439,10 +6441,13 @@ function renderModal(){
     h = '<h3>Start a job</h3><p class="sub">Fill in what you know. Everything can be changed later on the job.</p>'+
       '<div class="field"><label class="fl" for="nfTool">Tool / mold #</label><input id="nfTool" class="inp big" value="'+esc(nfValue(m,"nfTool"))+'" placeholder="T-0000" autocapitalize="characters" autocomplete="off"></div>'+
       '<div class="field"><label class="fl" for="nfPart">Part name</label><input id="nfPart" class="inp" value="'+esc(nfValue(m,"nfPart"))+'" placeholder="e.g. Cap, 28mm" autocomplete="off"></div>'+
+      '<div class="field"><label class="fl" for="nfPN">Part number</label><input id="nfPN" class="inp" value="'+esc(nfValue(m,"nfPN"))+'" placeholder="e.g. PT-123" autocomplete="off"></div>'+
       '<div class="field"><label class="fl" for="nfCust">Customer</label><input id="nfCust" class="inp" value="'+esc(nfValue(m,"nfCust"))+'" list="nfCustList" placeholder="Customer" autocomplete="off"></div>'+
       '<datalist id="nfCustList">'+(function(){ var c={}; state.jobs.forEach(function(x){ if(x.customer) c[x.customer]=1; }); return Object.keys(c).map(function(k){ return '<option value="'+esc(k)+'">'; }).join(""); })()+'</datalist>'+
       '<div class="field">'+machBoxHtml(null, "form")+'<datalist id="pressList">'+(function(){ var pr={}; state.jobs.forEach(function(x){ if(x.press) pr[x.press]=1; }); return Object.keys(pr).map(function(k){ return '<option value="'+esc(k)+'">'; }).join(""); })()+'</datalist></div>'+
       '<div class="actions"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn primary" data-act="nfCreate">Create job</button></div>';
+  } else if(m.type==="photoSuggestions"){
+    h = psHtml(m,j);
   } else if(m.type==="jobMenu"){
     h = '<h3>'+esc(jobTitle(j))+'</h3><p class="sub">'+esc(j.partName||"")+'</p><div class="menu">'+
       '<button data-act="go" data-hash="#/job/'+esc(j.id)+'/setup"><span class="ic">🔧</span>Setup mode (checklist)</button>'+
@@ -6613,7 +6618,7 @@ function operators(){ var o={}; if(state.meta.operator) o[state.meta.operator]=1
 function openModal(m){ state.modal=m; renderModal(); }
 function closeModal(){
   if(state.driveBusy){ showToast("Wait for the Drive save to finish"); return; }
-  var prev=state.modal; state.modal=null; renderModal();
+  var prev=state.modal; psClose(prev); state.modal=null; renderModal();
   if(prev && prev.type==="review" && prev.slThumbP){ prev.slThumbP.then(function(ids){ ids.forEach(delPhoto); }); prev.slThumbP=null; }
   if(prev && prev.type==="slRobot" && !prev.saved && prev.thumb) delPhoto(prev.thumb);
   if(prev && prev.type==="review" && prev.scanFiles && prev.scanFiles.length){
@@ -7667,9 +7672,11 @@ ACT.nfCreate = function(){
   var m=state.modal; if(!m||m.type!=="newForm") return;
   var v=function(id){ var e=$(id); return String(e?e.value:nfValue(m,id)).trim(); };
   var j=newJob({toolNumber:v("nfTool"), partName:v("nfPart"), customer:v("nfCust"), press:v("nfMach"), machineType:m.mt||""});
+  var pn=v("nfPN"), ff=findField(j,"part_no"); if(pn&&ff)ff.f.value=pn;
+  if(!CREW && (pn||j.partName)) psAfterCreate=j.id;
   state.jobs.unshift(j); saveJobs(); askPersist(); state.modal=null; renderModal(); go("#/job/"+j.id);
 };
-ACT.useTemplate = function(t){ var tp=state.templates.find(function(x){ return x.id===t.getAttribute("data-id"); }); if(!tp) return; var j=jobFromTemplate(tp); state.jobs.unshift(j); saveJobs(); go("#/job/"+j.id); showToast("New job from “"+tp.name+"” — set the machine"); };
+ACT.useTemplate = function(t){ var tp=state.templates.find(function(x){ return x.id===t.getAttribute("data-id"); }); if(!tp) return; var j=jobFromTemplate(tp); if(!CREW && (psId(j)||j.partName)) psAfterCreate=j.id; state.jobs.unshift(j); saveJobs(); go("#/job/"+j.id); showToast("New job from “"+tp.name+"” — set the machine"); };
 ACT.delTemplate = function(t){ var id=t.getAttribute("data-id"); var tp=state.templates.find(function(x){ return x.id===id; }); openModal({type:"confirm", title:"Delete template?", text:"“"+(tp&&tp.name)+"” will be removed. Jobs made from it are not affected.", ok:"Delete", danger:true, onOk:function(){ state.templates=state.templates.filter(function(x){ return x.id!==id; }); saveTemplates(); render(); }}); };
 ACT.jobMenu = function(){ openModal({type:"jobMenu"}); };
 ACT.scanMenu = function(){ openModal({type:"scanMenu"}); };
@@ -8702,7 +8709,7 @@ ACT.rvApply = function(){
   (job.scanFiles||[]).forEach(function(s){ if(s&&s.id) haveScan[s.id]=1; });
   scans=scans.filter(function(s){ return s && s.id && !haveScan[s.id]; });
   if(scans.length) job.scanFiles=(job.scanFiles||[]).concat(scans);
-  if(isNew){ state.jobs.unshift(job); }
+  if(isNew){ if(!CREW && (psId(job)||job.partName)) psAfterCreate=job.id; state.jobs.unshift(job); }
   state.scanTarget=null; saveJobs(); askPersist(); closeModal();
   if(isNew) go("#/job/"+job.id); else render();
   if(!n && !isNew && !slRun) showToast("Nothing was saved — no values were checked. Check the rows you want, or retake the photo.", {err:true, ms:7000});
@@ -11446,6 +11453,215 @@ function drvRoot(tok){
     if(!f) throw new Error("Couldn’t find DCT / Spec Photos in this Google account. Sign in with the account that owns DCT.");
     try{ localStorage.setItem("tjl.specRoot", f.id); }catch(e){} return f; });
 }
+/* Preview-first photo suggestions. No Drive writes, settings import or external analysis. */
+var PS_READ="https://www.googleapis.com/auth/drive.readonly";
+var psAfterCreate="";
+function psText(s){ return String(s||"").trim(); }
+function psCode(s){ return psText(s).toUpperCase().replace(/[‐‑‒–—−]/g,"-").replace(/\s*-\s*/g,"-").replace(/\s+/g," "); }
+function psId(j){ var h=pfield(j,"part_no"); return psCode(h&&h.f.value); }
+function psName(s){ return psText(s).toLowerCase().normalize("NFKC").replace(/[“”"']/g,"").replace(/[^a-z0-9]+/g," ").trim(); }
+function psFileKey(s){ return psText(s).normalize("NFKC").toLowerCase(); }
+function psEscapeRe(s){ return s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"); }
+function psHasCode(folder, code){
+  if(code.length<3 || !/[0-9]/.test(code) || /[,;&\n]/.test(code)) return false;
+  // Keep suffixes significant: PT-123 is not PT-123A or PT-123-WT.
+  var bits=psEscapeRe(code).replace(/\\-/g,"-").replace(/[ -]+/g,"[ -]*");
+  return new RegExp("(^|[^A-Z0-9_./-])"+bits+"($|[^A-Z0-9_./-])","i").test(psText(folder).toUpperCase().replace(/[‐‑‒–—−]/g,"-"));
+}
+function psSameMoldMachine(a,b){
+  return !!(psCode(a.toolNumber)&&psCode(a.toolNumber)===psCode(b.toolNumber)&&
+    psCode(a.press)&&psCode(a.press)===psCode(b.press)&&a.machineType&&a.machineType===b.machineType);
+}
+function psPrior(j){
+  var code=psId(j), name=psName(j.partName), cust=psName(j.customer);
+  return state.jobs.filter(function(k){
+    if(k.id===j.id||k.example) return false;
+    var kn=psId(k), n=psName(k.partName), kc=psName(k.customer);
+    return code ? (!!kn&&code===kn) : !!(name&&name===n&&cust&&cust===kc);
+  }).sort(function(a,b){return psText(b.updatedAt).localeCompare(psText(a.updatedAt));});
+}
+function psFolders(L,j,prior){
+  var code=psId(j), direct=L.filter(function(f){return psHasCode(f.name,code);});
+  if(direct.length) return {rows:direct,kind:"Exact part number"};
+  var names=new Set();
+  [j].concat(prior).forEach(function(k){var nm=psName(k.partName), c=psName(k.customer);if(nm){names.add(nm);if(c) names.add(c+" "+nm);}});
+  // A folder with a different known number is never substituted just because its name matches.
+  var conflicts=state.jobs.map(psId).filter(function(x){return x&&x!==code;});
+  return {rows:L.filter(function(f){return names.has(psName(f.name))&&!conflicts.some(function(x){return psHasCode(f.name,x);});}),kind:"Part name match · confirm the folder"};
+}
+function psOptions(j){ return [{id:"mold",label:"Mold photos"},{id:"part",label:"Part photos"}].concat(spCatsFor(j).filter(function(c){return c.id!=="other";}),[{id:"unc",label:"Uncategorized"}]); }
+function psCategory(p,j,src){
+  if(/(?:setup sheet|press screen|machine screen|settings screen|mold setup|drawing|console screen)/i.test(p.label||"")) return "";
+  var key=spCat(p)||pgLegacy(p);
+  if(key==="mold"||key==="part") return key;
+  return spCat(p)&&psSameMoldMachine(j,src)&&psOptions(j).some(function(c){return c.id===key;}) ? key : "";
+}
+function psRemember(map,key,cat){ if(!map.has(key))map.set(key,cat);else if(map.get(key)!==cat)map.set(key,""); }
+function psHistory(j, prior){
+  var have=new Set(j.photos.map(function(p){return p.suggestSource||p.id;})), entries=[], driveLabels=new Map(), driveNames=new Map();
+  prior.forEach(function(k){
+    (k.photos||[]).forEach(function(p){
+      var cat=psCategory(p,j,k); if(!cat) return;
+      var origin=p.suggestSource||("job:"+p.id);
+      var remembered=p.suggestSource||(p.drive&&p.drive.id?"drive:"+p.drive.id:"");
+      if(remembered.indexOf("drive:")===0) psRemember(driveLabels,remembered,cat);
+      if(p.driveName) psRemember(driveNames,psFileKey(p.driveName),cat);
+      if(have.has(origin)||have.has(p.id)) return;
+      have.add(origin); entries.push({key:origin,pid:p.id,cat:cat,label:(cat==="mold"||cat==="part")?psText(p.label):"",name:k.partName||k.toolNumber,source:"Previous job"+(psSameMoldMachine(j,k)?" · same mold and machine":"")});
+    });
+  });
+  return {rows:entries.slice(0,60),byDrive:driveLabels,byName:driveNames};
+}
+function psTok(){
+  return scanDriveToken(PS_READ)||scanDriveToken(DRIVE_SCOPE_FULL)||(DRV.tok&&Date.now()<DRV.exp?DRV.tok:null);
+}
+function psCurrent(m){ return state.modal===m&&curJob()&&curJob().id===m.jobId; }
+function psKey(j){ return JSON.stringify([psId(j),psName(j.partName),psName(j.customer),psCode(j.toolNumber),psCode(j.press),j.machineType]); }
+function psClose(m){
+  if(!m||m.type!=="photoSuggestions")return;
+  m.request=(m.request||0)+1;
+  (m.history||[]).concat(m.drive||[]).forEach(function(r){if(r.url){URL.revokeObjectURL(r.url);r.url="";}});
+}
+function psOpen(j){
+  if(CREW||!j||j.example)return;
+  if(!psId(j)&&!psName(j.partName)){showToast("Enter a part name or part number first.");return;}
+  var h=psHistory(j,psPrior(j)),m={type:"photoSuggestions",jobId:j.id,key:psKey(j),history:h.rows,labels:h.byDrive,names:h.byName,drive:[],folders:[],limit:12,request:0};
+  openModal(m);psLoadVisible(m);
+  var tok=psTok();if(tok)psLookup(m,tok);
+}
+function psDriveRoot(tok){
+  var fq="trashed=false and mimeType='application/vnd.google-apps.folder' and ";
+  return drvList(tok,fq+"name='DCT'").then(function(L){
+    return Promise.all(L.map(function(d){return drvList(tok,fq+drvQ(d.id)+" in parents and (name='Photos' or name='Photo')");}));
+  }).then(function(groups){
+    var matches=[].concat.apply([],groups);
+    if(matches.length===1)return matches[0];
+    throw new Error(matches.length?"More than one DCT / Photos folder matched. No Drive photos were selected.":"DCT / Photos is not available to this Google account.");
+  });
+}
+function psLookup(m,tok){
+  if(!psCurrent(m)||m.reading)return;
+  m.reading=true;m.error="";m.token=tok;renderModal();
+  psDriveRoot(tok).then(function(root){
+    return drvList(tok,"trashed=false and mimeType='application/vnd.google-apps.folder' and "+drvQ(root.id)+" in parents");
+  }).then(function(L){
+    if(!psCurrent(m))return;var j=curJob(),res=psFolders(L,j,psPrior(j));
+    m.match=res.kind;m.folders=res.rows;m.looked=true;m.reading=false;
+    if(res.rows.length===1) psReadFolder(m,res.rows[0]); else {m.message=res.rows.length?"Choose the matching folder below.":"No matching folder in DCT / Photos. Previous-job photos are still available below.";renderModal();psLoadVisible(m);}
+  }).catch(function(e){if(psCurrent(m)){m.reading=false;m.error=e.message||"Could not read DCT / Photos.";renderModal();psLoadVisible(m);}});
+}
+function psReadFolder(m,folder){
+  if(!psCurrent(m)||m.reading)return;
+  var req=++m.request;m.reading=true;m.error="";m.message="";m.folder=folder;m.limit=12;
+  m.drive.forEach(function(r){if(r.url)URL.revokeObjectURL(r.url);});m.drive=[];renderModal();
+  var q="trashed=false and "+drvQ(folder.id)+" in parents and (mimeType='image/jpeg' or mimeType='image/png' or mimeType='image/webp')";
+  var base="/drive/v3/files?fields=nextPageToken,files(id,name,mimeType,size,sha256Checksum,md5Checksum)&pageSize=100&orderBy=name&supportsAllDrives=true&includeItemsFromAllDrives=true&q="+encodeURIComponent(q);
+  function page(t,L){return drvApi(m.token,base+(t?"&pageToken="+encodeURIComponent(t):"")).then(function(r){
+    L=L.concat(r.files||[]);return r.nextPageToken&&L.length<200?page(r.nextPageToken,L):L;
+  });}
+  page("",[]).then(function(rows){
+    if(!psCurrent(m)||m.request!==req)return;
+    var j=curJob(),seen=new Set(),counts=new Map(),existing=new Set(j.photos.map(function(p){return p.suggestSource;}));
+    rows.forEach(function(p){var key=psFileKey(p.name);counts.set(key,(counts.get(key)||0)+1);});
+    function remembered(p){var key="drive:"+p.id,nm=psFileKey(p.name);return m.labels.has(key)?m.labels.get(key):(counts.get(nm)===1?m.names.get(nm):"");}
+    m.drive=rows.filter(function(p){
+      // Spec Photos uses the Setup filename for machine screens. Don’t re-use old screenshots.
+      if(/ - Setup \[|setup[ _-]*sheet|press[ _-]*screen|machine[ _-]*screen|settings[ _-]*screen|drawing/i.test(p.name||""))return false;
+      var ck=p.sha256Checksum||p.md5Checksum||p.id;if(seen.has(ck)||existing.has("drive:"+p.id)||+p.size>18*1024*1024)return false;
+      seen.add(ck);return true;
+    }).map(function(p){ return {key:"drive:"+p.id,did:p.id,mime:p.mimeType,name:p.name,source:"DCT / Photos · "+folder.name,cat:remembered(p)||"",label:""};});
+    m.reading=false;m.message=m.match+" · "+folder.name+(m.drive.length?"":" · no reusable photos");renderModal();psLoadVisible(m);
+  }).catch(function(e){if(psCurrent(m)&&m.request===req){m.reading=false;m.error=e.message||"Could not read this folder.";renderModal();}});
+}
+function psRows(m){
+  var inDrive=new Set(m.drive.map(function(r){return r.key;}));
+  return m.drive.concat(m.history.filter(function(r){return !inDrive.has(r.key);}));
+}
+function psVisible(m){return psRows(m).slice(0,m.limit);}
+function psBlob(r,m){
+  if(r.pid)return getPhoto(r.pid).then(function(b){if(!b)throw Error("Photo is not on this device.");return b;});
+  var ctl=new AbortController(), timer=setTimeout(function(){ctl.abort();},24000);
+  return fetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(r.did)+"?alt=media&supportsAllDrives=true",
+    {headers:{Authorization:"Bearer "+m.token},cache:"no-store",signal:ctl.signal}).then(function(res){
+    if(!res.ok)throw Error(res.status===401?"Google session expired. Close and reopen to reconnect.":"Could not load from Drive.");
+    return res.blob();
+  }).then(function(b){if(!b.size||b.size>18*1024*1024||!/^image\/(jpeg|png|webp)$/.test(b.type))throw Error("Unsupported image.");return b;}).finally(function(){clearTimeout(timer);});
+}
+function psLoadVisible(m){
+  var rs=psVisible(m).filter(function(r){return !r.loading&&!r.url&&!r.error;});if(!rs.length||!psCurrent(m))return;
+  var req=m.request;
+  function next(){
+    if(!psCurrent(m)||m.request!==req||!rs.length)return;
+    var r=rs.shift();r.loading=true;
+    psBlob(r,m).then(function(b){return compressPhoto(b);}).then(function(p){
+      if(!psCurrent(m)||m.request!==req)return;
+      r.blob=p.blob;r.w=p.w;r.h=p.h;r.url=URL.createObjectURL(p.blob);
+    }).catch(function(e){r.error=e.message||"Preview unavailable.";}).finally(function(){
+      r.loading=false;if(!psCurrent(m))return;
+      if(m.request!==req){psLoadVisible(m);return;}
+      var node=document.getElementById("psPrev"+psVisible(m).indexOf(r));
+      if(node)node.innerHTML=psPreview(r,psVisible(m).indexOf(r));
+      next();
+    });
+  }
+  next();next();next();
+}
+function psPreview(r,i){return r.url?'<button class="btn ghost" type="button" data-act="psZoom" data-i="'+i+'" style="display:block;width:100%;padding:0"><img src="'+esc(r.url)+'" alt="Preview: '+esc(r.name)+'" style="display:block;width:100%;height:145px;object-fit:contain"></button>': '<div class="faint" style="min-height:64px">'+esc(r.error||"Loading preview…")+'</div>';}
+function psHtml(m,j){
+  var rs=psVisible(m), k=psRows(m), opts=psOptions(j), selected=k.filter(function(r){return r.checked&&r.blob&&r.cat;}).length;
+  var h='<h3>Preview suggested photos</h3><p class="sub">Nothing is attached until you select it and tap Add selected. No machine settings are imported.</p>';
+  if(m.zoom&&m.zoom.url) return h+'<img src="'+esc(m.zoom.url)+'" alt="'+esc(m.zoom.name)+'" style="width:100%;max-height:65vh;object-fit:contain"><div class="actions"><button class="btn primary" data-act="psZoomBack">Back to previews</button></div>';
+  if(!m.token||m.error)h+='<button class="btn ghost" data-act="psConnect"'+(m.reading?' disabled':'')+'>Open DCT / Photos</button>';
+  if(m.error)h+='<p class="sub" role="alert">'+esc(m.error)+'</p>';
+  if(m.reading)h+='<p class="sub" role="status">Looking in DCT / Photos…</p>';
+  if(m.message)h+='<p class="sub">'+esc(m.message)+'</p>';
+  if(m.folders.length>1)h+=m.folders.map(function(f,i){return '<button class="btn ghost block" data-act="psFolder" data-i="'+i+'"'+(m.reading?' disabled':'')+'>'+esc(f.name)+'</button>';}).join("");
+  if(!rs.length&&!m.reading)h+='<p class="sub">No reusable photos from matching previous jobs.</p>';
+  h+=rs.map(function(r,i){
+    return '<div class="card"><div class="card-bd"><div id="psPrev'+i+'">'+psPreview(r,i)+'</div><b>'+esc(r.name)+'</b><div class="faint">'+esc(r.source)+'</div>'+
+      '<label class="fl" for="psCat'+i+'">Section</label><select class="inp" id="psCat'+i+'" data-ps-cat="'+i+'"><option value="">Choose section</option>'+opts.map(function(c){return '<option value="'+esc(c.id)+'"'+(c.id===r.cat?' selected':'')+'>'+esc(c.label)+'</option>';}).join("")+'</select>'+
+      '<button class="btn ghost block" data-act="psSelect" data-i="'+i+'" aria-pressed="'+!!r.checked+'">'+(r.checked?'✓ Selected':'Select photo')+'</button></div></div>';
+  }).join("");
+  if(k.length>rs.length)h+='<button class="btn ghost block" data-act="psMore">Show more photos ('+(k.length-rs.length)+')</button>';
+  return h+'<div class="actions"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn primary" id="psConfirm" data-act="psAdd"'+(!selected||m.saving?' disabled':'')+'>Add selected ('+selected+')</button></div>';
+}
+ACT.psOpen=function(){psOpen(curJob());};
+ACT.psConnect=function(){
+  var m=state.modal;if(!psCurrent(m)||m.reading)return;
+  m.reading=true;m.error="";renderModal();
+  requestDriveToken(PS_READ).then(function(tok){if(psCurrent(m)){m.reading=false;psLookup(m,tok);}}).catch(function(e){if(psCurrent(m)){m.reading=false;m.error=e.message||"Drive wasn’t connected.";renderModal();}});
+};
+ACT.psFolder=function(t){var m=state.modal,f=m&&m.folders[+t.getAttribute("data-i")];if(f)psReadFolder(m,f);};
+ACT.psMore=function(){var m=state.modal;m.limit+=12;renderModal();psLoadVisible(m);};
+ACT.psZoom=function(t){var m=state.modal,r=psVisible(m)[+t.getAttribute("data-i")];if(r&&r.url){m.zoom=r;renderModal();}};
+ACT.psZoomBack=function(){state.modal.zoom=null;renderModal();};
+ACT.psSelect=function(t){
+  var m=state.modal,r=psVisible(m)[+t.getAttribute("data-i")];
+  if(!r||!r.url){showToast("Wait until the preview opens.");return;}
+  if(!r.cat){showToast("Choose a section for this photo.");return;}
+  r.checked=!r.checked;t.textContent=r.checked?"✓ Selected":"Select photo";t.setAttribute("aria-pressed",String(r.checked));
+  var n=psRows(m).filter(function(x){return x.checked&&x.blob&&x.cat;}).length,b=$("psConfirm");b.disabled=!n;b.textContent="Add selected ("+n+")";
+};
+ACT.psAdd=async function(){
+  var m=state.modal,j=curJob();if(!m||!psCurrent(m)||m.saving||psKey(j)!==m.key)return;
+  var seen=new Set(j.photos.map(function(p){return p.suggestSource||("job:"+p.id);}));
+  var rs=psRows(m).filter(function(r){return r.checked&&r.blob&&r.cat&&!seen.has(r.key);});if(!rs.length)return;
+  var opts=psOptions(j),fresh=[],committed=false;m.saving=true;renderModal();setBusy("Adding selected photos…");
+  try{
+    for(var r of rs){
+      var opt=opts.find(function(c){return c.id===r.cat;});if(!opt)throw Error("Photo section no longer exists.");
+      var id=uid();await putPhoto(id,r.blob);
+      var label=r.cat==="mold"?(r.label||"Mold view"):r.cat==="part"?(r.label||"Finished part"):(r.cat==="unc"?"":opt.label);
+      var p={id:id,label:label,addedAt:nowIso(),bytes:r.blob.size,w:r.w,h:r.h,suggestSource:r.key};
+      if(SP_IDS[r.cat]){p.cat=r.cat;if(SP_IDS[r.cat].custom)p.catLabel=opt.label;}
+      fresh.push(p);
+    }
+    if(!psCurrent(m)||psKey(j)!==m.key)throw Error("Job changed. No photos were attached.");
+    j.photos.push.apply(j.photos,fresh);touch(j);if(!lsSet(K.jobs,state.jobs))throw Error("Could not save photos on this device.");committed=true;crewDirty();askPersist();closeModal();render();showToast(fresh.length+" photo"+(fresh.length===1?"":"s")+" added");
+  }catch(e){if(!committed){j.photos=j.photos.filter(function(p){return !fresh.includes(p);});fresh.forEach(function(p){delPhoto(p.id);});}if(psCurrent(m)){m.saving=false;renderModal();}showToast(e.message||"Unable to add the photos.",{err:true});}
+  finally{setBusy(null);}
+};
+
 function drvFolderFor(tok, root, part, cache){
   var key=drvKey(part); if(cache.folders[key]) return Promise.resolve(cache.folders[key]);
   var have=cache.subs? Promise.resolve(cache.subs) : drvList(tok, "mimeType='application/vnd.google-apps.folder' and trashed=false and "+drvQ(root.id)+" in parents").then(function(L){ cache.subs=L; return L; });
@@ -11639,8 +11855,11 @@ document.addEventListener("keydown", function(e){ var t=e.target; if(e.key==="En
 document.addEventListener("focusin", function(e){ var t=e.target; msFocusIn(t); if(t.hasAttribute && (t.hasAttribute("data-fval")||t.getAttribute("data-hdr")==="press") && t.dataset.orig==null) t.dataset.orig=t.value; });
 document.addEventListener("input", function(e){
   var t=e.target, j=curJob();
-  if(state.modal && state.modal.type==="newForm" && ["nfTool","nfPart","nfCust","nfMach"].indexOf(t.id)>=0){
+  if(state.modal && state.modal.type==="newForm" && ["nfTool","nfPart","nfPN","nfCust","nfMach"].indexOf(t.id)>=0){
     nfStore(state.modal,t.id,t.value); if(t.id==="nfMach") nfSync(); return;
+  }
+  if(t.hasAttribute && t.hasAttribute("data-ps-cat") && state.modal && state.modal.type==="photoSuggestions"){
+    var pm=state.modal, pr=psVisible(pm)[+t.getAttribute("data-ps-cat")]; if(pr){pr.cat=t.value;if(pr.cat)return; if(pr.checked){pr.checked=false;renderModal();}}return;
   }
   if(t.hasAttribute && t.hasAttribute("data-ce")){ if(t.type!=="checkbox") ceInput(t, false); return; }
   if(t.hasAttribute && t.hasAttribute("data-dwnote")){ var dn=j && dwFind(j, t.getAttribute("data-dwnote")); autosize(t); if(dn){ var dv=String(t.value||""); if(dv.trim()) dn.notes=dv.slice(0,2000); else delete dn.notes; touch(j); saveJobsSoon(); } return; }
