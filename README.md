@@ -19,6 +19,16 @@ tests/                 Playwright end-to-end tests (test.py, test_refsheet.py, t
 
 All URLs are relative, so it runs from any path: `https://<user>.github.io/<repo>/`, a subfolder, or localhost.
 
+## What's new in 2.11.0 — Alerts on this phone, "Tidy old mold settings", Side profile fix
+
+- **Alerts on this phone (Settings).** *Allow alerts* asks Chrome for permission and saves this phone's push address (an FCM token) under `ownerPush/<your uid>` in Firestore (owner only; sign in under Crew sharing first). *Send test alert* shows a local test through the same code that shows real alerts (and, if `PUSH_TEST_URL` is set, also asks the Apps Script to send one through Firebase). *Turn off* deletes the address.
+  Alerts are told apart by title prefix (📷 Photos ready, ⚙️ Setting, 💾 Backup, ⏰ Reminder, ✅ Test alert), icon, tag, vibration pattern and buttons — Android Chrome does not allow a separate sound per web app alert.
+  The sender is `apps-script/fcm-alerts.gs` (paste into Apps Script, link it to the `tooling-job-log` Cloud project, follow the numbered steps at the top of the file). It only reads Drive and sends FCM v1 messages; it never changes a Drive file. Publish the new `ownerPush` block of `firestore.rules` in Firebase Console → Firestore → Rules before tapping Allow.
+- **Tidy old mold settings (Settings, owner only).** Old jobs carry rows from the pre-sheet mold-settings layout (and press-screen text dumped into Notes by the screen reader). The new card shows what it would clean, requires a Backup newer than your last edit, and then moves those rows and lines into a hidden per-job archive (kept in backups). TMC / Yizumi sheet rows and anything you typed by hand are not touched. *Undo* (right after) or *Restore tidied settings* puts everything back. It never runs by itself.
+- **Side profile view** photos are now Part photos (they were landing under Mold) in the main app and Crew Log.
+- Firebase bundle (`vendor/firebase-tjl.js`) now also includes Firebase Messaging. New checks: `tools/check-push-alerts.cjs`, `tools/check-ms-tidy.cjs`.
+- Reminder: tap **Backup** before every app update.
+
 ## What's new in 2.10.1 — Spec Photos opens without a signal and finishes its uploads
 
 Spec Photos Camera (`/spec-cam/`) and one line of the main app's service worker changed. The Apps Script, its access key and the Drive folders are untouched.

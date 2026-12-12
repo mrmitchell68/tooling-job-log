@@ -11,6 +11,9 @@ rules_version = '2';
 //    status 'pending', server time) and read only their own. Only the owner reads all of them and marks them accepted/rejected.
 //    The author may only withdraw an entry that is still pending. Nobody can delete one.
 //    crewPresence/{uid} says which job a crew member has open (for the "this job is active" warning); each person writes only their own.
+//  • v2.11.0 push alerts (added; nothing above changed): ownerPush/{uid} holds the owner's phone push address (an FCM token) so the Apps Script
+//    sender can reach it. Only the owner, only their own document (id == their uid); crew and viewers get nothing. The sender reads it with
+//    Allen's own Google account (project access), not through these rules. Nobody else can read, write or delete it.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
@@ -122,6 +125,18 @@ service cloud.firestore {
         && request.resource.data.mode in ['', 'viewing', 'editing']
         && request.resource.data.at == request.time;
       allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
+    // ---------- v2.11.0 push alerts ----------
+    match /ownerPush/{uid} {
+      allow read, delete: if isOwner() && request.auth.uid == uid;
+      allow create, update: if isOwner() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['uid', 'token', 'ua', 'ver', 'updatedAt'])
+        && request.resource.data.uid == uid
+        && str(request.resource.data.token, 20, 4096)
+        && str(request.resource.data.ua, 0, 300)
+        && str(request.resource.data.ver, 0, 20)
+        && request.resource.data.updatedAt == request.time;
     }
   }
 }

@@ -18,6 +18,10 @@ jobs:
         run: |
           node tools/sync-crew-mold-profiles.cjs --check
           node tools/check-crew-mold-profiles.cjs
+      - name: Push alerts (service worker, bundle, rules, Apps Script sender) and the old-settings tidy
+        run: |
+          node tools/check-push-alerts.cjs
+          node tools/check-ms-tidy.cjs
       - name: Install the test browser
         run: |
           npm install --no-save playwright@1.63.0

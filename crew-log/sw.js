@@ -7,7 +7,7 @@
      • A page that opened from the saved copy takes ALL its files from the saved copy, so one visit never mixes old and new files.
      • A page that opened from the network still asks the network for each file first, but waits at most FILE_WAIT_MS for it.
    Before this, every file waited on the network with no time limit, so a weak signal (not "no signal") left a blank screen. */
-const VERSION = "tjl-crewlog-v2.10.1";
+const VERSION = "tjl-crewlog-v2.11.0";
 const NAV_WAIT_MS = 3000, FILE_WAIT_MS = 6000;
 const savedLoads = new Set();   // client ids of pages that opened from the saved copy
 const wait = (ms) => new Promise((r) => setTimeout(() => r(null), ms));

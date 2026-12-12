@@ -940,7 +940,7 @@ body.crew-mode .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.10.1";
+var APP_VERSION = "2.11.0";
 // v2.9.9: the same code also runs the crew viewer (./crew/), view-only. CREW is set by crew/index.html before this script runs.
 var CREW = window.TJL_CREW===true;
 var ASSET = (typeof window.__TJL_ASSET_BASE==="string")? window.__TJL_ASSET_BASE : "";   // "../" in the crew viewer
@@ -1794,6 +1794,7 @@ function msNormalize(ms){
   out.corePull = o.corePull!=null? String(o.corePull) : ""; out.notes = o.notes!=null? String(o.notes) : "";
   if(o.verified && typeof o.verified==="object"){ out.verified={}; Object.keys(o.verified).forEach(function(k){ if(o.verified[k]) out.verified[k]=true; }); }
   if(o.updatedAt) out.updatedAt=o.updatedAt;
+  if(Array.isArray(o.tidyArchive) && o.tidyArchive.length) out.tidyArchive=clone(o.tidyArchive);   // v2.11.0: what "Tidy old mold settings" set aside
   return out;
 }
 function msRow(ms, id){ var p=MS_P[id]; if(!ms.rows[id]) ms.rows[id]={vals: p && p.smart? p.columns.map(function(){ return ""; }) : p && p.staged? ["","",""] : [""], extra:"", same:false}; return ms.rows[id]; }
@@ -6107,8 +6108,9 @@ function pgLegacy(p){
   if(/^(hydraulic|hydraulics|core ?pull)\b/.test(x)) return "hydraulics";
   if(/^air (line|lines|blast)\b/.test(x)) return "airLines";
   if(/^(setup sheet|press screen|mold setup)\b/.test(x)) return "screen";
-  if(/^(mold\b|side profile view\b)/.test(x)) return "mold";
-  if(/^(finished parts?|parts?)\b/.test(x)) return "part";
+  // v2.11.0: "Side profile view" is the third PART shot in Allen's shoot order (finished top, bottom, side profile, then the mold views).
+  if(/^mold\b/.test(x)) return "mold";
+  if(/^(finished parts?|parts?|side profile view)\b/.test(x)) return "part";
   return "uncategorized";
 }
 function pgPlan(j){
@@ -6443,6 +6445,7 @@ function viewSettings(){
     '<p class="faint" id="aiStatus" style="margin:6px 2px">'+(aiO? (aiK? 'AI reader is on.' : 'AI reader is on, but there is no key yet — the phone reader is used.') : 'AI reader is off — the phone reader is used.')+'</p>'+
     '<div class="btnrow"><button class="btn ghost" data-act="aiTestKey" id="aiTestBtn"'+(aiK?'':' disabled')+'>Test key</button><button class="btn ghost" data-act="aiRemoveKey" id="aiRemoveBtn"'+(aiK?'':' disabled')+'>Remove key</button></div>'+
     '<p class="faint" style="margin-bottom:0">Photos are sent to Anthropic · needs internet · about $0.002 per scan. The key stays on this phone (not in backups).</p></div></div>';
+  if(!CREW){ h += alertsCardHtml(); h += tidyCardHtml(); }   // v2.11.0
   h += '<div class="card"><div class="sec-hd"><h2>Preferences</h2></div><div class="card-bd"><span class="fl">Default units for new jobs</span><div class="seg" style="grid-template-columns:1fr 1fr"><button class="active'+(state.meta.units!=="metric"?' sel':'')+'" data-act="setUnits" data-v="us">°F · psi</button><button class="active'+(state.meta.units==="metric"?' sel':'')+'" data-act="setUnits" data-v="metric">°C · bar</button></div><div class="sp"></div>';
   h += '<label class="fl" for="opName">Your name (default operator in run log)</label><input id="opName" class="inp" data-meta="operator" value="'+esc(state.meta.operator||"")+'" placeholder="e.g. Allen H.">';
   h += '<label class="prefrow"><input type="checkbox" id="prefOfferClean" data-meta-bool="offerCleanup"'+(state.meta.offerCleanup===false?'':' checked')+'><span>Offer cleanup after adding photos<small>Shows “✨ Clean up?” after you take or pick photos</small></span></label></div></div>';
@@ -6456,7 +6459,7 @@ function viewSettings(){
   var exN = state.jobs.filter(function(j){ return j.example; }).length + state.templates.filter(function(t){ return t.example; }).length;
   if(exN) h += '<div class="sp"></div><button class="btn ghost block" data-act="deleteExamples">🧹 Remove example jobs & template ('+exN+')</button>';
   h += '<p class="hint">Tooling Job Log v'+APP_VERSION+' · no login · jobs are kept on this phone; scans and photos you upload go to your Drive</p>';
-  setTimeout(fillSettingsStatus, 0); setTimeout(fillRestoreLine, 0);
+  setTimeout(fillSettingsStatus, 0); setTimeout(fillRestoreLine, 0); setTimeout(pushRefreshSoon, 1500);
   return h;
 }
 function fillSettingsStatus(){
@@ -6547,6 +6550,8 @@ function renderModal(){
       '<div class="actions"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn primary" data-act="nfCreate">Create job</button></div>';
   } else if(m.type==="photoSuggestions"){
     h = psHtml(m,j);
+  } else if(m.type==="msTidy"){
+    h = msTidyModalHtml();
   } else if(m.type==="jobMenu"){
     h = '<h3>'+esc(jobTitle(j))+'</h3><p class="sub">'+esc(j.partName||"")+'</p><div class="menu">'+
       '<button data-act="go" data-hash="#/job/'+esc(j.id)+'/setup"><span class="ic">🔧</span>Setup mode (checklist)</button>'+
@@ -7779,6 +7784,202 @@ ACT.useTemplate = function(t){ var tp=state.templates.find(function(x){ return x
 ACT.delTemplate = function(t){ var id=t.getAttribute("data-id"); var tp=state.templates.find(function(x){ return x.id===id; }); openModal({type:"confirm", title:"Delete template?", text:"“"+(tp&&tp.name)+"” will be removed. Jobs made from it are not affected.", ok:"Delete", danger:true, onOk:function(){ state.templates=state.templates.filter(function(x){ return x.id!==id; }); saveTemplates(); render(); }}); };
 ACT.jobMenu = function(){ openModal({type:"jobMenu"}); };
 ACT.scanMenu = function(){ openModal({type:"scanMenu"}); };
+/* ---------- v2.11.0 Tidy old mold settings (explicit; never runs on its own) ----------
+   Older jobs hold mold settings typed into the old generic form (clamp / ejection / injection / charging / temperature / production rows) and
+   screen-reader text pasted into the Notes. Neither is on the TMC or Yizumi sheets. This tool only runs when Allen taps "Tidy N jobs" in
+   Settings, and only after a Backup that is newer than every edit. It never touches the TMC / Yizumi sheet rows, photos, or Drive.
+   What it does, per job: (1) legacy rows -> removed from the sheet view but KEPT in machineSettings.tidyArchive (so nothing is lost and it
+   goes into every Backup); (2) screen-reader lines in the notes -> same archive, hand-typed note lines stay; (3) a plausible Number of
+   cavities (1-64) from a legacy row is copied into the job's empty Cavities header field (other header-type values are archived, not copied,
+   because values such as cycle 2500 / clamp tonnage 0.0 / cavities 201 are misreads). "Restore tidied settings" puts everything back. */
+var MS_TIDY_HDR = {clamp_tonnage:"Clamp tonnage", cooling:"Cooling time", cycle:"Overall cycle time", cavities:"Number of cavities", cycle_int:"Cycle interval time"};
+function msTidyIsScreenLine(l){
+  l=String(l||"");
+  return /\(AI reader\)\s*:/.test(l) || /^\s*(Machine\s+\d+\s+)?Yizumi\b[^:\n]{0,70}:/.test(l) || /^\s*TMC\s+\S+\s*[·•\-]\s*[^:\n]{0,90}:/.test(l);
+}
+function msTidyCavity(v){ v=String(v||"").trim(); if(!/^\d{1,3}$/.test(v)) return ""; var n=parseInt(v,10); return (n>=1 && n<=64)? String(n) : ""; }
+function msTidyPlan(j){
+  var plan={rows:[], blank:[], hdr:[], noteLines:[], keep:"", cav:""};
+  var ms=(j && j.machineSettings && typeof j.machineSettings==="object")? j.machineSettings : null;
+  if(!ms) return plan;
+  var rows=(ms.rows && typeof ms.rows==="object")? ms.rows : {};
+  Object.keys(rows).forEach(function(id){
+    var P=MS_P[id]; if(!P || P.smart || !rows[id]) return;     // TMC / Yizumi sheet rows and unknown ids are never touched
+    if(msVisibleRowHas(id, rows[id])){ plan.rows.push(id); if(MS_TIDY_HDR[id]) plan.hdr.push(id); } else plan.blank.push(id);
+  });
+  var keep=[]; String(ms.notes||"").split("\n").forEach(function(l){ if(msTidyIsScreenLine(l)) plan.noteLines.push(l); else keep.push(l); });
+  plan.keep=plan.noteLines.length? keep.join("\n").replace(/^\s+|\s+$/g,"") : String(ms.notes||"");
+  if(plan.rows.indexOf("cavities")>=0){
+    var c=msTidyCavity((rows.cavities.vals||[])[0]), h=c? pfield(j,"cavities") : null;
+    if(c && h && !String(h.f.value||"").trim()) plan.cav=c;
+  }
+  return plan;
+}
+function msTidySummary(){
+  var out={list:[], rows:0, notes:0, hdr:0, cav:0, archived:0};
+  (state.jobs||[]).forEach(function(j){
+    if(j.example) return;
+    if(j.machineSettings && Array.isArray(j.machineSettings.tidyArchive) && j.machineSettings.tidyArchive.length) out.archived++;
+    var p=msTidyPlan(j); if(!p.rows.length && !p.noteLines.length) return;
+    out.list.push({j:j, plan:p}); out.rows+=p.rows.length; out.notes+=p.noteLines.length; out.hdr+=p.hdr.length; if(p.cav) out.cav++;
+  });
+  return out;
+}
+// A Backup counts only if it is under a day old AND nothing was edited after it, so the copy you made is the data that is about to change.
+function msTidyBackupFresh(){
+  var lb=state.meta && state.meta.lastBackupAt; if(!lb || Date.now()-new Date(lb).getTime()>=DAY) return false;
+  return !(state.jobs||[]).some(function(j){ return j.updatedAt && j.updatedAt>lb; });
+}
+function msTidyApply(j){
+  var plan=msTidyPlan(j); if(!plan.rows.length && !plan.noteLines.length) return null;
+  var ms=j.machineSettings=msNormalize(j.machineSettings), arch={at:nowIso(), rows:{}, notes:plan.noteLines.join("\n"), cav:""};
+  plan.rows.forEach(function(id){ if(ms.rows[id]) arch.rows[id]=clone(ms.rows[id]); });
+  plan.rows.concat(plan.blank).forEach(function(id){ delete ms.rows[id]; if(ms.verified) delete ms.verified[id]; });
+  if(plan.noteLines.length) ms.notes=plan.keep;
+  if(plan.cav){ var h=pfield(j,"cavities"); if(h && !String(h.f.value||"").trim()){ h.f.value=plan.cav; arch.cav=plan.cav; } }
+  ms.tidyArchive=(ms.tidyArchive||[]).concat([arch]);
+  touch(j); return plan;
+}
+function msTidyRestoreJob(j){
+  var ms=j.machineSettings=msNormalize(j.machineSettings), arch=ms.tidyArchive||[]; if(!arch.length) return false;
+  arch.forEach(function(a){
+    Object.keys(a.rows||{}).forEach(function(id){ var cur=ms.rows[id]; if(!cur || !msVisibleRowHas(id,cur)) ms.rows[id]=clone(a.rows[id]); });
+    if(a.notes){ var n=String(ms.notes||""); if(n.indexOf(a.notes)<0) ms.notes=(n? n+"\n" : "")+a.notes; }
+  });
+  delete ms.tidyArchive; touch(j); return true;
+}
+function tidyCardHtml(){
+  var s=msTidySummary();
+  var h='<div class="card" id="tidyCard"><div class="sec-hd"><h2>Tidy old mold settings</h2></div><div class="card-bd">';
+  if(!s.list.length) h+='<p class="muted" style="margin-top:0">Nothing to tidy: no old-form mold settings or pasted screen text left in your jobs.</p>';
+  else h+='<p class="muted" style="margin-top:0"><b>'+s.list.length+' job'+(s.list.length===1?'':'s')+'</b> still have '+s.rows+' old-form setting row'+(s.rows===1?'':'s')+' and '+s.notes+' pasted screen-text line'+(s.notes===1?'':'s')+' that are not on the TMC or Yizumi sheets. Nothing changes until you open the review and tap the button there, and only after a Backup. Everything removed is kept inside the job and can be restored.</p><div class="btnrow"><button class="btn ghost" data-act="msTidyOpen">Review &amp; tidy…</button></div>';
+  if(s.archived) h+='<p class="faint" style="margin-bottom:6px">'+s.archived+' job'+(s.archived===1?' has':'s have')+' tidied settings stored.</p><div class="btnrow"><button class="btn ghost" data-act="msTidyRestore">Restore tidied settings</button></div>';
+  return h+'</div></div>';
+}
+function msTidyModalHtml(){
+  var s=msTidySummary(), fresh=msTidyBackupFresh(), lb=state.meta.lastBackupAt;
+  var h='<h3>Tidy old mold settings</h3><p class="sub">Only the old-form rows and pasted screen text are moved out of the way. TMC / Yizumi sheet rows, photos and Drive are not touched. Removed items stay stored in each job; “Restore tidied settings” brings them back.</p>';
+  h+='<div class="banner '+(fresh?'ok':'warn')+'" style="margin:8px 0"><span>'+(fresh?'✅':'💾')+'</span><span class="grow">'+(fresh? 'Backed up '+esc(ago(lb))+' and nothing changed since.' : (lb? 'Your last Backup ('+esc(ago(lb))+') is older than your latest edit.' : 'No Backup yet.')+' Make a Backup first, then come back.')+'</span></div>';
+  if(!fresh) h+='<div class="btnrow"><button class="btn primary" data-act="backupShare">📤 Share backup file</button><button class="btn ghost" data-act="backupDownload">💾 Download</button></div>';
+  h+='<p class="sub" style="margin-top:10px"><b>'+s.list.length+' job'+(s.list.length===1?'':'s')+'</b> · '+s.rows+' setting rows · '+s.notes+' screen-text lines'+(s.hdr? ' · '+s.hdr+' header-type values (cycle / cooling / tonnage / cavities)' : '')+(s.cav? ' · '+s.cav+' cavity count'+(s.cav===1?'':'s')+' copied to the job header' : '')+'</p>';
+  h+='<div style="max-height:34vh;overflow:auto;border:1px solid var(--line,#8884);border-radius:10px;padding:6px 10px">'+s.list.slice(0,40).map(function(e){
+    return '<div class="faint" style="padding:3px 0"><b>'+esc(jobTitle(e.j))+'</b> · '+esc(e.j.partName||"")+' — '+e.plan.rows.length+' rows'+(e.plan.noteLines.length? ', '+e.plan.noteLines.length+' note lines' : '')+(e.plan.cav? ', cavities → '+esc(e.plan.cav) : '')+'</div>'; }).join("")+(s.list.length>40? '<div class="faint">…and '+(s.list.length-40)+' more</div>' : '')+'</div>';
+  return h+'<div class="actions"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn primary" data-act="msTidyRun"'+(fresh && s.list.length? '' : ' disabled')+'>Tidy '+s.list.length+' job'+(s.list.length===1?'':'s')+'</button></div>';
+}
+ACT.msTidyOpen=function(){ if(CREW) return; openModal({type:"msTidy"}); };
+ACT.msTidyRun=function(){
+  if(CREW) return;
+  if(!msTidyBackupFresh()){ showToast("Make a Backup first, then tidy.", {err:true}); renderModal(); return; }
+  var s=msTidySummary(); if(!s.list.length){ closeModal(); showToast("Nothing to tidy"); return; }
+  var snap=s.list.map(function(e){ return {id:e.j.id, ms:clone(e.j.machineSettings), sections:clone(e.j.sections), at:e.j.updatedAt}; });
+  var undo=function(){ snap.forEach(function(x){ var j=getJob(x.id); if(j){ j.machineSettings=x.ms; j.sections=x.sections; j.updatedAt=x.at; } }); };
+  s.list.forEach(function(e){ msTidyApply(e.j); });
+  if(!jobsWrite()){ undo(); showToast("Couldn't save on this phone. Nothing was changed.", {err:true}); return; }
+  crewDirty(); abkKickSoon(); closeModal(); render();
+  showToast("Tidied "+s.list.length+" job"+(s.list.length===1?"":"s"), {ms:15000, act:function(){ undo(); saveJobs(); render(); showToast("Undone"); }, actLabel:"UNDO"});
+};
+ACT.msTidyRestore=function(){
+  if(CREW) return; var n=0;
+  state.jobs.forEach(function(j){ if(j.machineSettings && j.machineSettings.tidyArchive && msTidyRestoreJob(j)) n++; });
+  if(n){ saveJobs(); render(); showToast("Restored tidied settings in "+n+" job"+(n===1?"":"s")); } else showToast("Nothing to restore");
+};
+
+/* ---------- v2.11.0 Alerts on this phone (Firebase Cloud Messaging web push) ----------
+   Owner only. Allow = ask Android for notification permission (straight from the tap), get this phone's FCM address with the VAPID key,
+   save it in Firestore ownerPush/<your uid> (see firestore.rules) where the Apps Script sender (apps-script/fcm-alerts.gs) finds it.
+   sw.js shows the alert. Sign in first under Crew sharing (the same account that owns the jobs). Turn off deletes the address. */
+var VAPID_PUBLIC_KEY = "BOQkdjFiwTV6sTCLvizbVkzyAHW9t-M-4-uAGMeQai7foD1qgagtyLYBNsJ8UV0vQBCXvNCMYSUj7laZur9icfo";   // Firebase Console → Project settings → Cloud Messaging → Web Push certificates (public key, safe to publish)
+var PUSH_TEST_URL = "";   // optional: your Apps Script web-app URL (https://script.google.com/macros/s/…/exec). When set, "Send test alert" also asks it for a real Firebase test.
+var PUSH_KEY = "tjl2.push";
+var pushUi = {busy:false, msg:"", err:""};
+function pushKeyReady(){ return /^B[A-Za-z0-9_-]{80,100}$/.test(VAPID_PUBLIC_KEY||"") && String(VAPID_PUBLIC_KEY).indexOf("REPLACE_")<0; }
+function pushSupported(){ return !CREW && location.protocol==="https:" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window; }
+function pushSt(){ return lsGet(PUSH_KEY, {})||{}; }
+function pushSet(o){ var s=Object.assign(pushSt(), o); lsSet(PUSH_KEY, s); return s; }
+function pushPerm(){ return ("Notification" in window)? Notification.permission : "denied"; }
+function pushRender(){ var el=$("pushBody"); if(el) el.innerHTML=pushBodyHtml(); }
+function pushErrText(e){
+  var c=(e && e.code)||"", m=(e && e.message)||String(e||"");
+  if(/permission-blocked|notifications-blocked/.test(c)) return "Notifications are blocked for this app. In Android Settings → Apps → (this app or Chrome) → Notifications, allow them, then tap Allow again.";
+  if(/permission-denied/.test(c)) return "Firebase says this account isn’t the owner, so it can’t save the alert address. Sign in with the owner account under Crew sharing.";
+  if(/unsupported-browser|failed-service-worker-registration/.test(c)) return "This browser can’t receive alerts here. Use the installed app in Chrome.";
+  if(/network|unavailable/.test(c) || /Failed to fetch|network/i.test(m)) return "No signal. Try again when you’re online.";
+  return m.length<200? m : "Couldn’t turn on alerts.";
+}
+function pushBodyHtml(){
+  var s=pushSt(), perm=pushPerm(), on=!!s.on && perm==="granted", h="";
+  if(!pushSupported()) return '<p class="muted" style="margin:0">Alerts need the installed app opened in Chrome on the phone (https). They are not available in this window.</p>';
+  if(!pushKeyReady()) return '<p class="muted" style="margin:0">Alerts are not set up in this version yet (no Firebase key).</p>';
+  h+='<p class="muted" style="margin-top:0">Get a buzz on this phone when something needs you: <b>📷 Photos ready</b>, <b>⚙️ Setting</b>, <b>💾 Backup</b> or a <b>⏰ Reminder</b>. Each looks and vibrates differently. Uses your Crew sharing sign-in.</p>';
+  if(on) h+='<p style="margin:6px 0"><span style="color:var(--good);font-weight:700">✓ On</span> for this phone'+(s.at? ' · set up '+esc(ago(s.at)) : '')+'</p>';
+  else if(perm==="denied") h+='<p style="margin:6px 0;color:var(--warn)">Notifications are blocked for this app. Allow them in Android Settings → Apps → Notifications, then tap Allow again.</p>';
+  if(pushUi.busy) h+='<p class="faint" role="status">Working…</p>';
+  if(pushUi.msg) h+='<p class="faint" role="status" style="color:var(--good)">'+esc(pushUi.msg)+'</p>';
+  if(pushUi.err) h+='<p class="faint" role="alert" style="color:var(--warn)">'+esc(pushUi.err)+'</p>';
+  h+='<div class="btnrow">'+(on? '<button class="btn primary" data-act="pushTest"'+(pushUi.busy?' disabled':'')+'>Send test alert</button><button class="btn ghost" data-act="pushOff"'+(pushUi.busy?' disabled':'')+'>Turn off</button>' : '<button class="btn primary" data-act="pushAllow"'+(pushUi.busy?' disabled':'')+'>Allow alerts</button>')+'</div>';
+  return h;
+}
+function alertsCardHtml(){ return '<div class="card" id="alertsCard"><div class="sec-hd"><h2>Alerts on this phone</h2></div><div class="card-bd" id="pushBody">'+pushBodyHtml()+'</div></div>'; }
+function pushToken(F, reg){ return F.getToken(F.getMessaging(FB.app), {vapidKey:VAPID_PUBLIC_KEY, serviceWorkerRegistration:reg}); }
+function pushSave(F, tok){
+  return F.setDoc(fd("ownerPush/"+FB.user.uid), {uid:FB.user.uid, token:tok, ua:String(navigator.userAgent||"").slice(0,200), ver:APP_VERSION, updatedAt:F.serverTimestamp()})
+    .then(function(){ pushSet({on:true, at:nowIso(), tok:tok, uid:FB.user.uid, checked:Date.now()}); });
+}
+function pushRegister(){
+  return fbLoad().then(function(F){
+    if(!FB.user) throw new Error("Sign in first: Settings → Crew sharing → Sign in (the account that owns the jobs). Then tap Allow alerts again.");
+    if(!F.getMessaging) throw new Error("This copy of the app is missing the alerts library. Update the app and try again.");
+    return F.isSupported().then(function(ok){ if(!ok) throw {code:"messaging/unsupported-browser", message:"This browser can’t receive Firebase alerts."}; return navigator.serviceWorker.ready; })
+      .then(function(reg){ return pushToken(F, reg); })
+      .then(function(tok){ if(!tok) throw new Error("Firebase didn’t give this phone an alert address."); return pushSave(F, tok); });
+  });
+}
+ACT.pushAllow=function(){
+  if(pushUi.busy || !pushSupported() || !pushKeyReady()) return;
+  pushUi={busy:true, msg:"", err:""}; pushRender();
+  var ask=Notification.requestPermission();   // must run straight from the tap
+  Promise.resolve(ask).then(function(p){ if(p!=="granted") throw {code:"messaging/permission-blocked"}; return pushRegister(); })
+    .then(function(){ pushUi={busy:false, msg:"Alerts are on for this phone ✓", err:""}; })
+    .catch(function(e){ pushUi={busy:false, msg:"", err:pushErrText(e)}; })
+    .then(pushRender);
+};
+ACT.pushTest=function(){
+  if(pushPerm()!=="granted"){ pushUi={busy:false, msg:"", err:"Allow notifications first."}; pushRender(); return; }
+  navigator.serviceWorker.ready.then(function(reg){
+    if(!reg.active) throw new Error("The app’s background worker isn’t ready yet. Try again in a moment.");
+    reg.active.postMessage({type:"tjl-test-alert"});
+    var real=/^https:\/\/script\.google\.com\//.test(PUSH_TEST_URL||"");
+    if(real){ try{ fetch(PUSH_TEST_URL+(PUSH_TEST_URL.indexOf("?")<0?"?":"&")+"action=test", {mode:"no-cors", cache:"no-store"}).catch(function(){}); }catch(e){} }
+    pushUi={busy:false, msg:"Test sent: you should see a ✅ Test alert now"+(real? ", then a second one that came through Firebase." : ". (This one is shown by the phone itself; it does not prove the Firebase link.)"), err:""};
+  }).catch(function(e){ pushUi={busy:false, msg:"", err:pushErrText(e)}; }).then(pushRender);
+};
+ACT.pushOff=function(){
+  if(pushUi.busy) return;
+  pushUi={busy:true, msg:"", err:""}; pushRender();
+  var quiet=function(p){ return Promise.resolve(p).catch(function(){}); };
+  fbLoad().then(function(F){
+    var jobs=[]; try{ jobs.push(quiet(F.deleteToken(F.getMessaging(FB.app)))); }catch(e){}
+    if(FB.user) jobs.push(quiet(F.deleteDoc(fd("ownerPush/"+FB.user.uid))));
+    return Promise.all(jobs);
+  }).then(function(){ pushSet({on:false, tok:""}); pushUi={busy:false, msg:"Alerts are off for this phone.", err:""}; })
+    .catch(function(){ pushSet({on:false}); pushUi={busy:false, msg:"Alerts are off on this phone. (No signal, so the saved address in Firebase wasn’t removed; tap Turn off again online if you want it deleted.)", err:""}; })
+    .then(pushRender);
+};
+// Opening Settings re-checks the phone's alert address about once a week (it can change) and saves it if it did. Silent; never asks for anything.
+function pushRefreshSoon(){
+  var s=pushSt();
+  if(CREW || !s.on || !pushSupported() || !pushKeyReady() || pushPerm()!=="granted" || Date.now()-(s.checked||0)<6*DAY) return;
+  fbLoad().then(function(F){
+    if(!FB.user || FB.user.uid!==s.uid) return;
+    return navigator.serviceWorker.ready.then(function(reg){ return pushToken(F, reg); }).then(function(tok){
+      if(tok && tok!==s.tok) return pushSave(F, tok);
+      pushSet({checked:Date.now()});
+    });
+  }).catch(function(){});
+}
+if("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", function(e){
+  var m=e && e.data; if(m && m.type==="tjl-open" && typeof m.hash==="string" && /^#\/[A-Za-z0-9\/_-]*$/.test(m.hash)) location.hash=m.hash;   // a tapped alert asks the open app to go to its page
+});
 ACT.closeModal = closeModal;
 ACT.confirmOk = function(){ var m=state.modal; closeModal(); if(m && m.onOk) m.onOk(); };
 ACT.setStatus = function(t){ var j=curJob(); j.status=t.getAttribute("data-v"); touch(j); saveJobs(); render(); };
