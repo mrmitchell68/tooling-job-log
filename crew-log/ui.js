@@ -76,6 +76,7 @@ function syncBanner(){
   var y=D.sync, h="";
   if(y.rulesMissing) h+='<div class="banner warn"><span class="bi">🔒</span><div>Your entries are saved on this phone but can’t be sent yet. Allen needs to switch on crew entries (publish the crew rules). They send by themselves after that.</div></div>';
   else if(y.err && D.waiting().length) h+='<div class="banner warn"><span class="bi">⏳</span><div>'+H(y.err)+' '+D.waiting().length+' waiting on this phone.</div></div>';
+  if(y.saveErr) h+='<div class="banner bad"><span class="bi">!</span><div>'+H(y.saveErr)+' <button class="btn ghost" data-act="saveRetry" style="margin-top:6px">Try saving again</button></div></div>';   // v2.10.1
   if(y.jobsErr) h+='<div class="banner bad"><span class="bi">!</span><div>Couldn’t get Allen’s jobs: '+H(y.jobsErr)+'</div></div>';
   return h;
 }
@@ -658,7 +659,7 @@ function accountView(){
     +syncBanner()
     +'<div class="card"><div class="card-bd"><b>How it works</b><div class="hint" style="margin-top:6px">Open a job, log what you changed or read off the screen, add setup photos. Everything goes to Allen as dated entries with your name. Nothing changes in his job until he brings it in. You’ll see <b>Accepted</b> or <b>Not used</b> on each entry.</div>'
     +'<div class="btnrow" style="margin-top:12px"><a class="btn ghost" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center" href="../crew/">📄 Spec sheets (crew viewer)</a></div></div></div>'
-    +'<div class="hint" style="margin:10px 4px">Crew log '+H(D.VERSION)+'</div><button class="btn dsoft w" data-act="auOut">Sign out</button>';
+    +'<div class="hint" style="margin:10px 4px">Crew log '+H(D.VERSION)+(y.persisted===true? ' · storage on this phone is protected ✓' : y.persisted===false? ' · the phone may clear unsent entries if it runs low on space. Add Crew Log to the home screen to protect them.' : '')+'</div><button class="btn dsoft w" data-act="auOut">Sign out</button>';
 }
 /* ---------- new job with live duplicate check ---------- */
 function newJobView(){
@@ -1016,6 +1017,7 @@ var A={
     D.createAccount(nm, em, pw).then(function(){ busy(false); }).catch(function(e){ busy(false); D.auth.msg=D.errText(e); render(); }); },
   auReset:function(){ var em=$("#auEmail").value.trim(); if(!em){ D.auth.msg="Type your email first, then tap Forgot password."; render(); return; } D.auth.email=em;
     D.resetPw(em).then(function(){ D.auth.msg=""; toast("Check your email for a link to set a new password.", 5000); render(); }).catch(function(e){ D.auth.msg=D.errText(e); render(); }); },
+  saveRetry:function(){ D.saveNow().then(function(){ toast("Saved on this phone ✓"); render(); }, function(){ toast("Still couldn’t save. Free some space on the phone."); }); },   // v2.10.1
   auOut:function(){ D.signOut().then(function(){ S.route={v:"home"}; render(); }); },
   auRetry:function(){ location.reload(); },
   setMt:function(t){ D.setMachineType(S.route.jobId, t.getAttribute("data-t")); render(); },
@@ -1138,5 +1140,5 @@ D.load().then(function(){
   routeFromHash(); render();
 }).catch(function(e){ $("#boot").innerHTML='<b>Couldn’t start the crew log</b>'+H(e && e.message || e)+'<br><button class="btn primary" style="margin-top:12px" onclick="location.reload()">Try again</button>'; console.error(e); });
 if("serviceWorker" in navigator && location.protocol==="https:") navigator.serviceWorker.register("sw.js", {scope:"./"}).catch(function(){});
-document.addEventListener("visibilitychange", function(){ if(document.visibilityState==="hidden" && D.db) D.saveNow(); });
+document.addEventListener("visibilitychange", function(){ if(document.visibilityState==="hidden" && D.db) D.saveNow().catch(function(){}); });
 })();

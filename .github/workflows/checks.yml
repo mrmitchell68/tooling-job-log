@@ -24,6 +24,8 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Job storage, automatic Drive backup, Restore from Drive (Drive is mocked)
         run: node tools/check-drive-backup.cjs
+      - name: Crew Log on a weak signal, offline entries, photo tidy (Firebase is replaced by a stand-in)
+        run: node tools/check-crew-log.cjs
       - name: Drive photo previews (Drive is mocked)
         run: |
           python3 -m http.server 8766 >/dev/null 2>&1 &
