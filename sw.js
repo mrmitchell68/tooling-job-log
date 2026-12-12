@@ -1,5 +1,5 @@
 /* Tooling Job Log v2 service worker — offline app shell + CDN libraries. */
-const VERSION = "tjl-v2.11.0";
+const VERSION = "tjl-v2.11.1";
 // v2.9.1: the screen reader (onnxruntime-web + PaddleOCR models, ~27 MB from cdn.jsdelivr.net) is cached in LIB_CACHE on first scan.
 const SHELL_CACHE = VERSION + "-shell";
 const LIB_CACHE = "tjl-libs-v1";           // CDN libs are version-pinned, so this cache survives app updates
@@ -96,6 +96,21 @@ self.addEventListener("fetch", (event) => {
       }).catch(() => null);
       if (cached) { event.waitUntil(network); return cached; }
       return (await network) || new Response("Offline and not cached yet.", { status: 503, headers: { "Content-Type": "text/plain" } });
+    })());
+    return;
+  }
+
+  // v2.11.1: the Firebase library (vendor/firebase-tjl.js) is never answered from an old saved copy. v2.11.0 shipped it with alerts (messaging),
+  // but the older worker had saved the alerts-less copy and, matching on the path alone (ignoreSearch), kept handing it out. Network first
+  // (revalidated, so it costs a 304 when unchanged); the saved copy is only the offline fallback.
+  if(url.origin === self.location.origin && /\/vendor\/firebase-tjl\.js$/.test(url.pathname)) {
+    event.respondWith((async () => {
+      const cache = await caches.open(SHELL_CACHE);
+      try {
+        const res = await fetch(req, { cache: "no-cache" });
+        if (res && res.ok) { try { await cache.put(req, res.clone()); } catch (e) {} return res; }
+      } catch (e) { /* offline */ }
+      return (await cache.match(req, { ignoreSearch: true })) || new Response("", { status: 504 });
     })());
     return;
   }

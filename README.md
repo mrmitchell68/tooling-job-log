@@ -19,6 +19,12 @@ tests/                 Playwright end-to-end tests (test.py, test_refsheet.py, t
 
 All URLs are relative, so it runs from any path: `https://<user>.github.io/<repo>/`, a subfolder, or localhost.
 
+## What's new in 2.11.1 — Alerts library fix
+
+- Fixes "This copy of the app is missing the alerts library" on **Alerts on this phone**. v2.11.0's Firebase library does include messaging, but a phone whose older background worker had already saved the previous copy of `vendor/firebase-tjl.js` kept being handed that copy (the worker matched files by path only, so the file stayed old after the update).
+- The app now asks for the library as `vendor/firebase-tjl.js?v=<app version>`, the worker fetches that one file network-first (the saved copy is only the offline fallback), and if a phone still has a library without messaging, **Allow alerts** clears the saved copies and reloads once by itself.
+- Reminder: tap **Backup** before updating, and never use Clear data in Chrome.
+
 ## What's new in 2.11.0 — Alerts on this phone, "Tidy old mold settings", Side profile fix
 
 - **Alerts on this phone (Settings).** *Allow alerts* asks Chrome for permission and saves this phone's push address (an FCM token) under `ownerPush/<your uid>` in Firestore (owner only; sign in under Crew sharing first). *Send test alert* shows a local test through the same code that shows real alerts (and, if `PUSH_TEST_URL` is set, also asks the Apps Script to send one through Firebase). *Turn off* deletes the address.

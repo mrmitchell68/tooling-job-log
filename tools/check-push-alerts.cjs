@@ -53,6 +53,28 @@ await click({ url: "https://evil.example/" }); assert.equal(posted[1].hash, "", 
 // every file the SW precaches exists
 for (const m of read("sw.js").matchAll(/"\.\/(icons\/[^"]+)"/g)) assert(fs.existsSync(path.join(root, m[1])), "missing " + m[1]);
 
+// --- v2.11.1: the Firebase library is never answered from an old saved copy (the v2.11.0 "missing the alerts library" bug)
+{
+  const base = "https://mrmitchell68.github.io/tooling-job-log/";
+  self_.location = new URL(base);
+  const store = new Map();
+  const norm = (u, ign) => { const x = new URL(typeof u === "string" ? u : u.url); if (ign) x.search = ""; return x.href; };
+  ctx.caches = { open: async () => ({
+    put: async (r, res) => { store.set(norm(r), res); },
+    match: async (r, o) => { const k = norm(r, o && o.ignoreSearch); for (const [u, v] of store) if (norm(u, o && o.ignoreSearch) === k) return v; return undefined; },
+    addAll: async () => {} }), keys: async () => [], delete: async () => true, match: async () => undefined };
+  const fire = async (path) => { let out; listeners.fetch({ request: { method: "GET", url: base + path, mode: "no-cors" }, respondWith: (p) => { out = p; }, waitUntil: () => {} }); return out && (await out); };
+  store.set(base + "vendor/firebase-tjl.js", { ok: true, body: "OLD-NO-MESSAGING", clone() { return this; } });
+  ctx.fetch = async () => ({ ok: true, body: "NEW-WITH-MESSAGING", clone() { return this; } });
+  assert.equal((await fire("vendor/firebase-tjl.js?v=2.11.1")).body, "NEW-WITH-MESSAGING", "online: the fresh library wins over the old saved copy");
+  store.clear(); store.set(base + "vendor/firebase-tjl.js", { ok: true, body: "SAVED", clone() { return this; } });
+  ctx.fetch = async () => { throw new Error("offline"); };
+  assert.equal((await fire("vendor/firebase-tjl.js?v=2.11.1")).body, "SAVED", "offline: the saved copy is the fallback");
+  store.clear(); store.set(base + "vendor/digits.json", { ok: true, body: "CACHED", clone() { return this; } });
+  ctx.fetch = () => new Promise(() => {});
+  assert.equal((await fire("vendor/digits.json")).body, "CACHED", "other files stay cache-first");
+}
+
 // --- bundle exports Firebase Messaging next to the old exports
 const bctx = { console }; bctx.window = bctx; bctx.self = bctx; vm.createContext(bctx);
 vm.runInContext(read("vendor/firebase-tjl.js"), bctx);
@@ -74,6 +96,9 @@ assert(!/REPLACE_WITH/.test(page), "no placeholder left");
 assert(page.includes("alertsCardHtml()") && page.includes("ACT.pushAllow") && page.includes("ACT.pushTest") && page.includes("ACT.pushOff"));
 assert(/serviceWorkerRegistration/.test(page) && /getToken\(/.test(page), "token uses the app's own service worker");
 assert.equal((page.match(/var APP_VERSION = "([^"]+)"/) || [])[1], read("sw.js").match(/VERSION = "tjl-v([^"]+)"/)[1], "APP_VERSION matches the service worker version");
+
+assert(/s\.src=ASSET\+"vendor\/firebase-tjl\.js\?v="\+APP_VERSION/.test(page), "fbLoad asks for the library with ?v=APP_VERSION");
+assert(page.includes("function pushLibHeal") && page.includes("if(!F.getMessaging) return pushLibHeal();"), "a library without messaging heals itself once");
 
 // --- Apps Script sender
 const gs = read("apps-script/fcm-alerts.gs");
