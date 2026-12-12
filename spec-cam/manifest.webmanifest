@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "Spec Photos Camera",
+  "short_name": "Spec Photos",
+  "description": "Take spec photos and send them to the part's folder in Drive. Photos wait on the phone until they upload.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#111111",
+  "theme_color": "#111111",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

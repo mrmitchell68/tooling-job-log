@@ -19,6 +19,20 @@ tests/                 Playwright end-to-end tests (test.py, test_refsheet.py, t
 
 All URLs are relative, so it runs from any path: `https://<user>.github.io/<repo>/`, a subfolder, or localhost.
 
+## What's new in 2.10.1 — Spec Photos opens without a signal and finishes its uploads
+
+Spec Photos Camera (`/spec-cam/`) and one line of the main app's service worker changed. The Apps Script, its access key and the Drive folders are untouched.
+
+- **The main app and Spec Photos no longer swap pages.** On a phone with the main app installed, the main app's service worker answered the first visit to `/spec-cam/` with the main app, then saved the Spec Photos page as the main app's start page, so each showed the other once. `sw.js` now leaves `/spec-cam/` alone, like the crew pages.
+- **Opens without a signal.** Spec Photos has its own service worker (`spec-cam/sw.js`): the network gets 3 seconds, then the saved copy opens. It also has a manifest and its own icon, so it can be added to the home screen as **Spec Photos**.
+- **Uploads finish by themselves.** Tapping Upload saves the part name with each waiting photo. If the upload stops (no signal), those photos go up by themselves when the signal is back, when the page is opened again, and every minute while it stays open, to the part they were confirmed for and with the same one-time ids (no duplicates). A photo taken afterwards is not tied to that part. If the server refuses (bad key), it stops and waits for a tap.
+- **A photo the phone can't store is reported.** A banner says the photo only lives in the open page and should be uploaded before closing. Before, this failed silently.
+- **Waiting photos are protected.** The page asks Android not to clear its storage.
+- **Part list after an offline start.** If the list of existing parts couldn't load, it is fetched after the first successful upload or when the signal returns. Before, one upload marked the list as loaded with a single part, so every other real part looked new.
+- New check: `node tools/check-spec-cam.cjs` (needs Playwright; a slow test server and a stand-in for the Apps Script). It runs in the GitHub workflow.
+
+Not tested against the real Apps Script or on a physical phone. Not changed: the access key still travels in the address when the parts list loads (the Apps Script would have to accept it another way).
+
 ## What's new in Crew Log 2.10.1 — Dependable on a weak signal
 
 Only the Crew Log (`/crew-log/`) changed. The main app, the crew viewer, the Firebase rules and the data layout are untouched.
