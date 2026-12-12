@@ -1,5 +1,5 @@
 /* Tooling Job Log v2 service worker — offline app shell + CDN libraries. */
-const VERSION = "tjl-v2.10.0";
+const VERSION = "tjl-v2.10.1";
 // v2.9.1: the screen reader (onnxruntime-web + PaddleOCR models, ~27 MB from cdn.jsdelivr.net) is cached in LIB_CACHE on first scan.
 const SHELL_CACHE = VERSION + "-shell";
 const LIB_CACHE = "tjl-libs-v1";           // CDN libs are version-pinned, so this cache survives app updates
@@ -76,6 +76,9 @@ self.addEventListener("fetch", (event) => {
   if (url.origin === self.location.origin && url.pathname.indexOf("/crew-demo/") >= 0) return;
   // v2.9.18: the crew log (./crew-log/) is the crew's entry app with its own worker
   if (url.origin === self.location.origin && url.pathname.indexOf("/crew-log/") >= 0) return;
+  // v2.10.1: Spec Photos (./spec-cam/) is its own page with its own worker. Without this line the first visit to it was answered
+  // with the main app, and the Spec Photos page was then saved AS the main app's start page (the two swapped once each).
+  if (url.origin === self.location.origin && url.pathname.indexOf("/spec-cam/") >= 0) return;
 
   // App navigation: serve cached shell instantly, refresh it in the background.
   if (req.mode === "navigate" && url.origin === self.location.origin) {

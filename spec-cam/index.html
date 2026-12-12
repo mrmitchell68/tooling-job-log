@@ -5,6 +5,9 @@
 <meta name="theme-color" content="#111">
 <meta name="robots" content="noindex,nofollow">
 <title>Spec Photos Camera</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#111;color:#fff}
 .screen{display:none;min-height:100vh;flex-direction:column}.screen.on{display:flex}
@@ -95,7 +98,7 @@ input{font:inherit;font-size:18px;padding:14px;border-radius:10px;border:1px sol
 var API_URL = 'https://script.google.com/macros/s/AKfycbzZhfG4_W7a8hduNiqqUc7HDSWd6AHH0cunM_culXl-u4lFacQjityzqfEdnEv21I_u8w/exec';
 var MAX = 2400, QUALITY = 0.85;
 var RETRY_WAITS = [2000, 5000];
-// Each waiting photo: {id: one-time id, blob: JPEG, url: preview address}
+// Each waiting photo: {id: one-time id, blob: JPEG, url: preview address, part: the part it is being uploaded to (set when Upload is tapped), unsaved: true if the phone could not store it}
 var photos = [], known = [], knownLoaded = false;
 var stream = null, track = null, caps = {}, grabber = null, busy = false, shooting = false, torchOn = false, memKey = '';
 var $ = function (id) { return document.getElementById(id); };
@@ -158,13 +161,28 @@ function store(mode, work) {
     });
   });
 }
-function keep(p) { try { return store('readwrite', function (s) { s.put({ id: p.id, blob: p.blob, at: Date.now() }); }).catch(function () {}); } catch (e) { return Promise.resolve(); } }
+// Stores a waiting photo on this phone. If the phone refuses (storage full, private tab), the photo only lives in this open page:
+// it is marked unsaved and a warning is shown, instead of failing silently.
+function keep(p) {
+  var fail = function () { p.unsaved = true; banner('This phone could not store ' + (unsavedCount() > 1 ? unsavedCount() + ' photos' : 'that photo') + ' (storage full?). Upload before closing this page, or the photo is lost.'); };
+  try {
+    return store('readwrite', function (s) { s.put({ id: p.id, blob: p.blob, at: p.at || (p.at = Date.now()), part: p.part || '' }); })
+      .then(function () { p.unsaved = false; protect(); }, fail);
+  } catch (e) { fail(); return Promise.resolve(); }
+}
+function unsavedCount() { return photos.filter(function (p) { return p.unsaved; }).length; }
+// Ask the phone not to clear this page's storage when it runs low on space (waiting photos live there). No prompt; Chrome decides.
+var protectAsked = false;
+function protect() {
+  if (protectAsked) return; protectAsked = true;
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {}); } catch (e) {}
+}
 function forget(id) { try { return store('readwrite', function (s) { s.delete(id); }).catch(function () {}); } catch (e) { return Promise.resolve(); } }
 function restore() {
   try {
     return store('readonly', function (s) { return s.getAll(); }).then(function (rows) {
       (rows || []).sort(function (a, b) { return a.at - b.at; }).forEach(function (r) {
-        if (r && r.id && r.blob) photos.push({ id: r.id, blob: r.blob, url: URL.createObjectURL(r.blob) });
+        if (r && r.id && r.blob) photos.push({ id: r.id, blob: r.blob, url: URL.createObjectURL(r.blob), at: r.at, part: r.part || '' });
       });
       syncStrip();
     }).catch(function () {});
@@ -344,36 +362,65 @@ async function sendWithRetry(part, p, label) {
     }
   }
 }
-async function upload(confirmedNew) {
+// Tapping Upload ties every waiting photo to the part name (saved with the photo on this phone). If the upload stops part-way
+// (no signal), those photos resume BY THEMSELVES when the signal is back, to the part they were confirmed for: see resume().
+async function upload(confirmedNew, auto) {
   if (busy) return;
-  var part = $('part').value.trim();
-  if (!part) { msg('Enter a part name.', true); return; }
-  if (/[\/\\]/.test(part)) { msg('Part name cannot contain / or \\', true); return; }
-  if (!photos.length) return;
-  if (!confirmedNew && knownLoaded && !isKnown(part)) { msg(''); askNewPart(part); return; }
-  hideNewPart();
-  var total = photos.length, done = 0, last = null;
+  var part = '';
+  if (!auto) {
+    part = $('part').value.trim();
+    if (!part) { msg('Enter a part name.', true); return; }
+    if (/[\/\\]/.test(part)) { msg('Part name cannot contain / or \\', true); return; }
+    if (!photos.length) return;
+    if (!confirmedNew && knownLoaded && !isKnown(part)) { msg(''); askNewPart(part); return; }
+    hideNewPart();
+    photos.forEach(function (p) { p.part = part; keep(p); });
+    autoHold = false;
+  }
+  var queue = function () { return photos.filter(function (p) { return p.part; }); };
+  if (!queue().length) return;
+  var total = queue().length, done = 0, last = null;
+  clearTimeout(resumeTimer);
   busy = true; renderReview(); $('bar').style.display = 'block'; $('bar').firstElementChild.style.width = '0';
   try {
-    while (photos.length) {
-      var label = 'Uploading ' + (done + 1) + ' of ' + total + '…';
+    while (queue().length) {
+      var p = queue()[0];
+      var label = 'Uploading ' + (done + 1) + ' of ' + total + (auto ? ' to ' + p.part : '') + '…';
       msg(label);
-      var p = photos[0];
-      last = await sendWithRetry(part, p, label);
-      photos.shift(); URL.revokeObjectURL(p.url); await forget(p.id); done++;
+      last = await sendWithRetry(p.part, p, label);
+      photos.splice(photos.indexOf(p), 1); URL.revokeObjectURL(p.url); await forget(p.id); done++;
       $('bar').firstElementChild.style.width = (100 * done / total) + '%';
     }
-    if (!isKnown(last.folderName)) { known.push(last.folderName); fillParts(known); }
+    // If the list of existing parts never loaded (the page was opened without a signal), fetch it now. Marking it loaded with only
+    // this one part made every other real part look new.
+    if (!knownLoaded) loadParts(); else if (!isKnown(last.folderName)) { known.push(last.folderName); fillParts(known); }
     $('msg').className = ''; $('msg').innerHTML = '';
     $('msg').appendChild(document.createTextNode('✅ ' + done + ' saved to ' + last.folderName + '. '));
     var a = document.createElement('a'); a.href = last.folderUrl; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Open folder';
     $('msg').appendChild(a);
   } catch (e) {
-    msg((e.message || e) + ' — ' + photos.length + ' left. Tap Upload to retry.', true);
-    if (/bad key/i.test(e.message || '')) banner('The access key was not accepted. Tap "Change access key".');
+    var left = queue().length;
+    if (e.final) {   // the server answered and said no (bad key, bad name): do not keep retrying by itself
+      autoHold = true;
+      msg((e.message || e) + ' — ' + left + ' left. Tap Upload to retry.', true);
+      if (/bad key/i.test(e.message || '')) banner('The access key was not accepted. Tap "Change access key".');
+    } else {
+      msg('Upload did not go through (no signal?) — ' + left + ' photo' + (left === 1 ? '' : 's') + ' kept on this phone. ' + (left === 1 ? 'It uploads' : 'They upload') + ' by ' + (left === 1 ? 'itself' : 'themselves') + ' when the signal is back, or tap Upload.', true);
+      resumeTimer = setTimeout(resume, 60000);
+    }
   }
   busy = false; $('bar').style.display = 'none'; syncStrip(); renderReview();
 }
+// Photos that were already confirmed for a part go up by themselves: when the phone says the signal is back, when the page is
+// opened or shown again, and every minute after a failed try while the page is open.
+var resumeTimer = 0, autoHold = false;
+function resume() {
+  clearTimeout(resumeTimer);
+  if (busy || autoHold || !key() || navigator.onLine === false) return;
+  if (!photos.some(function (p) { return p.part; })) return;
+  upload(true, true);
+}
+window.addEventListener('online', function () { if (!knownLoaded) loadParts(); setTimeout(resume, 1500); });
 
 function init() {
   // A one-time link carries the key after # (never sent to any server, removed from the address bar right away).
@@ -413,7 +460,7 @@ function init() {
   $('part').addEventListener('input', function () { savePart(); hideNewPart(); });
   $('upload').onclick = function () { upload(false); };
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) stopCam(); else if ($('cam').classList.contains('on')) startCam();
+    if (document.hidden) stopCam(); else { if ($('cam').classList.contains('on')) startCam(); resume(); }
   });
   try { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(function () {}); } catch (e) {}
 
@@ -421,7 +468,10 @@ function init() {
     if (!key()) { show('keyScreen'); return; }
     loadParts(); show(photos.length ? 'review' : 'cam');
     if (photos.length) msg(photos.length + ' photo' + (photos.length > 1 ? 's were' : ' was') + ' still waiting from last time.');
+    setTimeout(resume, 2000);   // photos already confirmed for a part continue by themselves
   });
+  // Opens without a signal and can be added to the home screen (own service worker, scope ./spec-cam/).
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js', { scope: './' }).catch(function () {});
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 </script>
