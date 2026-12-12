@@ -940,7 +940,7 @@ body.crew-mode .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.11.0";
+var APP_VERSION = "2.11.1";
 // v2.9.9: the same code also runs the crew viewer (./crew/), view-only. CREW is set by crew/index.html before this script runs.
 var CREW = window.TJL_CREW===true;
 var ASSET = (typeof window.__TJL_ASSET_BASE==="string")? window.__TJL_ASSET_BASE : "";   // "../" in the crew viewer
@@ -7925,10 +7925,23 @@ function pushSave(F, tok){
   return F.setDoc(fd("ownerPush/"+FB.user.uid), {uid:FB.user.uid, token:tok, ua:String(navigator.userAgent||"").slice(0,200), ver:APP_VERSION, updatedAt:F.serverTimestamp()})
     .then(function(){ pushSet({on:true, at:nowIso(), tok:tok, uid:FB.user.uid, checked:Date.now()}); });
 }
+// v2.11.1: an older background worker can keep answering with the copy of the Firebase library it saved before alerts existed (no messaging).
+// Clear every saved copy of that one file, then reload once so it is fetched fresh. Only tries once per session, so it can never loop.
+function pushLibHeal(){
+  var KEY="tjl2.libHeal", tried=false;
+  try{ tried=!!sessionStorage.getItem(KEY); sessionStorage.setItem(KEY,"1"); }catch(e){}
+  if(tried) return Promise.reject(new Error("This copy of the app still has the old alerts library. Close the app completely, open it again, then Settings → Check for update (Install update if it shows), and tap Allow alerts again."));
+  pushUi={busy:true, msg:"Refreshing the alerts library…", err:""}; pushRender();
+  var wipe=window.caches? caches.keys().then(function(ks){ return Promise.all(ks.map(function(k){
+    return caches.open(k).then(function(c){ return c.keys().then(function(rs){ return Promise.all(rs.filter(function(r){ return /\/vendor\/firebase-tjl\.js(\?|$)/.test(r.url); }).map(function(r){ return c.delete(r); })); }); });
+  })); }) : Promise.resolve();
+  return wipe.catch(function(){}).then(function(){ setTimeout(function(){ location.reload(); }, 250); return new Promise(function(){}); });
+}
 function pushRegister(){
   return fbLoad().then(function(F){
+    if(!F.getMessaging) return pushLibHeal();
+    try{ sessionStorage.removeItem("tjl2.libHeal"); }catch(e){}
     if(!FB.user) throw new Error("Sign in first: Settings → Crew sharing → Sign in (the account that owns the jobs). Then tap Allow alerts again.");
-    if(!F.getMessaging) throw new Error("This copy of the app is missing the alerts library. Update the app and try again.");
     return F.isSupported().then(function(ok){ if(!ok) throw {code:"messaging/unsupported-browser", message:"This browser can’t receive Firebase alerts."}; return navigator.serviceWorker.ready; })
       .then(function(reg){ return pushToken(F, reg); })
       .then(function(tok){ if(!tok) throw new Error("Firebase didn’t give this phone an alert address."); return pushSave(F, tok); });
@@ -12615,7 +12628,7 @@ function fbLoad(){
   if(FB.ready) return FB.ready;
   FB.ready = new Promise(function(res, rej){
     if(window.TJLFirebase) return res(window.TJLFirebase);
-    var s=document.createElement("script"); s.src=ASSET+"vendor/firebase-tjl.js"; s.async=true;
+    var s=document.createElement("script"); s.src=ASSET+"vendor/firebase-tjl.js?v="+APP_VERSION; s.async=true;
     s.onload=function(){ if(window.TJLFirebase) res(window.TJLFirebase); else rej(new Error("Sharing didn’t load.")); };
     s.onerror=function(){ rej(new Error("Sharing needs a signal the first time it opens.")); };
     document.head.appendChild(s);
