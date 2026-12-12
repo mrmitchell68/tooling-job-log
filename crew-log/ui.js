@@ -450,7 +450,7 @@ function ownerGallery(j){
     var old=[[/^(mold )?clamps?\b/i,"Mold clamps"],[/^nozzle\b/i,"Nozzle tip"],[/^ejectors?\b/i,"Ejector rods & sizes"],[/^water (lines?|hoses?)\b/i,"Water hoses"],[/^(hot runner|thermolator)\b/i,"Thermolator & hot runner"],[/^(hydraulic|hydraulics|core ?pull)\b/i,"Hydraulics"],[/^air (line|lines|blast)\b/i,"Air lines"],[/^(setup sheet|press screen|mold setup)\b/i,"Setup sheets & press screens"]];
     var legacy=old.find(function(x){ return x[0].test(cap); });
     var label=cat? (p.cat==="other"?p.catLabel||cat.label:cat.label) : p.cat? p.catLabel||"Other setup photos" : legacy? legacy[1] :
-      /^(mold\b|side profile view\b)/i.test(cap)? "Mold Photos" : /^(finished parts?|parts?)\b/i.test(cap)? "Part Photos" : "Uncategorized Photos";
+      /^mold\b/i.test(cap)? "Mold Photos" : /^(finished parts?|parts?|side profile view)\b/i.test(cap)? "Part Photos" : "Uncategorized Photos";
     if(!groups.has(label)) groups.set(label,[]);
     groups.get(label).push(p);
   });
