@@ -19,6 +19,19 @@ tests/                 Playwright end-to-end tests (test.py, test_refsheet.py, t
 
 All URLs are relative, so it runs from any path: `https://<user>.github.io/<repo>/`, a subfolder, or localhost.
 
+## What's new in Crew Log 2.10.1 — Dependable on a weak signal
+
+Only the Crew Log (`/crew-log/`) changed. The main app, the crew viewer, the Firebase rules and the data layout are untouched.
+
+- **Opens on a weak signal.** The Crew Log used to ask the network for every one of its files before using the saved copy, with no time limit, so a weak signal (not "no signal") could leave a blank screen. Now the network gets 3 seconds; after that the saved copy opens and the fresh files download in the background for next time. A page that opened from the saved copy takes all its files from it, so one visit never mixes old and new files.
+- **Opens with no signal.** Access used to be checked with the server before anything was shown, so a cold start with no signal ended on an error screen even though the jobs and unsent entries were on the phone. The phone now remembers the last access the server confirmed and opens the local copy straight away; the server check runs behind it and again when the signal returns. The server still decides: a revoked person's local copy closes the next time the phone reaches the server.
+- **A failed save is shown.** If the phone can't save a change (for example its storage is full), a red banner says so with **Try saving again**. Before, this was only written to the browser console.
+- **Unsent work is protected.** After sign-in the Crew Log asks Android not to clear its storage when the phone runs low on space. Chrome decides by itself (yes for an installed app). **Me** shows whether the storage is protected.
+- **Sent photos are tidied.** A photo is removed from the crew member's phone 14 days after Allen accepted or declined it. The entry stays and its picture is shown from the uploaded copy. Photos not sent yet, photos still waiting for Allen, and anything on Allen's own phone are never removed.
+- New check: `node tools/check-crew-log.cjs` (needs Playwright; a slow test server and an in-memory stand-in for Firebase). It runs in the GitHub workflow.
+
+Not tested against the live Firebase project or on a physical phone. Not included: requiring a verified email before an access request (it needs a rules change and a test against real Firebase).
+
 ## What's new in 2.10.0 — Automatic Drive backup, Restore from Drive, room for more jobs
 
 **Automatic Drive backup** (Settings → Automatic Drive backup → tick **Back up to Google Drive every day**)

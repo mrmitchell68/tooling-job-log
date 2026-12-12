@@ -8,7 +8,7 @@
 "use strict";
 var D = window.CrewDemo = {};   // the shared screens (app-logic.js / ui.js) use this name
 var R = window.TJLReader, FORMS = window.CrewForms;
-D.VERSION = "2.9.41"; D.REAL = true;
+D.VERSION = "2.10.1"; D.REAL = true;
 D.USERS = {};
 var IDB_NAME = "tjlCrewLog";   // this phone's crew-log copy (drafts, my entries, photos waiting to send). Never the main app's "toolingJobLogPhotos" or tjl2.*
 var dbp = null;
@@ -87,7 +87,13 @@ function ownerPhotoSrc(id){
 D.blobGet = function(id){ return idb().then(function(d){ return new Promise(function(res, rej){ var q=d.transaction("blobs").objectStore("blobs").get(id); q.onsuccess=function(){ res(q.result||null); }; q.onerror=function(){ rej(q.error); }; }); }); };
 D.clearAll = function(){ return tx("kv", "readwrite", function(s){ s.clear(); }).then(function(){ return tx("blobs", "readwrite", function(s){ s.clear(); }); }); };
 var urlCache = {};
-D.blobUrl = function(id){ if(id && id.slice(0,3)==="ow:") return ownerPhotoSrc(id); if(urlCache[id]) return Promise.resolve(urlCache[id]); return D.blobGet(id).then(function(b){ if(!b) return ""; urlCache[id]=URL.createObjectURL(b); return urlCache[id]; }); };
+D.blobUrl = function(id){ if(id && id.slice(0,3)==="ow:") return ownerPhotoSrc(id); if(urlCache[id]) return Promise.resolve(urlCache[id]); return D.blobGet(id).then(function(b){ if(!b) return sentPhotoUrl(id); urlCache[id]=URL.createObjectURL(b); return urlCache[id]; }); };
+// v2.10.1: my own photo that is no longer on this phone (tidied 14 days after Allen decided) is shown from the copy I uploaded
+function sentPhotoUrl(id){
+  var e=D.db && D.db.entries.filter(function(x){ return x.blob===id && x.kind==="photo" && x.up===true && x.cleared; })[0];
+  if(!e || !FB.F || !FB.user) return Promise.resolve("");
+  return stDownloadUrl("crew/"+e.by+"/"+e.id+"/"+e.id+".jpg", 8000).then(function(u){ urlCache[id]=u; return u; }, function(){ return ""; });
+}
 D.blobUrlNow = function(id){ return urlCache[id]||""; };
 
 /* ---------- utils ---------- */
@@ -200,8 +206,17 @@ D.keyLabel = function(job, key){ var k=key.split(":"), src=k[0], pid=k.slice(1).
 D.db = null;
 var saveT = null;
 function dbKey(){ return "db:"+(D.db && D.db.ui && D.db.ui.user || "none"); }
-D.save = function(){ clearTimeout(saveT); saveT = setTimeout(function(){ D.kvSet(dbKey(), JSON.stringify(D.db)).catch(function(e){ console.warn("crew log save failed", e); }); }, 250); D.syncSoon(); };
-D.saveNow = function(){ clearTimeout(saveT); return D.db? D.kvSet(dbKey(), JSON.stringify(D.db)) : Promise.resolve(); };
+// v2.10.1: a save that fails is shown on screen (D.sync.saveErr → the red banner), not only written to the console
+function writeDb(){
+  if(!D.db) return Promise.resolve();
+  return D.kvSet(dbKey(), JSON.stringify(D.db)).then(function(){ if(D.sync.saveErr){ D.sync.saveErr=""; changed(); } }, function(e){
+    console.warn("crew log save failed", e);
+    var was=D.sync.saveErr; D.sync.saveErr="This phone couldn’t save your last change (its storage may be full). Keep Crew Log open, free some space, then tap Try saving again.";
+    if(!was) changed();
+    throw e; });
+}
+D.save = function(){ clearTimeout(saveT); saveT = setTimeout(function(){ writeDb().catch(function(){}); }, 250); D.syncSoon(); };
+D.saveNow = function(){ clearTimeout(saveT); return writeDb(); };
 D.audit = function(by, jobId, entryId, action, text){ D.db.audit.push({id:D.uid("a"), at:Date.now(), by:by, jobId:jobId||"", entryId:entryId||"", action:action, text:text||""}); };
 D.job = function(id){ return D.db.jobs.filter(function(j){ return j.id===id; })[0]||null; };
 D.entry = function(id){ return D.db.entries.filter(function(e){ return e.id===id; })[0]||null; };
@@ -232,7 +247,7 @@ function colorFor(uid){ var h=0; String(uid||"").split("").forEach(function(c){ 
 function initials(n){ var p=String(n||"?").trim().split(/[\s@._-]+/).filter(Boolean); return ((p[0]||"?")[0]+((p[1]||"")[0]||"")).toUpperCase(); }
 function userRec(uid, name, role){ var nm=String(name||"Crew").trim()||"Crew"; return {id:uid, name:nm.split(/\s+/)[0], full:nm, ini:initials(nm), role:role||"crew", color:colorFor(uid)}; }
 D.auth = {state:"loading", msg:"", name:"", email:""};   // loading | signin | checking | pending | noinvite | revoked | error | in
-D.sync = {busy:false, err:"", rulesMissing:false, lastOk:0, waiting:0};
+D.sync = {busy:false, err:"", rulesMissing:false, lastOk:0, waiting:0, saveErr:"", persisted:null};
 var unsubs = [], listening = false;
 D.onChange = function(){};   // ui.js sets this to its render
 function changed(){ try{ D.onChange(); }catch(e){ console.error(e); } }
@@ -282,25 +297,60 @@ D.resetPw = function(email){ return fbLoad().then(function(F){ return F.sendPass
 D.signOut = function(){ return D.saveNow().catch(function(){}).then(function(){ return presenceWrite(true); }).catch(function(){}).then(function(){ stop(); return FB.F.signOut(FB.auth); }).then(function(){ D.db=null; changed(); }); };
 
 var authSeq=0;
+/* v2.10.1: opening with no signal. Access used to be checked with the server before anything was shown, so a cold start with no
+   (or a very weak) signal ended on an error screen even though this person's jobs, drafts and unsent entries were on the phone.
+   Now the last access the SERVER confirmed is remembered on this phone (kv "access:<uid>"). If it says this person was in, their
+   local copy opens straight away and the server check runs behind it (and again when the signal returns). The server still decides:
+   revoked or no longer a member → the local copy closes and the remembered access is dropped. Nothing can be sent or read from
+   Firebase without the server's rules either way. */
+var verifyT=null;
+function rememberAccess(uid, acc){ return D.kvSet("access:"+uid, acc||null).catch(function(){}); }
 function authChanged(){
-  var seq=++authSeq; stop();
+  var seq=++authSeq; stop(); clearTimeout(verifyT);
   var u=FB.user;
   if(!u){ D.auth.state="signin"; D.db=null; changed(); return; }
-  D.auth.state="checking"; D.auth.email=u.email||""; changed();
-  var F=FB.F;
+  D.auth.state="checking"; D.auth.email=u.email||""; D.auth.verified=false; changed();
+  D.kvGet("access:"+u.uid).catch(function(){ return null; }).then(function(acc){
+    if(seq!==authSeq) return;
+    var known = acc && (acc.owner===true || acc.role==="viewer");
+    return (known? start(userRec(u.uid, acc.name || u.displayName || (u.email||"").split("@")[0], "crew"), acc.owner===true).catch(function(){}) : Promise.resolve()).then(function(){ if(seq===authSeq) verifyAccess(seq); });
+  });
+}
+function verifyLater(seq){ clearTimeout(verifyT); verifyT=setTimeout(function(){ if(seq===authSeq && !D.auth.verified) verifyAccess(seq); }, 30000); }
+window.addEventListener("online", function(){ if(FB.user && !D.auth.verified && D.auth.state==="in") verifyAccess(authSeq); });
+function verifyAccess(seq){
+  var F=FB.F, u=FB.user; if(!u || seq!==authSeq || D.auth.verifying===seq) return;
+  var fail=function(e){
+    if(seq!==authSeq) return;
+    if(D.auth.state==="in" && D.db){ verifyLater(seq); return; }   // opened from this phone's copy: keep working, check again later
+    D.auth.state="error"; D.auth.msg=errText(e); changed();
+  };
+  D.auth.verifying=seq;
   F.getDoc(fd("config/app")).then(function(s){
+    if(D.auth.verifying===seq) D.auth.verifying=0;
     if(seq!==authSeq) return;
     var owner=s.exists() && s.data().ownerUid===u.uid;
-    if(owner) return start(userRec(u.uid, u.displayName || "Allen", "crew"), true);
+    if(owner){
+      D.auth.verified=true; rememberAccess(u.uid, {owner:true, name:u.displayName || "Allen", at:Date.now()});
+      if(D.auth.state==="in" && D.db){ D.auth.isOwner=true; changed(); return; }
+      return start(userRec(u.uid, u.displayName || "Allen", "crew"), true);
+    }
     unsubs.push(F.onSnapshot(fd("members/"+u.uid), function(ms){
       if(seq!==authSeq) return;
       var m=ms.exists()? ms.data() : null;
-      if(m && m.role==="viewer"){ if(D.auth.state!=="in") start(userRec(u.uid, m.name || u.displayName || (u.email||"").split("@")[0], "crew"), false); else { D.me().full=m.name||D.me().full; changed(); } return; }
+      D.auth.verified=true;
+      if(m && m.role==="viewer"){
+        var nm=m.name || u.displayName || (u.email||"").split("@")[0];
+        rememberAccess(u.uid, {role:"viewer", name:nm, at:Date.now()});
+        if(D.auth.state!=="in") start(userRec(u.uid, nm, "crew"), false); else { D.auth.isOwner=false; D.me().full=m.name||D.me().full; changed(); }
+        return;
+      }
+      rememberAccess(u.uid, null);
       if(D.auth.state==="in"){ stop(); D.db=null; }
       if(m && m.role==="revoked"){ D.auth.state="revoked"; changed(); return; }
       checkRequest(seq);
-    }, function(e){ D.auth.state="error"; D.auth.msg=errText(e); changed(); }));
-  }).catch(function(e){ if(seq!==authSeq) return; D.auth.state="error"; D.auth.msg=errText(e); changed(); });
+    }, fail));
+  }).catch(function(e){ if(D.auth.verifying===seq) D.auth.verifying=0; fail(e); });
 }
 function checkRequest(seq){
   var F=FB.F, u=FB.user, em=String(u.email||"").toLowerCase();
@@ -327,8 +377,30 @@ function start(me, isOwner){
     ["jobs","entries","audit"].forEach(function(k){ if(!Array.isArray(db[k])) db[k]=[]; });
     ["drafts","sug","typed"].forEach(function(k){ if(!db[k] || typeof db[k]!=="object") db[k]={}; }); db.sug.add=db.sug.add||{}; db.sug.hidden=db.sug.hidden||{};
     D.db=db; D.auth.state="in"; listen(); changed(); D.syncSoon();
+    protectStorage(); setTimeout(function(){ D.tidyPhotos().catch(function(){}); }, 20000);
   });
 }
+/* v2.10.1: ask the phone not to clear this app's storage when it runs low on space (entries and photos wait here until they are sent).
+   Chrome decides by itself (it says yes for an installed app or one that is used often); there is no prompt. */
+function protectStorage(){
+  try{
+    var st=navigator.storage; if(!st || !st.persist) return;
+    (st.persisted? st.persisted() : Promise.resolve(false)).then(function(p){ return p || st.persist(); }).then(function(p){ var was=D.sync.persisted; D.sync.persisted=!!p; if(was!==D.sync.persisted) changed(); }).catch(function(){});
+  }catch(e){}
+}
+/* v2.10.1: photos I sent stay on this phone only while they are useful. A photo is removed from this phone 14 days after Allen
+   accepted or declined it (the decision came from the server, so the upload is confirmed). The entry stays; its picture is then
+   shown from the copy in Storage (see D.blobUrl). Never touched: photos not sent yet, photos still waiting for Allen, withdrawn
+   photos, and anything on Allen's own phone (there, accepted photos still have to go into his crew file). */
+var KEEP_SENT_MS = 14*86400000;
+D.tidyPhotos = function(now){
+  if(!D.db || D.auth.state!=="in" || D.auth.isOwner) return Promise.resolve(0);
+  var me=D.db.ui.user, t=now||Date.now();
+  var L=D.db.entries.filter(function(e){ return e.kind==="photo" && e.by===me && e.up===true && e.blob && !e.cleared && e.decidedBy==="allen"
+    && (e.status==="accepted" || e.status==="rejected") && e.decidedAt && t-e.decidedAt>KEEP_SENT_MS; });
+  return L.reduce(function(p, e){ return p.then(function(){ return D.blobDel(e.blob).then(function(){ e.cleared=true; }, function(){}); }); }, Promise.resolve())
+    .then(function(){ if(L.length) D.saveQuiet(); return L.length; });
+};
 D.me = function(){ return D.db && D.USERS[D.db.ui.user]; };
 
 /* ---------- Allen's jobs (read-only) → the crew screens' job shape ---------- */
@@ -443,7 +515,7 @@ function listen(){
     var mine=D.db.presence[uid]; D.db.presence=P; if(mine) D.db.presence[uid]=mine; changed();
   }, function(){}));
 }
-D.saveQuiet = function(){ clearTimeout(saveT); saveT=setTimeout(function(){ if(D.db) D.kvSet(dbKey(), JSON.stringify(D.db)).catch(function(){}); }, 250); };
+D.saveQuiet = function(){ clearTimeout(saveT); saveT=setTimeout(function(){ writeDb().catch(function(){}); }, 250); };
 
 /* ---------- presence: which job I have open (for the "this job is active" warning on other phones) ---------- */
 var presLast="", presAt=0;
