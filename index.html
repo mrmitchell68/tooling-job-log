@@ -384,8 +384,8 @@ pre.raw{white-space:pre-wrap;font-size:12px;background:var(--surface-2);padding:
 .toast a.tlink{color:#fff;background:rgba(255,255,255,.15);border-radius:8px;min-height:40px;padding:8px 14px;font-weight:800;text-decoration:none;display:inline-flex;align-items:center}
 .drivebox{margin:12px 0 4px;padding:12px;border:1px solid var(--border);border-radius:14px;background:var(--surface-2)}
 .drivebox p{margin:4px 0 10px;font-size:13.5px;color:var(--text-dim)}
-.drivebox .btn.block,#docCard .btn.block{flex-direction:column;gap:2px;padding:8px 16px;min-height:56px;border-radius:14px}
-.drivebox .btn.block small,#docCard .btn.block small{font-weight:600;font-size:12.5px;opacity:.85}
+.drivebox .btn.block,#abkCard .btn.block,#docCard .btn.block{flex-direction:column;gap:2px;padding:8px 16px;min-height:56px;border-radius:14px}
+.drivebox .btn.block small,#abkCard .btn.block small,#docCard .btn.block small{font-weight:600;font-size:12.5px;opacity:.85}
 #driveSaveBtn{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:58px;line-height:1.25;font-weight:800}
 #driveSaveBtn small{display:block;font-weight:650;font-size:12.5px;opacity:.9}
 .menu #driveSaveBtn{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;min-height:58px;font-weight:600}
@@ -940,7 +940,7 @@ body.crew-mode .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.9.42";
+var APP_VERSION = "2.10.0";
 // v2.9.9: the same code also runs the crew viewer (./crew/), view-only. CREW is set by crew/index.html before this script runs.
 var CREW = window.TJL_CREW===true;
 var ASSET = (typeof window.__TJL_ASSET_BASE==="string")? window.__TJL_ASSET_BASE : "";   // "../" in the crew viewer
@@ -1058,7 +1058,104 @@ function debounce(fn, ms){ var t; return function(){ var a=arguments; clearTimeo
 /* ---------- storage ---------- */
 function lsGet(k, def){ try{ var r=localStorage.getItem(k); return r? JSON.parse(r) : def; }catch(e){ return def; } }
 function lsSet(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(e){ showToast("Couldn't save — phone storage may be full. Export a backup.", {err:true}); return false; } }
-function saveJobs(){ if(CREW) return; lsSet(K.jobs, state.jobs); crewDirty(); }
+/* ---------- v2.10.0 Job storage: room to grow + a second copy on this phone ----------
+   Until now every job lived in ONE localStorage entry (tjl2.jobs), which Chrome caps at about 5 MB for the whole app. When it filled,
+   saving simply failed. Now:
+     • Every save is also copied to IndexedDB (database "toolingJobLogData", store "kv", key "jobs" = {raw, at, v}). That store has no
+       5 MB cap. It is its own database, so the photo database (version 1, also opened by other pages) is never upgraded or touched.
+     • While the jobs still fit, localStorage stays the working copy exactly as before (JS.mode "ls").
+     • The first time localStorage is full, the IndexedDB copy becomes the working copy (JS.mode "idb"): tjl2.jobsIn = "idb" is set
+       and tjl2.jobs is removed AFTER the IndexedDB write is confirmed, which also frees room for the other settings.
+     • At start-up, if tjl2.jobs is missing or unreadable, the IndexedDB copy is used. In "idb" mode the app never starts from an
+       empty list: if the copy can't be read it stops with a message instead of seeding sample jobs over real ones.
+   Clearing Chrome's site data still erases both copies. That is what the automatic Drive backup below is for. */
+K.where="tjl2.jobsIn"; K.rev="tjl2.jobsRev";
+var JS = {mode:"ls", raw:null, boot:null, recovered:false, where:null, lsOk:false, pend:null, busy:false, moving:false, timer:null, flushP:null, mirrorAt:0, err:""};
+var kvp=null;
+function kvDb(){
+  if(kvp) return kvp;
+  kvp = new Promise(function(res, rej){
+    var r; try{ r=indexedDB.open("toolingJobLogData", 1); }catch(e){ rej(e); return; }
+    r.onupgradeneeded = function(){ if(!r.result.objectStoreNames.contains("kv")) r.result.createObjectStore("kv"); };
+    r.onsuccess = function(){ res(r.result); }; r.onerror = function(){ rej(r.error||new Error("storage unavailable")); };
+  });
+  kvp.catch(function(){ kvp=null; });
+  return kvp;
+}
+function kvGet(k){ return kvDb().then(function(d){ return new Promise(function(res, rej){ var r=d.transaction("kv","readonly").objectStore("kv").get(k); r.onsuccess=function(){ res(r.result==null? null : r.result); }; r.onerror=function(){ rej(r.error); }; }); }); }
+function kvPut(k, v){ return kvDb().then(function(d){ return new Promise(function(res, rej){ var tx=d.transaction("kv","readwrite"); tx.objectStore("kv").put(v, k); tx.oncomplete=function(){ res(); }; tx.onerror=function(){ rej(tx.error||new Error("write failed")); }; tx.onabort=function(){ rej(tx.error||new Error("write aborted")); }; }); }); }
+function jobsRaw(){ if(JS.mode==="idb") return JS.raw; try{ return localStorage.getItem(K.jobs); }catch(e){ return null; } }
+function jobsSaveFail(){ showToast("Couldn't save — phone storage may be full. Export a backup.", {err:true}); }
+function jobsWrite(){
+  var raw; try{ raw=JSON.stringify(state.jobs); }catch(e){ jobsSaveFail(); return false; }
+  if(JS.mode==="ls"){
+    try{ localStorage.setItem(K.jobs, raw); JS.raw=raw; jobsMirror(raw); return true; }
+    catch(e){
+      if(!window.indexedDB){ jobsSaveFail(); return false; }
+      JS.mode="idb"; JS.moving=true;   // localStorage is full: move the working copy to the big store (confirmed in jobsFlush)
+    }
+  }
+  JS.raw=raw;
+  try{ localStorage.setItem(K.rev, String(Date.now())); }catch(e){}   // tiny; lets another open tab notice the change
+  jobsMirror(raw);
+  return true;
+}
+function jobsMirror(raw){
+  JS.pend=raw;
+  if(JS.mode==="idb"){ jobsFlush(); return; }
+  clearTimeout(JS.timer); JS.timer=setTimeout(jobsFlush, 600);
+}
+function jobsFlush(){
+  clearTimeout(JS.timer);
+  if(JS.busy) return JS.flushP||Promise.resolve();
+  if(JS.pend==null) return Promise.resolve();
+  var raw=JS.pend; JS.pend=null; JS.busy=true;
+  JS.flushP = kvPut("jobs", {raw:raw, at:nowIso(), v:APP_VERSION}).then(function(){
+    JS.busy=false; JS.mirrorAt=Date.now(); JS.err="";
+    if(JS.moving){
+      JS.moving=false;
+      try{ localStorage.removeItem(K.jobs); }catch(e){}
+      try{ localStorage.setItem(K.where, "idb"); }catch(e){}
+      showToast("Jobs moved to this phone’s larger storage ✓");
+    }
+    if(JS.pend!=null) return jobsFlush();
+  }, function(e){
+    JS.busy=false; JS.err=String((e && e.message) || e || "write failed");
+    if(JS.mode==="idb"){
+      if(JS.moving){ JS.moving=false; JS.mode="ls"; }   // the move never happened: localStorage still holds the last good save
+      else if(JS.pend==null) JS.pend=raw;               // try again with the next save
+      jobsSaveFail();
+    }
+    try{ console.warn("Job storage copy failed", e); }catch(x){}
+  });
+  return JS.flushP;
+}
+function jobsBootSync(){   // true: start right away from localStorage, as before
+  if(CREW) return true;
+  var where=null, raw=null; try{ where=localStorage.getItem(K.where); raw=localStorage.getItem(K.jobs); }catch(e){}
+  var arr=null; if(raw!=null){ try{ arr=JSON.parse(raw); }catch(e){} }
+  JS.where=where; JS.lsOk=Array.isArray(arr);
+  if(where!=="idb" && JS.lsOk){ JS.boot=arr; JS.raw=raw; return true; }
+  return false;
+}
+function jobsBootAsync(){
+  var idbMode = JS.where==="idb";
+  var timed = new Promise(function(res, rej){ setTimeout(function(){ rej(new Error("This phone’s storage did not answer.")); }, idbMode? 10000 : 4000); });
+  return Promise.race([kvGet("jobs"), timed]).then(function(rec){
+    var arr=null; if(rec && typeof rec.raw==="string"){ try{ arr=JSON.parse(rec.raw); }catch(e){} }
+    if(Array.isArray(arr)){ JS.boot=arr; JS.raw=rec.raw; JS.mode=idbMode? "idb" : "ls"; JS.recovered=!idbMode && arr.length>0; return; }
+    if(idbMode) throw new Error("The saved jobs could not be read from this phone’s storage.");
+  }, function(e){
+    if(idbMode) throw e;   // never start empty when the big store is the working copy
+  });
+}
+function jobsFatal(e){
+  try{ console.error("Tooling Job Log could not open saved jobs", e); }catch(x){}
+  var el=document.getElementById("app"); if(!el) return;
+  el.innerHTML='<div class="card" style="margin:24px 12px"><div class="card-bd"><h2 style="margin-top:0">Couldn’t open your saved jobs</h2><p>'+esc((e && e.message) || "This phone’s storage did not answer.")+'</p><p><b>Nothing was erased.</b> Close the app completely and open it again. If this keeps happening, restart the phone before trying anything else.</p><button class="btn primary block" id="jobsRetryBtn">Try again</button></div></div>';
+  var b=document.getElementById("jobsRetryBtn"); if(b) b.onclick=function(){ location.reload(); };
+}
+function saveJobs(){ if(CREW) return; jobsWrite(); crewDirty(); abkKickSoon(); }
 var saveJobsSoon = debounce(saveJobs, 250);
 function saveTemplates(){ if(CREW) return; lsSet(K.tpl, state.templates); }
 function saveMeta(){ if(CREW) return true; return lsSet(K.meta, state.meta); }
@@ -5629,7 +5726,8 @@ function viewList(){
   if(mkeys.length) h += '<div class="chips">'+['all'].concat(mkeys).map(function(k){ var j0=k==="all"? null : mach[k]; return '<button class="chip'+(state.fPress===k?' sel':'')+'" data-act="fPress" data-v="'+esc(k)+'">'+(k==="all"?"🏭 All machines":(j0.machineType? mtDot(j0.machineType)+esc(j0.machineType+(j0.press? " "+j0.press.trim() : "")) : esc(j0.press.trim())))+'</button>'; }).join("")+'</div>';
   h += '</div>';
   var due = backupDue();
-  if(due) h += '<div class="banner warn"><span>💾</span><span class="grow">'+(state.meta.lastBackupAt? 'No backup in '+due+' days.' : 'Your jobs have never been backed up.')+' Data lives only on this phone.</span><button class="btn primary" data-act="go" data-hash="#/settings">Back up</button><button class="iconbtn flat" data-act="snoozeBackup" aria-label="Later">✕</button></div>';
+  h += abkBannerHtml();   // v2.10.0: one-tap Drive backup when the Google sign-in has run out
+  if(due) h += '<div class="banner warn"><span>💾</span><span class="grow">'+(state.meta.lastBackupAt? 'No backup in '+due+' days.' : 'Your jobs have never been backed up.')+' Data lives only on this phone.'+(drvOn() && !abkOn()? ' Turn on Automatic Drive backup in Settings.' : '')+'</span><button class="btn primary" data-act="go" data-hash="#/settings">Back up</button><button class="iconbtn flat" data-act="snoozeBackup" aria-label="Later">✕</button></div>';
   if(state.swUpdate) h += '<div class="banner info"><span class="grow">A new version is ready.</span><button class="btn primary" data-act="applyUpdate">Update</button></div>';
   if(state.meta.persistDenied===false) {}
   var jobs = filteredJobs();
@@ -6322,6 +6420,7 @@ function viewSettings(){
     : 'Drive save needs a one-time Google setup. Until then, <b>Share to Google Drive</b> uses the Android share sheet so you can drop the scan in DCT / Building Material today.')+'</p>'+
     '<label class="prefrow"><input type="checkbox" id="prefDriveCopy" data-meta-bool="driveCopy"'+(state.meta.driveCopy===false?'':' checked')+'><span>Send a Drive copy after each scan<small>'+(GOOGLE_CLIENT_ID?'Uses an active Drive connection; otherwise tap Save a copy to Drive':'Shows Share to Google Drive after each scan (tap it, then DCT → Building Material)')+'</small></span></label></div></div>';
   h += crewCardHtml();
+  h += abkCardHtml();   // v2.10.0
   h += '<div class="card"><div class="sec-hd"><h2>Backup</h2></div><div class="card-bd">';
   h += '<dl class="kvlist"><dt>Jobs</dt><dd>'+state.jobs.length+'</dd><dt>Templates</dt><dd>'+state.templates.length+'</dd><dt>Photos</dt><dd>'+photos+' ('+fmtBytes(bytes)+')</dd>'+(origN? '<dt>Kept originals</dt><dd>'+origN+' ('+fmtBytes(origB)+') <small class="faint">for Revert</small></dd>' : '')+'<dt>Last backup</dt><dd style="color:'+(lb && Date.now()-new Date(lb)<14*DAY?'var(--good)':'var(--danger)')+'">'+(lb? esc(fmtDate(lb))+' ('+esc(ago(lb))+')' : 'Never')+'</dd><dt>Storage</dt><dd id="storageInfo">…</dd></dl><div class="sp"></div>';
   h += '<div class="menu"><button data-act="backupShare"><span class="ic">📤</span><span>Share backup file<small>Send to Google Drive, Gmail, etc. (jobs + photos, one .json)</small></span></button>';
@@ -6601,7 +6700,7 @@ function renderModal(){
   } else if(m.type==="slRobot"){
     h = slRobotModalHtml(m);
   } else if(m.type==="info"){
-    h = '<h3>'+esc(m.title)+'</h3><div class="sub">'+m.html+'</div><div class="actions"><button class="btn primary" data-act="closeModal">OK</button></div>';
+    h = '<h3>'+esc(m.title)+'</h3><div class="sub">'+m.html+'</div><div class="actions"><button class="btn primary" data-act="closeModal">'+esc(m.okLabel||"OK")+'</button></div>';
   } else if(m.type==="ciReject"){   // v2.9.18
     var rit=CI.items[m.i]||{cj:{}};
     h = '<h3>Don’t use these crew entries?</h3><p class="sub">'+esc((rit.cj.toolNumber||"Crew job")+" · "+(rit.cj.partName||""))+' — nothing goes into your jobs. The crew sees them as <b>Not used</b> with your reason.</p>'+
@@ -8311,7 +8410,7 @@ ACT.backupShare = function(){ buildBackup(state.jobs, true).then(function(o){ sa
 var photoRecoveryBusy=false;
 function prError(s){ return new Error(s); }
 function prJobs(){
-  var raw=localStorage.getItem(K.jobs), jobs;
+  var raw=jobsRaw(), jobs;
   try{ jobs=JSON.parse(raw||"[]"); }catch(e){ throw prError("Saved jobs could not be read. Nothing was changed."); }
   if(!Array.isArray(jobs)) throw prError("Saved jobs have an unexpected format.");
   return {raw:raw,jobs:jobs};
@@ -8360,9 +8459,9 @@ function prOpen(){
 function prTransaction(d,entries,write,snapshot){
   return new Promise(function(resolve,reject){
     var tx,st,why=null,out={present:0,absent:0,inserted:0},timer,ended=false;
-    function changed(){return snapshot && localStorage.getItem(K.jobs)!==snapshot.raw;}
+    function changed(){return snapshot && jobsRaw()!==snapshot.raw;}
     function abort(e){why=why||e;try{tx.abort();}catch(x){} }
-    function storage(e){if(e.key===K.jobs || e.key===null)abort(prError("Jobs changed in another tab. Recovery was rolled back; preview again."));}
+    function storage(e){if(e.key===K.jobs || e.key===K.rev || e.key===null)abort(prError("Jobs changed in another tab. Recovery was rolled back; preview again."));}
     function finish(ok){if(ended)return;ended=true;clearTimeout(timer);window.removeEventListener("storage",storage);if(ok)resolve(out);else reject(why||tx.error||prError("Photo storage transaction failed; no insertions committed."));}
     try{
       if(changed())throw prError("Jobs changed. Please preview the file again.");
@@ -8436,7 +8535,7 @@ async function prRecover(file){
     setBusy(null);
     if(!preview.absent){alert("All "+preview.present+" image records in this file already exist. Nothing was changed.");return;}
     if(!confirm("Photo-only recovery preview\n"+entries.length+" exactly matched, verified images\n"+preview.present+" existing image records will be left untouched\n"+preview.absent+" missing images can be restored\n\nKeep other copies of this app closed. Job settings, labels, order and timestamps will not be changed.\n\nRestore missing photos only?"))return;
-    prMatch(entries,prJobs());if(localStorage.getItem(K.jobs)!==snapshot.raw)throw prError("Jobs changed since the preview. Please select the file again.");
+    prMatch(entries,prJobs());if(jobsRaw()!==snapshot.raw)throw prError("Jobs changed since the preview. Please select the file again.");
     setBusy("Restoring missing images only…");var result=await prTransaction(d,entries,true,snapshot);committed=true;
     hydratePhotos(document); // Render-only; missing URLs are not cached by photoUrl.
     alert("Photo recovery committed\n"+result.inserted+" missing images restored\n"+result.present+" existing images left untouched\n\nJob settings, labels and photo order were not changed. Photos not included in this file still need locating. Open your jobs to check the pictures.");
@@ -8914,6 +9013,7 @@ function requestDriveToken(scope){
           if(resp && resp.access_token){
             var expires=Number(resp.expires_in);
             if(Number.isFinite(expires) && expires>60) scanDriveSessions[scope]={token:resp.access_token,until:Date.now()+(expires-60)*1000};
+            setTimeout(abkKick, 2500);   // v2.10.0: a fresh Google sign-in lets a due Drive backup run by itself
             res(resp.access_token);
           }
           else { var e=new Error("Sign-in cancelled"); e.cancelled=true; rej(e); }
@@ -11657,7 +11757,7 @@ ACT.psAdd=async function(){
       fresh.push(p);
     }
     if(!psCurrent(m)||psKey(j)!==m.key)throw Error("Job changed. No photos were attached.");
-    j.photos.push.apply(j.photos,fresh);touch(j);if(!lsSet(K.jobs,state.jobs))throw Error("Could not save photos on this device.");committed=true;crewDirty();askPersist();closeModal();render();showToast(fresh.length+" photo"+(fresh.length===1?"":"s")+" added");
+    j.photos.push.apply(j.photos,fresh);touch(j);if(!jobsWrite())throw Error("Could not save photos on this device.");committed=true;crewDirty();askPersist();closeModal();render();showToast(fresh.length+" photo"+(fresh.length===1?"":"s")+" added");
   }catch(e){if(!committed){j.photos=j.photos.filter(function(p){return !fresh.includes(p);});fresh.forEach(function(p){delPhoto(p.id);});}if(psCurrent(m)){m.saving=false;renderModal();}showToast(e.message||"Unable to add the photos.",{err:true});}
   finally{setBusy(null);}
 };
@@ -11908,6 +12008,7 @@ document.addEventListener("change", function(e){
   if(t.hasAttribute && t.hasAttribute("data-ai-key")){ var nk=String(t.value||"").replace(/\s+/g,""); t.value=""; if(!nk) return;
     if(!/^sk-ant-/.test(nk)){ showToast("That doesn’t look like an Anthropic key (it starts with sk-ant-)", {err:true}); return; }
     showToast(aiSetKey(nk)? "Key saved on this phone" : "Couldn't save the key", {err:!aiKey()}); render(); return; }
+  if(t.hasAttribute("data-abk-on")){ abkSetOn(t.checked); return; }   // v2.10.0
   if(t.hasAttribute("data-meta-bool")){ var mk=t.getAttribute("data-meta-bool"); state.meta[mk]=t.checked; saveMeta();
     if(mk==="docAuto") showToast(t.checked? "Every scan will be uploaded to Drive: "+DOC_DEST+" as a PDF" : "Scans won’t upload by themselves. Use Upload PDF to Drive.");
     else if(mk==="phoneCopy") showToast(t.checked? "Each scan will be saved to "+(albumName()||PHONE_ALBUM) : "Scans won’t be saved to the folder by themselves");
@@ -11967,12 +12068,292 @@ function registerSW(){
   navigator.serviceWorker.addEventListener("controllerchange", function(){ if((state.swUpdate || state.updating) && !reloading){ reloading=true; location.reload(); } });
 }
 
+/* ---------- v2.10.0 Automatic Drive backup + Restore from Drive ----------
+   What goes to Drive (folder "Tooling Job Log Backup", made by the app in My Drive; you can move it, it is found by name):
+     tjl-backup-YYYY-MM-DD-HHMM.json   jobs, templates, branding and saved photo categories. Same format as "Share backup file" but
+                                       WITHOUT the pictures inside, so it stays small. A new one is written only when something changed.
+     photos/<picture id>.<ext>         every picture a job points at (job photos, kept originals, scan originals, settings-log
+                                       thumbnails, mold drawing pages), each uploaded ONCE. Pictures already there are skipped.
+   Nothing in Drive is renamed, moved, overwritten or deleted by this code.
+   When: once a day (ABK.every) while the app is open and online. Google gives a web app a sign-in that lasts about an hour and
+   will not renew it without a tap, so when it has run out the job list shows a "Back up now" banner (one tap). Any other Drive
+   action in the app (scan copy, crew photo copy) also lets a due backup run by itself.
+   On mobile data an automatic run sends the job file only; pictures wait for Wi-Fi unless Allen taps Back up now.
+   Scope: drive.file is enough (the app only reads and writes files it made); a full-Drive sign-in already in memory is reused.
+   Restore: finds the newest tjl-backup-*.json, merges it with mergeBackup() (a newer job on the phone is kept), then downloads
+   every picture that is missing on this phone. */
+var ABK = {run:null, text:"", tok:null, exp:0, every:20*3600000, folder:"Tooling Job Log Backup", lastTry:0, soon:null};
+var ABK_FOLDER_MIME = "application/vnd.google-apps.folder";
+function abkOn(){ return !CREW && state.meta.abkOn===true && drvOn(); }
+function abkM(){ return state.meta.abk || {}; }
+function abkErr(msg, extra){ var e=new Error(msg); if(extra){ for(var k in extra) e[k]=extra[k]; } return e; }
+function abkHash(s){ var h1=0x811c9dc5, h2=5381; for(var i=0;i<s.length;i++){ var c=s.charCodeAt(i); h1=Math.imul(h1^c, 16777619); h2=(Math.imul(h2, 33)+c)|0; } return (h1>>>0).toString(36)+"-"+(h2>>>0).toString(36)+"-"+s.length; }
+function abkBlobIds(jobs){
+  var seen={}, out=[]; function add(id){ if(id && typeof id==="string" && !seen[id]){ seen[id]=1; out.push(id); } }
+  (jobs||[]).forEach(function(j){
+    (j.photos||[]).forEach(function(p){ if(p) blobIdsOf(p).forEach(add); });
+    (j.scanFiles||[]).forEach(function(s){ if(s) add(s.id); });
+    slThumbIds(j).forEach(add); dwBlobIds(j).forEach(add);
+  });
+  return out;
+}
+function abkJobs(){ return state.jobs.filter(function(j){ return !j.example || j._touched; }); }   // untouched sample jobs are never sent
+function abkRealJobs(){ return abkJobs().length; }
+function abkMetered(){ var c=navigator.connection||{}; return !!(c.saveData || c.type==="cellular"); }
+function abkHasToken(){ return !!((ABK.tok && Date.now()<ABK.exp) || (DRV.tok && Date.now()<DRV.exp) || scanDriveToken(DRIVE_SCOPE_FULL) || scanDriveToken(DRIVE_SCOPE_FILE)); }
+function abkDue(){
+  if(!abkOn() || !abkRealJobs()) return false;
+  var m=abkM(); if(!m.lastAt) return true;
+  if(Date.now()-new Date(m.lastAt).getTime() >= ABK.every) return true;
+  return !!(m.deferred && !abkMetered());
+}
+function abkWantsTap(){ return abkDue() && !ABK.run && !abkHasToken(); }
+function abkToken(interactive){
+  if(ABK.tok && Date.now()<ABK.exp) return Promise.resolve(ABK.tok);
+  if(DRV.tok && Date.now()<DRV.exp) return Promise.resolve(DRV.tok);
+  var t=scanDriveToken(DRIVE_SCOPE_FULL)||scanDriveToken(DRIVE_SCOPE_FILE); if(t) return Promise.resolve(t);
+  if(!interactive) return Promise.reject(abkErr("Google sign-in has run out. Tap Back up now.", {needTap:true}));
+  if(!drvOn()) return Promise.reject(abkErr("Drive backup needs the one-time Google setup first."));
+  return requestDriveToken(DRIVE_SCOPE_FILE).then(function(tok){ ABK.tok=tok; ABK.exp=Date.now()+50*60000; return tok; });
+}
+function abkFetch(tok, url, opt){
+  opt=opt||{}; var hd={Authorization:"Bearer "+tok}; for(var k in (opt.headers||{})) hd[k]=opt.headers[k]; opt.headers=hd;
+  var ctl=window.AbortController? new AbortController() : null, to=null; if(ctl){ opt.signal=ctl.signal; to=setTimeout(function(){ ctl.abort(); }, window.__tjlDrvTimeoutMs||120000); }
+  return fetch(url, opt).then(function(r){
+    if(to) clearTimeout(to);
+    if(r.ok) return r;
+    if(r.status===401){ ABK.tok=null; ABK.exp=0; DRV.tok=null; delete scanDriveSessions[DRIVE_SCOPE_FULL]; delete scanDriveSessions[DRIVE_SCOPE_FILE]; throw abkErr("Google sign-in has run out. Tap Back up now.", {needTap:true}); }
+    return r.text().then(function(t){ var m=""; try{ m=((JSON.parse(t).error||{}).message)||""; }catch(e){}
+      if(r.status===403 && /storageQuotaExceeded/i.test(t)) throw abkErr("Your Google Drive is full.");
+      if(r.status===403 && /not been used|disabled|accessNotConfigured/i.test(t)) throw abkErr("Google Drive isn’t switched on for this app’s Google project yet (Drive API).");
+      throw abkErr("Google Drive error "+r.status+(m? ": "+m : ""), {status:r.status}); });
+  }, function(e){ if(to) clearTimeout(to); throw abkErr(e && e.name==="AbortError"? "Google Drive took too long (slow or no signal)." : "Couldn’t reach Google Drive. Check your connection.", {offline:true}); });
+}
+function abkJson(tok, path, opt){ return abkFetch(tok, "https://www.googleapis.com"+path, opt).then(function(r){ return r.json(); }); }
+function abkList(tok, q){
+  var out=[];
+  function page(pt){ return abkJson(tok, "/drive/v3/files?q="+encodeURIComponent(q)+"&fields="+encodeURIComponent("nextPageToken,files(id,name,size,createdTime)")+"&pageSize=1000&spaces=drive"+(pt? "&pageToken="+encodeURIComponent(pt) : "")).then(function(j){
+    out=out.concat(j.files||[]); return j.nextPageToken? page(j.nextPageToken) : out; }); }
+  return page("");
+}
+function abkOldest(list){ return list.slice().sort(function(a,b){ return String(a.createdTime||"")<String(b.createdTime||"")? -1 : 1; })[0] || null; }
+function abkMkdir(tok, name, parent){
+  var meta={name:name, mimeType:ABK_FOLDER_MIME}; if(parent) meta.parents=[parent];
+  return abkJson(tok, "/drive/v3/files?fields=id,name", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(meta)});
+}
+function abkFolders(tok, create){   // → {root:{id}, photos:{id}} or null (create=false and nothing there)
+  return abkList(tok, "mimeType='"+ABK_FOLDER_MIME+"' and name="+drvQ(ABK.folder)+" and trashed=false").then(function(found){
+    var root=abkOldest(found);
+    if(root) return root; if(!create) return null;
+    return abkMkdir(tok, ABK.folder, "");
+  }).then(function(root){
+    if(!root) return null;
+    return abkList(tok, "mimeType='"+ABK_FOLDER_MIME+"' and name='photos' and "+drvQ(root.id)+" in parents and trashed=false").then(function(found){
+      var ph=abkOldest(found);
+      if(ph) return ph; if(!create) return null;
+      return abkMkdir(tok, "photos", root.id);
+    }).then(function(ph){ return {root:root, photos:ph}; });
+  });
+}
+function abkUpload(tok, folderId, name, blob){
+  var boundary="tjlBackup7MA", mime=blob.type || "application/octet-stream";
+  var head="--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify({name:name, parents:[folderId]})+"\r\n--"+boundary+"\r\nContent-Type: "+mime+"\r\n\r\n";
+  return abkFetch(tok, "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name", {method:"POST", headers:{"Content-Type":"multipart/related; boundary="+boundary}, body:new Blob([head, blob, "\r\n--"+boundary+"--"])}).then(function(r){ return r.json(); });
+}
+function abkExt(b){ var t=String((b && b.type)||"").toLowerCase(); return t==="image/jpeg"? ".jpg" : t==="image/png"? ".png" : t==="image/webp"? ".webp" : t==="application/pdf"? ".pdf" : ".bin"; }
+function abkStem(name){ var s=String(name||""), i=s.lastIndexOf("."); if(i>0) s=s.slice(0,i); try{ return decodeURIComponent(s); }catch(e){ return s; } }
+function abkSnapName(){ var d=new Date(), p=function(n){ return (n<10?"0":"")+n; }; return "tjl-backup-"+todayStr(d)+"-"+p(d.getHours())+p(d.getMinutes())+"-"+abkRealJobs()+"jobs.json"; }
+var ABK_SNAP_RE = /^tjl-backup-(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})(?:-(\d+)jobs)?\.json$/;
+function abkIsSnap(f){ return ABK_SNAP_RE.test(String(f && f.name||"")); }
+function abkSnapLabel(f){ var m=ABK_SNAP_RE.exec(String(f && f.name||"")); if(!m) return String(f && f.name||"");
+  var d=new Date(+m[1], +m[2]-1, +m[3], +m[4], +m[5]);
+  return d.toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})+", "+d.toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})+(m[6]!=null? " · "+m[6]+" job"+(m[6]==="1"?"":"s") : ""); }
+function abkSay(text){ ABK.text=text||""; var el=$("abkProg"); if(el){ el.textContent=ABK.text; el.style.display=ABK.text? "" : "none"; } }
+function abkTyping(){ var a=document.activeElement; return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); }   // never redraw the list under someone typing in the search box
+function abkRefresh(){
+  var c=$("abkCard"); if(c && state.route.view==="settings"){ c.outerHTML=abkCardHtml(); return; }
+  if(state.route.view==="list" && !state.modal && !abkTyping()) render();
+}
+function abkRun(interactive){
+  if(ABK.run) return ABK.run;
+  if(CREW || !drvOn()) return Promise.resolve(null);
+  if(!abkRealJobs()){ if(interactive) showToast("Nothing to back up yet: this phone only has the sample jobs. On a new phone, use Restore from Drive."); return Promise.resolve(null); }
+  var st={jobs:abkRealJobs(), total:0, up:0, missing:0, deferred:0, wrote:false};
+  ABK.lastTry=Date.now();
+  if(interactive) abkSay("Connecting to Google Drive…");
+  ABK.run = abkToken(interactive).then(function(tok){
+    abkSay("Checking the backup folder…"); abkRefresh();
+    return abkFolders(tok, true).then(function(F){
+      var jobs=abkJobs(), core=JSON.stringify({jobs:jobs, templates:state.templates, brand:state.meta.brand||null, photoCats:state.meta.photoCats||null});
+      var hash=abkHash(core), ids=abkBlobIds(jobs), m=abkM();
+      st.total=ids.length;
+      return abkList(tok, drvQ(F.root.id)+" in parents and trashed=false and mimeType='application/json'").then(function(files){
+        if(m.hash===hash && m.file && files.some(function(f){ return f.id===m.file; })) return null;   // nothing changed since the copy that is still in Drive
+        abkSay("Sending job details…");
+        var snap={app:"tooling-job-log", format:2, schema:SCHEMA, kind:"full", auto:true, appVersion:APP_VERSION, exportedAt:nowIso(), jobs:jobs, templates:state.templates, photos:{}, photoIds:ids};
+        if(state.meta.brand) snap.brand=state.meta.brand;
+        if((state.meta.photoCats||[]).length) snap.photoCats=state.meta.photoCats;
+        return abkUpload(tok, F.root.id, abkSnapName(), new Blob([JSON.stringify(snap)], {type:"application/json"}));
+      }).then(function(up){
+        var mm=state.meta.abk=abkM();
+        if(up && up.id){ st.wrote=true; mm.hash=hash; mm.file=up.id; mm.fileName=up.name||""; mm.jobsAt=nowIso(); }
+        mm.jobs=abkRealJobs(); saveMeta();
+        return abkList(tok, drvQ(F.photos.id)+" in parents and trashed=false");
+      }).then(function(files){
+        var have={}; files.forEach(function(f){ have[abkStem(f.name)]=1; });
+        var todo=ids.filter(function(id){ return !have[id]; }), i=0;
+        if(todo.length && !interactive && abkMetered()){ st.deferred=todo.length; return; }
+        function next(){
+          if(i>=todo.length) return Promise.resolve();
+          var id=todo[i++];
+          return getPhoto(id).then(function(b){
+            if(!b){ st.missing++; return; }
+            if(!(b instanceof Blob)) b=new Blob([b]);
+            abkSay("Sending picture "+(st.up+1)+" of "+(todo.length-st.missing)+"…");
+            return abkUpload(tok, F.photos.id, encodeURIComponent(id)+abkExt(b), b).then(function(){ st.up++; });
+          }).then(next);
+        }
+        return Promise.all([next(), next()]);   // two at a time
+      });
+    });
+  }).then(function(){
+    var m=state.meta.abk=abkM();
+    m.lastAt=nowIso(); m.err=""; m.photos=st.total-st.missing-st.deferred; m.missing=st.missing; m.deferred=st.deferred;
+    if(!st.deferred){ state.meta.lastBackupAt=m.lastAt; state.meta.backupSnooze=0; }
+    saveMeta();
+    return st;
+  }, function(e){
+    var m=state.meta.abk=abkM();
+    if(!(e && (e.cancelled || (e.needTap && !interactive)))){ m.err=String((e && e.message) || e || "Backup failed"); m.errAt=nowIso(); saveMeta(); }
+    st.err=e; return st;
+  }).then(function(st){
+    ABK.run=null; abkSay(""); abkRefresh();
+    if(interactive){
+      if(st.err){ if(!st.err.cancelled) showToast("Drive backup didn’t finish: "+(st.err.message||st.err), {err:true}); }
+      else showToast("Backed up to Drive ✓ "+st.jobs+" job"+(st.jobs===1?"":"s")+(st.up? ", "+st.up+" new picture"+(st.up===1?"":"s") : "")+(st.missing? " · "+st.missing+" picture"+(st.missing===1?" is":"s are")+" missing on this phone" : ""));
+    }
+    return st;
+  });
+  return ABK.run;
+}
+function abkKick(){
+  if(CREW || ABK.run || !abkDue()) return;
+  if(navigator.onLine===false) return;
+  if(!abkHasToken()){ if(state.route.view==="list" && !state.modal && !$("abkBanner") && !abkTyping()) render(); return; }   // show the one-tap banner
+  if(Date.now()-ABK.lastTry < 10*60000) return;
+  abkRun(false);
+}
+function abkKickSoon(){ if(CREW) return; clearTimeout(ABK.soon); ABK.soon=setTimeout(abkKick, 30000); }
+function abkSetOn(on){
+  state.meta.abkOn=!!on; saveMeta();
+  if(on){ showToast("Automatic Drive backup is on"); abkRun(true); }
+  else { showToast("Automatic Drive backup is off. Nothing in Drive was removed."); abkRefresh(); }
+}
+function abkBannerHtml(){
+  if(!abkWantsTap()) return "";
+  var m=abkM();
+  return '<div class="banner warn" id="abkBanner"><span>☁️</span><span class="grow">'+(m.lastAt? 'Drive backup is due (last one '+esc(ago(m.lastAt))+').' : 'Your first Drive backup is ready to go.')+'</span><button class="btn primary" data-act="abkNow">Back up now</button></div>';
+}
+function abkCardHtml(){
+  if(CREW || !drvOn()) return "";
+  var m=abkM(), on=state.meta.abkOn===true, run=!!ABK.run;
+  var line = m.lastAt? 'Last Drive backup: '+fmtDate(m.lastAt)+' ('+ago(m.lastAt)+') · '+(m.jobs||0)+' job'+(m.jobs===1?'':'s')+', '+(m.photos||0)+' picture'+(m.photos===1?'':'s')
+           : (on? 'On. Nothing has been sent to Drive yet.' : 'Off. Your jobs are only on this phone.');
+  var good = !!(m.lastAt && Date.now()-new Date(m.lastAt).getTime() < 2*DAY);
+  var h = '<div class="card" id="abkCard"><div class="sec-hd"><h2>Automatic Drive backup</h2></div><div class="card-bd">';
+  h += '<p class="muted" id="abkLine" style="margin-top:0"><b style="color:'+(good? 'var(--good)' : (on? 'var(--warn)' : 'var(--danger)'))+'">'+esc(line)+'</b>'+
+       (m.deferred? ' <span style="color:var(--warn);font-weight:700">'+m.deferred+' picture'+(m.deferred===1?'':'s')+' waiting for Wi-Fi.</span>' : '')+
+       (m.missing? ' <span class="faint">'+m.missing+' picture'+(m.missing===1?' is':'s are')+' missing on this phone and could not be sent.</span>' : '')+
+       (m.err? '<br><span style="color:var(--danger)">Last try didn’t finish: '+esc(m.err)+'</span>' : '')+'</p>';
+  h += '<p id="abkProg" style="font-weight:700;color:var(--primary);margin:4px 0 8px'+(run && ABK.text? '' : ';display:none')+'">'+esc(ABK.text||"")+'</p>';
+  h += '<label class="prefrow"><input type="checkbox" id="abkOnBox" data-abk-on="1"'+(on?' checked':'')+'><span>Back up to Google Drive every day<small>Jobs, templates and pictures go to a “'+esc(ABK.folder)+'” folder in your Drive</small></span></label>';
+  h += '<button class="btn primary block" data-act="abkNow" id="abkNowBtn"'+(run?' disabled':'')+' style="margin-top:8px"><span>Back up to Drive now</span><small>Sends anything that isn’t in Drive yet</small></button>';
+  h += '<button class="btn ghost block" data-act="abkRestore" id="abkRestoreBtn"'+(run?' disabled':'')+' style="margin-top:8px"><span>Restore from Drive</span><small>For a new or wiped phone: brings back jobs and pictures from the latest Drive backup</small></button>';
+  h += '<p class="faint" style="margin-bottom:0">Runs once a day while the app is open and online. Google only keeps a web app signed in for about an hour, so when that has run out the job list shows <b>Back up now</b> — one tap. Pictures already in Drive are skipped, and nothing in Drive is changed or deleted. On mobile data only the job details are sent; pictures wait for Wi-Fi unless you tap Back up to Drive now.</p></div></div>';
+  return h;
+}
+ACT.abkNow = function(){ if(ABK.run){ showToast("A Drive backup is already running"); return; } abkRun(true); };
+ACT.abkRestore = function(){
+  if(ABK.run){ showToast("A Drive backup is running. Try again when it finishes."); return; }
+  var T=null, F=null;
+  setBusy("Looking in Google Drive…");
+  ABK.run = abkToken(true).then(function(tok){ T=tok; return abkFolders(tok, false); }).then(function(f){
+    if(!f) throw abkErr("There is no “"+ABK.folder+"” folder in this Google account. Sign in with the account the backups were made with.");
+    F=f; return abkList(T, drvQ(f.root.id)+" in parents and trashed=false and mimeType='application/json'");
+  }).then(function(files){
+    var key=function(f){ return String(f.name).slice(0, 26)+" "+String(f.createdTime||""); };   // newest first: the time in the name, then when Drive received it
+    files=files.filter(abkIsSnap).sort(function(a,b){ return key(a)<key(b)? 1 : -1; }).slice(0, 8);
+    if(!files.length) throw abkErr("The Drive backup folder has no backups in it yet.");
+    ABK.run=null; setBusy(null);
+    ABK.rs={T:T, F:F, files:files};
+    if(files.length===1){ abkRestoreRead(0); return; }
+    openModal({type:"info", title:"Restore from Drive", okLabel:"Cancel", html:'<p style="margin-top:0">Pick the backup to bring back. The newest is first. If a newer one has fewer jobs than an older one, pick the one with the most jobs.</p>'+
+      files.map(function(f, i){ return '<button class="btn '+(i? 'ghost' : 'primary')+' block" data-act="abkPick" data-i="'+i+'" style="margin-top:8px"><span>'+esc(abkSnapLabel(f))+'</span></button>'; }).join("")});
+  }).catch(function(e){
+    ABK.run=null; setBusy(null);
+    if(!(e && e.cancelled)) showToast("Restore didn’t start: "+((e && e.message)||e), {err:true});
+  });
+};
+ACT.abkPick = function(t){ var i=+t.getAttribute("data-i"); closeModal(); abkRestoreRead(i); };
+function abkRestoreRead(i){
+  var rs=ABK.rs, pick=rs && rs.files[i]; if(!pick || ABK.run) return;
+  setBusy("Reading the backup…");
+  ABK.run = abkFetch(rs.T, "https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(pick.id)+"?alt=media").then(function(r){ return r.text(); }).then(function(txt){
+    var o=null; try{ o=JSON.parse(txt); }catch(e){}
+    if(!o || o.app!=="tooling-job-log" || !Array.isArray(o.jobs)) throw abkErr("That file isn’t a readable backup ("+pick.name+").");
+    ABK.run=null; setBusy(null);
+    openModal({type:"confirm", title:"Restore from Drive?", ok:"Restore",
+      text:"Backup from "+abkSnapLabel(pick)+". Jobs that aren’t on this phone are added. A job that is on this phone is only replaced if the backup’s copy is newer. Pictures missing on this phone are downloaded. Nothing is deleted.",
+      onOk:function(){ abkRestoreApply(rs.T, rs.F, o); }});
+  }).catch(function(e){
+    ABK.run=null; setBusy(null);
+    if(!(e && e.cancelled)) showToast("Restore didn’t start: "+((e && e.message)||e), {err:true});
+  });
+}
+function abkRestoreApply(tok, F, o){
+  if(ABK.run) return ABK.run;
+  var out={r:null, got:0, absent:0, failed:0};
+  setBusy("Restoring jobs…");
+  ABK.run = mergeBackup(o).then(function(r){
+    out.r=r; setBusy("Checking pictures…");
+    return abkList(tok, drvQ(F.photos.id)+" in parents and trashed=false");
+  }).then(function(files){
+    var by={}; files.forEach(function(f){ var k=abkStem(f.name); if(!by[k] || String(f.createdTime||"")>String(by[k].createdTime||"")) by[k]=f; });
+    var ids=abkBlobIds(state.jobs), i=0;
+    function next(){
+      if(i>=ids.length) return Promise.resolve();
+      var id=ids[i++];
+      return getPhoto(id).then(function(b){
+        if(b) return;
+        var f=by[id]; if(!f){ out.absent++; return; }
+        setBusy("Restoring pictures… "+(out.got+1), {pct:Math.round(100*i/ids.length)});
+        return abkFetch(tok, "https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(f.id)+"?alt=media").then(function(r){ return r.blob(); }).then(function(blob){
+          return putPhoto(id, blob).then(function(){ revokeUrl(id); out.got++; });
+        }, function(e){ if(e && (e.needTap || e.offline)) throw e; out.failed++; });
+      }).then(next);
+    }
+    return Promise.all([next(), next(), next()]);
+  }).then(function(){ return null; }, function(e){ return e; }).then(function(err){
+    ABK.run=null; setBusy(null);
+    if(out.r){ state.meta.abkOn=true; saveMeta(); }
+    render(); askPersist();
+    if(!out.r){ showToast("Restore failed: "+((err && err.message)||err), {err:true}); return; }
+    var r=out.r;
+    openModal({type:"info", title: err? "Restore stopped part-way" : "Restore complete", html:
+      (err? '<p style="color:var(--danger)">'+esc((err && err.message)||String(err))+' The jobs are back; tap Restore from Drive again to fetch the rest of the pictures.</p>' : '')+
+      '<dl class="kvlist"><dt>New jobs added</dt><dd>'+r.added+'</dd><dt>Jobs updated (newer copy)</dt><dd>'+r.updated+'</dd><dt>Skipped (yours is newer/same)</dt><dd>'+r.skipped+'</dd><dt>Templates added</dt><dd>'+r.tpl+'</dd><dt>Pictures restored</dt><dd>'+out.got+'</dd>'+
+      (out.absent? '<dt>Pictures not in the Drive backup</dt><dd>'+out.absent+'</dd>' : '')+(out.failed? '<dt>Pictures that failed to download</dt><dd>'+out.failed+'</dd>' : '')+'</dl>'+
+      '<p class="faint" style="margin-bottom:0">Automatic Drive backup is now on for this phone.</p>'});
+  });
+  return ABK.run;
+}
+
 /* ---------- init ---------- */
 function init(){
   if(CREW){ crewInit(); return; }
   applyTheme();
   var r=document.createElement("div"); r.innerHTML='<div id="ceRoot"></div><div id="modalRoot"></div><div id="busyRoot"></div><div id="toastRoot"></div>'; while(r.firstChild) $("overlay").appendChild(r.firstChild);
-  state.jobs = (lsGet(K.jobs, [])||[]).map(normalizeJob);
+  state.jobs = (JS.boot || lsGet(K.jobs, [])||[]).map(normalizeJob); JS.boot=null;   // v2.10.0: JS.boot = what jobsBoot read (localStorage, or the larger store)
   state.templates = lsGet(K.tpl, [])||[];
   state.meta = lsGet(K.meta, {})||{};
   if(state.meta.photoCats){ state.meta.photoCats=spCleanList(state.meta.photoCats, true); if(!state.meta.photoCats.length) delete state.meta.photoCats; spRegister(state.meta.photoCats); }   // v2.9.24: saved Setup photo categories
@@ -11988,6 +12369,13 @@ function init(){
   if(!state.jobs.length || state.jobs.some(function(j){ return j.schema===SCHEMA; })) saveJobs(); // persist migrated jobs
   saveMeta();
   onRoute();
+  // v2.10.0: keep the second copy of the jobs current, and run the daily Drive backup when it is due
+  if(JS.recovered && state.jobs.length) showToast("Your jobs were brought back from this phone’s second copy ✓", {ms:6000});
+  if(JS.mode==="ls" && JS.raw!=null) jobsMirror(JS.raw);
+  window.addEventListener("pagehide", function(){ jobsFlush(); });
+  document.addEventListener("visibilitychange", function(){ if(document.visibilityState==="hidden") jobsFlush(); else abkKick(); });
+  window.addEventListener("online", function(){ abkKick(); });
+  setTimeout(abkKick, 5000);
   registerSW();
   setTimeout(ownerBoot, 1200);   // v2.9.9 crew sharing: only if Allen turned it on
   if(canPickFolder()) loadAlbumHandle();
@@ -12806,8 +13194,8 @@ window.__tjl = {crew:{st:function(){ return crew.st; }, state:function(){ return
   doc:{url:DOC_SCRIPT_URL, readQueue:readDocQueue, readUploaded:readDocUploaded, readSent:readDocSent, baseName:docBaseName, renameable:function(){ return renameableDocs().map(function(d){ return {sent:d.sentName, name:d.docName}; }); }, flush:flushDocQueue, docsForCtx:docsForCtx, buildDocPdf:buildDocPdf, buildDocParts:buildDocParts, exists:docExists, uploadAll:uploadAllDocs, limits:function(){ return {page:DOC_PAGE_MAX, part:DOC_PART_BYTES, asis:DOC_PDF_ASIS, side:DOC_MAX_SIDE}; }}, parseLines:parseLines, buildReview:buildReview, render:render, scan:{buildSynIndex:buildSynIndex, labelUnitHint:labelUnitHint, parseNumber:parseNumber, defForLabel:defForLabel, reconcileFields:reconcileFields},
   photo:{readQueue:readPhotoQueue, readUploaded:readPhotoUploaded, readOk:readPhotoOk, flush:flushPhotoQueue, name:photoDriveName, prep:photoUploadBlob, info:docServerInfo, items:function(){ return photoItemsFor(state.jobs, false).map(function(it){ return {job:it.job.id, id:it.photo.id, name:it.photo.driveName||""}; }); }, terms:jobSearchTerms, find:findDocs, missing:jobMissing},
   restore:{need:restoreNeed, run:runRestore, pick:restorePickFiles, stem:restoreStem, partOf:restorePartOf, fileId:driveFileId, getFile:getDriveFile, pages:restorePagesOf, last:function(){ return state.restoreLast||null; }},
-  ce:function(){ return CE; }, ceTestMask:function(o){ ceTestMask=o||null; }, getPhoto:getPhoto, sniffFile:sniffFileType, classifyFile:classifyFile, takeImageFiles:takeImageFiles}; // test hooks (ceTestMask: fake segmentation when no model is available)
-init();
+  ce:function(){ return CE; }, ceTestMask:function(o){ ceTestMask=o||null; }, getPhoto:getPhoto, abk:{run:abkRun, due:abkDue, wantsTap:abkWantsTap, kick:abkKick, blobIds:abkBlobIds, st:function(){ return ABK; }}, store:{st:function(){ return JS; }, flush:jobsFlush, raw:jobsRaw, kvGet:kvGet}, sniffFile:sniffFileType, classifyFile:classifyFile, takeImageFiles:takeImageFiles}; // test hooks (ceTestMask: fake segmentation when no model is available)
+if(jobsBootSync()) init(); else jobsBootAsync().then(init, jobsFatal);   // v2.10.0: jobs may live in the larger store
 })();
 </script>
 </body>
