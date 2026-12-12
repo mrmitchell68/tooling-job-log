@@ -1,6 +1,6 @@
 # Tooling Job Log v2
 
-An offline-first PWA for building mold/job reference sheets on the injection molding floor. It's built for one-handed use on an Android phone in Chrome. There's no login and no server. Everything is stored on the phone (localStorage for jobs, IndexedDB for photos).
+An offline-first PWA for building mold/job reference sheets on the injection molding floor. It's built for one-handed use on an Android phone in Chrome. There's no login and no server for the main app. Everything is stored on the phone (jobs in localStorage with a second copy in IndexedDB, photos in IndexedDB), and from 2.10.0 it can back itself up to Google Drive every day.
 
 ```
 index.html             the whole app (HTML + CSS + JS, no build step)
@@ -18,6 +18,35 @@ tests/                 Playwright end-to-end tests (test.py, test_refsheet.py, t
 ```
 
 All URLs are relative, so it runs from any path: `https://<user>.github.io/<repo>/`, a subfolder, or localhost.
+
+## What's new in 2.10.0 — Automatic Drive backup, Restore from Drive, room for more jobs
+
+**Automatic Drive backup** (Settings → Automatic Drive backup → tick **Back up to Google Drive every day**)
+
+- Once a day, while the app is open and online, the app sends your jobs, templates, branding and pictures to a folder named **Tooling Job Log Backup** in your Google Drive. The app makes the folder in My Drive; you can move it (for example into DCT), it is found by name.
+- Job details go up as one small file, `tjl-backup-<date>-<time>-<N>jobs.json`, and only when something changed. Pictures go into `photos/`, each one **once**; pictures already in Drive are skipped. Scan originals and kept originals are included (the old backup file left scan originals out).
+- Google only keeps a web app signed in for about an hour and will not renew that without a tap. So when a backup is due and the sign-in has run out, the job list shows **Drive backup is due → Back up now**. One tap sends everything. If you used any other Drive button in the last hour, the backup runs by itself.
+- On mobile data an automatic run sends the job details only; pictures wait for Wi-Fi unless you tap **Back up to Drive now**.
+- Sample jobs you never edited are not sent. Nothing in Drive is renamed, overwritten or deleted.
+- A finished Drive backup counts as a backup, so the "No backup in N days" reminder stays quiet.
+
+**Restore from Drive** (same card)
+
+- For a new or wiped phone: sign in with the same Google account, pick a backup from the list (newest first, each shows its date and job count) and tap **Restore**.
+- Jobs that aren't on the phone are added. A job that is on the phone is only replaced if the backup's copy is newer. Pictures missing on the phone are downloaded. Nothing is deleted. Running it again only fetches what is still missing.
+
+**Room for more jobs**
+
+- All jobs used to live in one browser storage entry that Chrome caps at about 5 MB; when it filled, saving failed. Every save is now also copied to the phone's larger storage (IndexedDB, database `toolingJobLogData`). When the small storage fills up, the app switches to the larger one by itself and shows "Jobs moved to this phone's larger storage".
+- If the small copy is ever missing or unreadable at start-up, the app brings the jobs back from the second copy instead of starting empty.
+- Clearing Chrome's site data or uninstalling the app still erases both copies on the phone. That is what the Drive backup is for.
+
+**Checks on every change**
+
+- `.github/workflows/checks.yml` runs the checks in `tools/` on every push and pull request. New: `node tools/check-drive-backup.cjs` (needs Playwright; Google Drive is mocked) covers the storage move and recovery, the daily backup, the one-tap banner and Restore from Drive.
+- The Playwright tests listed under **Tests** (`tests/`) are still not in the repository (`tests/` is in `.gitignore`), so the workflow cannot run them yet.
+
+Not tested against the real Google Drive or on a physical phone yet: the checks use a mock Drive in desktop Chrome with phone emulation. No Firebase rules, crew apps or existing Drive folders changed.
 
 ## What's new in 2.9.32 — Crew Log and Sheets
 
@@ -531,7 +560,7 @@ Chrome's `Page.getInstallabilityErrors` reports no errors, so the app is install
 - Ordinal barrel names (front/center/rear/feed) are ambiguous from shop to shop. They're mapped to Zones 1–4 at low confidence and start unchecked.
 - The OCR engine and English data (~7 MB) have to download once before scanning works offline. Everything else works offline after the first load.
 - Share PDF goes through the print dialog ("Save as PDF"). There's no one-tap PDF file share. There's no QR code, only a printed Job ID label.
-- Data lives only on this phone. Chrome's "Clear site data", or uninstalling the app, deletes it. Back up regularly (the app reminds you after 14 days). There's no automatic sync between devices.
+- Data lives on this phone. Chrome's "Clear site data", or uninstalling the app, deletes it. Turn on Automatic Drive backup (2.10.0), or back up by hand (the app reminds you after 14 days). The Drive backup needs one tap when Google's hour-long sign-in has run out; a web app cannot back up while it is closed. There's no automatic sync between devices.
 - The backup JSON embeds photos as base64, so files get large with hundreds of photos.
 - Arrange photos: Undo history covers the current visit to the screen only. It's cleared when you tap Done, and pictures that were replaced, rotated or deleted are removed from storage then. If you close the app while on the Arrange screen, those old pictures stay in phone storage unused. They take up space but are never shown or backed up.
 - Drag and drop has been tested in desktop Chrome with emulated Android touch (CDP touch events), not yet on a physical phone. If a long-press ever doesn't pick a photo up, tap it and use Move to position.

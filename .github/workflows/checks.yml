@@ -1,0 +1,31 @@
+# Runs the app's checks on every push and pull request, before a change reaches the live app.
+name: Checks
+on:
+  push:
+  pull_request:
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Machine sheet layouts and app script syntax
+        run: node tools/check-mold-profiles.cjs
+      - name: Crew Log machine sheets match the main app
+        run: |
+          node tools/sync-crew-mold-profiles.cjs --check
+          node tools/check-crew-mold-profiles.cjs
+      - name: Install the test browser
+        run: |
+          npm install --no-save playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Job storage, automatic Drive backup, Restore from Drive (Drive is mocked)
+        run: node tools/check-drive-backup.cjs
+      - name: Drive photo previews (Drive is mocked)
+        run: |
+          python3 -m http.server 8766 >/dev/null 2>&1 &
+          sleep 2
+          node tools/check-drive-photo-previews.cjs
