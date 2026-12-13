@@ -1,4 +1,4 @@
-// v2.12.0 Check sheet rows: one tap checks the Smart Mold Scan rows that are on the machine's sample information sheet,
+// v2.11.2 Check sheet rows: one tap checks the Smart Mold Scan rows that are on the machine's sample information sheet,
 // leaves rows that are not on the sheet unchecked, and still leaves rows that differ from the job for Allen.
 // Needs Playwright.   node tools/check-sheet-rows.cjs
 const {chromium}=require('playwright'), assert=require('node:assert/strict');

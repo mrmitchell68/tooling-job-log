@@ -20,7 +20,7 @@ tests/                 Playwright end-to-end tests (test.py, test_refsheet.py, t
 All URLs are relative, so it runs from any path: `https://<user>.github.io/<repo>/`, a subfolder, or localhost.
 
 
-## What's new in 2.12.0 — Check sheet rows in Smart Mold Scan
+## What's new in 2.11.2 — Check sheet rows in Smart Mold Scan
 
 - **One tap approves the sample-sheet rows.** In the Smart Mold Scan review there is a **✓ Check sheet rows** button. It checks every row that was read and is on the job's machine sample information sheet (TMC.pdf / Yizumi.pdf), and leaves rows that are not on the sheet unchecked. Then tap **Apply selected**.
 - **Not on the sheet** (`MS_OFF_SHEET` in `index.html`):

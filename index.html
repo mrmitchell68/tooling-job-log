@@ -940,7 +940,7 @@ body.crew-mode .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.12.0";
+var APP_VERSION = "2.11.2";
 // v2.9.9: the same code also runs the crew viewer (./crew/), view-only. CREW is set by crew/index.html before this script runs.
 var CREW = window.TJL_CREW===true;
 var ASSET = (typeof window.__TJL_ASSET_BASE==="string")? window.__TJL_ASSET_BASE : "";   // "../" in the crew viewer
@@ -2437,7 +2437,7 @@ function msReviewModel(results, job){
   if(results.some(function(r){ return r && r.robot; })) M.robot=rbReviewModel(results, job);   // v2.9.7 robot QuickEditor steps
   return M;
 }
-/* v2.12.0 Check sheet rows. Allen's rule for a Smart Mold Scan: approve what is on the machine's sample information sheet
+/* v2.11.2 Check sheet rows. Allen's rule for a Smart Mold Scan: approve what is on the machine's sample information sheet
    (TMC.pdf / Yizumi.pdf in Drive), leave everything else that was read unchecked. The app lists the rows that are NOT on the
    sheet; every other Smart row of that machine is a sheet row.
      true      the whole row is not on the sheet
@@ -2500,7 +2500,7 @@ function msReviewHtml(M){
   else h+='<p class="faint" style="margin:6px 0">'+M.found+' of '+M.total+' printed rows found'+(M.rot? ' · photo was turned '+M.rot+'°' : '')+' · '+val.length+' row'+(val.length===1?'':'s')+' with handwriting. Each row shows the picture of that cell — fix any misread number, then check the row. <b>Unchecked rows are not saved.</b></p>';
   if(rows.some(function(r){return r.smart;})) h+='<p class="rv-warn">Compare with the original photo and check each row you want to save. A blank scan value never clears an existing setting.</p>';
   else if(lo) h+='<p class="rv-warn" id="msRvWarn">⚠ '+lo+' row'+(lo>1?'s are':' is')+' unchecked and won’t be saved — hard to read (red) or different from what the job has. Type the right value'+(lo>1?'s':'')+' or check '+(lo>1?'them':'it')+' if correct.</p>';
-  h+=msSheetRowsHtml(M);   // v2.12.0
+  h+=msSheetRowsHtml(M);   // v2.11.2
   var last="";
   val.forEach(function(i){ var r=rows[i]; if(r.sec!==last){ h+='<div class="msr-sec">'+esc(r.sec)+'</div>'; last=r.sec; } h+=msReviewRowHtml(r, i); });
   if(M.corePull){
@@ -2526,7 +2526,7 @@ function msReviewRowHtml(r, i){
   var cls=msConfCls(r.conf), tag = r.state==="na"? '<span class="newtag">n/a (crossed out)</span>' : r.state==="blank"? '<span class="newtag">blank</span>' : r.state==="unread"? '<span class="newtag">couldn’t read</span>' : '';
   if(r.same) tag+=' <span class="newtag">same for all (arrow)</span>'; else if(r.arrow) tag+=' <span class="newtag">arrow</span>';
   if(r.differs) tag+=' <span class="newtag">differs from the job</span>';
-  if(r.smart && msOffSheet(r.id)===true) tag+=' <span class="newtag" style="background:var(--line,#e5e5e5);color:var(--muted,#666)">not on the sample sheet</span>';   // v2.12.0
+  if(r.smart && msOffSheet(r.id)===true) tag+=' <span class="newtag" style="background:var(--line,#e5e5e5);color:var(--muted,#666)">not on the sample sheet</span>';   // v2.11.2
   if(r.offCleared) tag+=' <span class="newtag" style="background:var(--line,#e5e5e5);color:var(--muted,#666)">'+esc(r.columns[MS_OFF_SHEET[r.id][0]]||"")+' isn’t on the sample sheet</span>';
   if(r.scanConflict) tag+=' <span class="newtag">photos disagree: verify and enter the missing value</span>';
   var h='<div class="msr '+cls+(r.selected?'':' off')+'" data-msrrow="'+i+'" data-p="'+esc(r.id)+'"><input type="checkbox" data-msrchk="'+i+'"'+(r.selected?' checked':'')+' aria-label="Save '+esc(r.label)+'"><div class="b">';
@@ -7773,7 +7773,7 @@ function msChooseProfile(t){
   if(brand) o.ms.profile=brand; else delete o.ms.profile;
   o.saveNow(); msRerenderKeep(); return true;
 }
-ACT.msSheetRows = function(){ var M=state.modal && state.modal.ms; if(!M) return; var c=msSheetRowsCheck(M); rvRerender(); if(c) showToast(c.on+' sheet row'+(c.on===1?'':'s')+' checked'); };   // v2.12.0
+ACT.msSheetRows = function(){ var M=state.modal && state.modal.ms; if(!M) return; var c=msSheetRowsCheck(M); rvRerender(); if(c) showToast(c.on+' sheet row'+(c.on===1?'':'s')+' checked'); };   // v2.11.2
 ACT.msrSame = function(t){ var M=state.modal && state.modal.ms, r=M && M.rows[+t.getAttribute("data-i")]; if(!r) return;
   if(!r.same){ var v=r.vals.map(function(x){ return String(x||"").trim(); }).filter(Boolean)[0]||""; r.vals=[v,v,v]; r.same=true; } else r.same=false;
   r.edited=true; r.selected=true; rvRerender(); };
