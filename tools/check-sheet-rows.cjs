@@ -21,8 +21,13 @@ try{
   // rows that are not on the sample sheets are gone from the layouts
   const ids=await page.evaluate(()=>{const P=window.TJLMoldProfiles.profiles,o={};for(const b of ['TMC','Yizumi'])o[b]=P[b].flatMap(s=>s.params.map(p=>p[0]));
     o.cushion=P.TMC.flatMap(s=>s.params).find(p=>p[0]==='tmc_cushion')[3];return o;});
-  for(const id of ['yz_heat_act','yz_heat_outp','yz_noz_cf_t','yz_core3_mode','yz_core3_Pressure','yz_core3_Velocity','yz_core3_Position','yz_core3_Time'])assert.ok(!ids.Yizumi.includes(id),id+' is not in the Yizumi layout');
-  assert.equal(ids.Yizumi.length,94);assert.equal(ids.TMC.length,87);
+  for(const id of ['yz_heat_act','yz_heat_outp','yz_heat_oil','yz_noz_cf_t','yz_overview_cush','yz_prod_pc','yz_prod_tsc','yz_inj_stroke','yz_core3_mode','yz_core3_Pressure','yz_core3_Velocity','yz_core3_Position','yz_core3_Time'])assert.ok(!ids.Yizumi.includes(id),id+' is not in the Yizumi layout');
+  assert.equal(ids.Yizumi.length,89);assert.equal(ids.TMC.length,87);
+  // an Actual / Set pair shows only the box the sheet leaves blank; heating has the sheet's 7 zones
+  const cols=await page.evaluate(()=>{const P=window.TJLMoldProfiles.profiles.Yizumi.flatMap(s=>s.params),c=id=>P.find(p=>p[0]===id)[3];
+    return {protect:c('yz_protect'),cyc:c('yz_overview_cyc'),mct:c('yz_overview_mct'),bk:c('yz_noz_bk_t'),heat:c('yz_heat_set'),pos:c('yz_protect_pos')};});
+  assert.deepEqual(cols.protect,[null,'Set']);assert.deepEqual(cols.cyc,[null,'Set']);assert.deepEqual(cols.mct,[null,'Max']);assert.deepEqual(cols.bk,[null,'Set']);
+  assert.deepEqual(cols.heat,['1','2','3','4','5','6','7',null]);assert.deepEqual(cols.pos,['From','To']);
   assert.deepEqual(ids.cushion,['Low limit','High limit',null],'TMC cushion shows Low / High only');
   for(const id of ['yz_heat_set','yz_heat_tolH','yz_noz_cf_p','yz_noz_bk_t','yz_core2_Time'])assert.ok(ids.Yizumi.includes(id),id+' is still there');
 
@@ -52,7 +57,8 @@ try{
   await page.locator('[data-act="rvApply"]').click();
   await page.waitForFunction(()=>!window.__tjl.state.modal||window.__tjl.state.modal.type!=='review');
   const saved=await page.evaluate(id=>window.__tjl.state.jobs.find(x=>x.id===id).machineSettings.rows,jid);
-  assert.deepEqual(saved.yz_heat_set.vals.slice(0,8),['400','401','402','403','404','405','406','407']);
+  assert.deepEqual(saved.yz_heat_set.vals.slice(0,8),['400','401','402','403','404','405','406',''],'zones 1-7 saved; there is no zone 8 on the sheet');
+  assert.deepEqual(saved.yz_noz_bk_t.vals.slice(0,2),['','1'],'only the Set time is saved, not the machine reading');
   for(const id of ['yz_heat_act','yz_heat_outp','yz_noz_cf_t'])assert.ok(!saved[id]||!(saved[id].vals||[]).some(Boolean),id+' not saved');
   assert.equal(saved.yz_heat_standby.vals[0],'250','the existing value was not overwritten');
 

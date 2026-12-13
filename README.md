@@ -25,7 +25,7 @@ All URLs are relative, so it runs from any path: `https://<user>.github.io/<repo
 The sample information sheets (TMC.pdf / Yizumi.pdf in Drive) show which fields belong in Mold Settings; their numbers are only examples. Only those fields are filled in.
 
 - **Fields that are not on the sheet are gone** from Mold Settings, the Smart Mold Scan review, the printed sheet and the Crew Log, and scans no longer read them:
-  - Yizumi (102 → 94 rows): Actual temperature, Output (%), Contact force · time, all Core 3 rows. This list comes from Spec. Bot's comparison of Yizumi.pdf with the app's rows (12 Dec 2026).
+  - Yizumi (102 → 89 rows), checked box by box against Yizumi.pdf (13 Dec 2026). On that sheet only the blank boxes are fields; boxes that already show a number are machine readings. Removed: Actual temperature, Output (%), Oil temperature, Contact force · time, Overview cushion, Production counter, Total shot counter, Plasticize stroke, all Core 3 rows. Every Actual / Set (or Max) pair now shows only the Set (or Max) box. Heating has the sheet's 7 zones.
   - TMC: the Actual box of Cushion (the sheet has Low / High only).
   - The list is `offSheet` in the machine layouts in `index.html` (and the generated `crew-log/mold-profiles.js`). Values already saved in those rows stay in the job and in backups, just not shown, and Tidy old mold settings never touches them, so a row can be brought back by taking it off the list.
 - **✓ Check sheet rows** in the Smart Mold Scan review checks every sheet field that was read. Then tap **Apply selected**. A row stays unchecked for you when the job already has a different value, or two photos disagree; the line under the button counts them. The button appears when the job's machine type is TMC or Yizumi.
