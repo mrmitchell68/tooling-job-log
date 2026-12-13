@@ -22,9 +22,8 @@ const t=read("tmc-inject",{spd1:v("001"),spd3:v("033"),spd7:v("007")});
 assert.deepEqual(asPlain(t[0].vals),["001","","033","","","","007"]);
 const y=read("yz-heat",{"set.0":v("380"),"set.6":{...v("390"),inactive:true},"act.0":v("374"),"act.1":v("bad"),"act.7":v("400",.18)});
 assert.deepEqual(asPlain(y.map(r=>[r.id,r.vals])),[
-  ["yz_heat_set",["380","","","","","","",""]],
-  ["yz_heat_act",["374","","","","","","",""]]
-]);
+  ["yz_heat_set",["380","","","","","","",""]]
+]);   // v2.11.2: Actual temperature is not on the Yizumi sheet, so it is not read
 assert.equal(read("wrong-screen",{spd1:v("1")}).length,0);
 console.log("Controller layouts and OCR mapping checks passed.");
 

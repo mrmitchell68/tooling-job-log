@@ -25,7 +25,9 @@
   }
   const reversed=n=>Array.from({length:n},(_,i)=>n-1-i);
   function series(id,label,n,screen,k,start,order){ row(id,label,nums(n,start),screen,keys(k,n,start),false,order); }
-  function pair(id,label,screen,k,names=["Actual","Set"]){ row(id,label,names,screen,cols(k,2)); }
+  // v2.11.2: on the Yizumi sample sheet the Actual box of an Actual / Set (or Max) pair shows a machine reading, not a box to fill.
+  // The Actual slot keeps its storage index (null = not shown, not read, older values kept).
+  function pair(id,label,screen,k,names=[null,"Set"]){ row(id,label,names,screen,cols(k,2)); }
   function grid(screen,id,title,prefix,names,labels=["Pressure (psi)","Velocity (%)","Position (in)"]){
     labels.forEach((label,i)=>row(id+i,title+" · "+label,Array.isArray(names[0])?names[i]:names,screen,prefix.map(k=>k+"."+i)));
   }
@@ -68,7 +70,7 @@
   series("inj_speed","Injection speed",7,ij,"spd",1,reversed(7));
   row("inj_pos","Injection position",["2 → 1","3 → 2","4 → 3","5 → 4","6 → 5","7 → 6"],ij,keys("pos",6,2),false,reversed(6));
   row("inj_pressure","Injection pressure",["Left","Middle","Right"]);
-  row("cushion","Cushion",["Low limit","High limit","Actual"],ij,["cushL","cushH","cushA"]);
+  row("cushion","Cushion",["Low limit","High limit",null],ij,["cushL","cushH","cushA"]);   // v2.11.2: the TMC sheet has Low / High only
   group("tmc-hold","Hold Pressure Stage"); one("hold_speed","Hold pressure speed",ij,"hspd");
   series("hold_press","Hold pressure",5,ij,"hP",1,reversed(5)); series("hold_timer","Hold timer",5,ij,"hT",1,reversed(5));
   group("tmc-transfer","Transfer Mode");
@@ -92,7 +94,7 @@
   brand="Yizumi"; head("yz");
   group("yz-overview","Overview");
   [["Production counter","prod"],["Cycle delay (s)","cdly"],["Cycle time (s)","cyc"],["Cooling time (s)","cool"]].forEach(([l,k])=>pair("overview_"+k,l,"yz-overview",k));
-  [["Mold close time (s)","mct"],["Mold open time (s)","mot"],["Injection time (s)","ijt"],["Plasticize time (s)","plt"],["Decompression time (s)","dct"]].forEach(([l,k])=>pair("overview_"+k,l,"yz-overview",k,["Actual","Max"]));
+  [["Mold close time (s)","mct"],["Mold open time (s)","mot"],["Injection time (s)","ijt"],["Plasticize time (s)","plt"],["Decompression time (s)","dct"]].forEach(([l,k])=>pair("overview_"+k,l,"yz-overview",k,[null,"Max"]));
   one("overview_cush","Cushion (in) · actual","yz-overview","cush.0");
   group("yz-mold","Mold");
   const close=["1","2","3","Protect","High pressure"];
@@ -107,7 +109,7 @@
     ["Pressure (psi)","Velocity (%)","Position (in)","Time (s)"].forEach((label,i)=>one(k+i,"Decompression "+l+" · "+label,pl,k+"."+i));
   });
   group("yz-heat","Heating");
-  [["Set temperature (°F)","set"],["Actual temperature (°F)","act"],["High tolerance (°F)","tolH"],["Low tolerance (°F)","tolL"],["Output (%)","outp"]].forEach(([l,k])=>row("heat_"+k,l,nums(8),ht,cols(k,8)));
+  [["Set temperature (°F)","set"],["Actual temperature (°F)","act"],["High tolerance (°F)","tolH"],["Low tolerance (°F)","tolL"],["Output (%)","outp"]].forEach(([l,k])=>row("heat_"+k,l,nums(7).concat([null]),ht,cols(k,8)));   // v2.11.2: the Yizumi sheet has 7 zones (zone 8 slot kept)
   one("heat_standby","Standby (°F)",ht,"stby.0"); one("heat_oil","Oil temperature (°F) · actual",ht,"oil.0"); pair("heat_cool","Cooling prevention (min)",ht,"cpt");
   group("yz-inj","Injection");
   grid("yz-inject","inject","Injection",["in1","in2","in3","inE"],[twoAndEnd,twoAndEnd,["1","2",null,null]]);
@@ -128,13 +130,22 @@
   group("yz-nozzle","Nozzle");
   [["Before limit","bf"],["After limit","af"],["Contact force","cf"],["Backward","bk"]].forEach(([l,k])=>{
     one("noz_"+k+"_p",l+" · pressure (psi)","yz-nozzle",k+".0"); one("noz_"+k+"_v",l+" · velocity (%)","yz-nozzle",k+".1");
-    if(k!=="bf") row("noz_"+k+"_t",l+" · time (s)",["Actual","Set"],"yz-nozzle",[k+".2",k+".3"]);
+    if(k!=="bf") row("noz_"+k+"_t",l+" · time (s)",[null,"Set"],"yz-nozzle",[k+".2",k+".3"]);
   });
   one("noz_mode","Back mode","yz-nozzle","bkMode",true); pair("noz_build","Force build-up time (s)","yz-nozzle","bu");
   group("yz-prod","Production");
   [["Number of cavities","cav"],["Production counter · actual","pc"],["Production counter limit","pcl"],["Total shot counter","tsc"]].forEach(([l,k])=>one("prod_"+k,l,"yz-prod",k+".0"));
   pair("prod_cycle","Max. cycle time (s)","yz-prod","mxc"); pair("prod_delay","Cycle delay time (s)","yz-prod","cdly");
 
+  // v2.11.2: rows that are not on the machine's sample information sheet are not shown, scanned, printed or filled in.
+  // Values already saved in them stay in the job (unknown rows are kept, and Tidy never touches them).
+  // TMC: see Cushion above.
+  // Yizumi: checked box by box against Yizumi.pdf (13 Dec 2026). Only the blank boxes are fields; boxes that already show a number
+  // on the sheet are machine readings (actual temperatures, oil, production counter, total shots, cushion, plasticize stroke).
+  const offSheet=new Set(["yz_heat_act","yz_heat_outp","yz_heat_oil","yz_noz_cf_t","yz_overview_cush","yz_prod_pc","yz_prod_tsc","yz_inj_stroke",
+    "yz_core3_mode","yz_core3_Pressure","yz_core3_Velocity","yz_core3_Position","yz_core3_Time"]);
+  Object.keys(profiles).forEach(b=>profiles[b].forEach(s=>{ s.params=s.params.filter(p=>!offSheet.has(p[0])); }));
+  Object.keys(map).forEach(k=>{ map[k]=map[k].filter(m=>!offSheet.has(m.id)); });
   const brandOf=id=>/^tmc-/.test(id)?"TMC":/^yz-/.test(id)?"Yizumi":"";
   function read(screen,slots){
     return (map[screen]||[]).flatMap(({id,slots:keys,text,names})=>{
