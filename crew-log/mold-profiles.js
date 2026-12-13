@@ -68,7 +68,7 @@
   series("inj_speed","Injection speed",7,ij,"spd",1,reversed(7));
   row("inj_pos","Injection position",["2 → 1","3 → 2","4 → 3","5 → 4","6 → 5","7 → 6"],ij,keys("pos",6,2),false,reversed(6));
   row("inj_pressure","Injection pressure",["Left","Middle","Right"]);
-  row("cushion","Cushion",["Low limit","High limit","Actual"],ij,["cushL","cushH","cushA"]);
+  row("cushion","Cushion",["Low limit","High limit",null],ij,["cushL","cushH","cushA"]);   // v2.11.2: the TMC sheet has Low / High only
   group("tmc-hold","Hold Pressure Stage"); one("hold_speed","Hold pressure speed",ij,"hspd");
   series("hold_press","Hold pressure",5,ij,"hP",1,reversed(5)); series("hold_timer","Hold timer",5,ij,"hT",1,reversed(5));
   group("tmc-transfer","Transfer Mode");
@@ -135,6 +135,12 @@
   [["Number of cavities","cav"],["Production counter · actual","pc"],["Production counter limit","pcl"],["Total shot counter","tsc"]].forEach(([l,k])=>one("prod_"+k,l,"yz-prod",k+".0"));
   pair("prod_cycle","Max. cycle time (s)","yz-prod","mxc"); pair("prod_delay","Cycle delay time (s)","yz-prod","cdly");
 
+  // v2.11.2: rows that are not on the machine's sample information sheet are not shown, scanned, printed or filled in.
+  // Values already saved in them stay in the job (unknown rows are kept, and Tidy never touches them).
+  // Yizumi: from Spec. Bot's comparison of Yizumi.pdf with the 102 Yizumi rows (12 Dec 2026). TMC: see Cushion above.
+  const offSheet=new Set(["yz_heat_act","yz_heat_outp","yz_noz_cf_t","yz_core3_mode","yz_core3_Pressure","yz_core3_Velocity","yz_core3_Position","yz_core3_Time"]);
+  Object.keys(profiles).forEach(b=>profiles[b].forEach(s=>{ s.params=s.params.filter(p=>!offSheet.has(p[0])); }));
+  Object.keys(map).forEach(k=>{ map[k]=map[k].filter(m=>!offSheet.has(m.id)); });
   const brandOf=id=>/^tmc-/.test(id)?"TMC":/^yz-/.test(id)?"Yizumi":"";
   function read(screen,slots){
     return (map[screen]||[]).flatMap(({id,slots:keys,text,names})=>{

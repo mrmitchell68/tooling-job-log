@@ -20,15 +20,15 @@ tests/                 Playwright end-to-end tests (test.py, test_refsheet.py, t
 All URLs are relative, so it runs from any path: `https://<user>.github.io/<repo>/`, a subfolder, or localhost.
 
 
-## What's new in 2.11.2 — Check sheet rows in Smart Mold Scan
+## What's new in 2.11.2 — Mold Settings match the sample sheets, and Check sheet rows
 
-- **One tap approves the sample-sheet rows.** In the Smart Mold Scan review there is a **✓ Check sheet rows** button. It checks every row that was read and is on the job's machine sample information sheet (TMC.pdf / Yizumi.pdf), and leaves rows that are not on the sheet unchecked. Then tap **Apply selected**.
-- **Not on the sheet** (`MS_OFF_SHEET` in `index.html`):
-  - Yizumi: Actual temperature, Output (%), Contact force · time, all Core 3 rows. This list comes from Spec. Bot's comparison of Yizumi.pdf with the app's 102 Yizumi rows (12 Dec 2026).
-  - TMC: the Actual column of Cushion (the sheet has Low / High only). Low and High are checked, Actual is cleared.
-- **Still left for you:** a row where the job already has a different value, and a row where two photos disagree. The result line under the button counts them.
-- Rows not on the sheet carry a grey **not on the sample sheet** tag. Nothing is checked until the button is tapped, and every row can still be ticked or unticked by hand.
-- The button only appears when the job's machine type is TMC or Yizumi.
+The sample information sheets (TMC.pdf / Yizumi.pdf in Drive) show which fields belong in Mold Settings; their numbers are only examples. Only those fields are filled in.
+
+- **Fields that are not on the sheet are gone** from Mold Settings, the Smart Mold Scan review, the printed sheet and the Crew Log, and scans no longer read them:
+  - Yizumi (102 → 94 rows): Actual temperature, Output (%), Contact force · time, all Core 3 rows. This list comes from Spec. Bot's comparison of Yizumi.pdf with the app's rows (12 Dec 2026).
+  - TMC: the Actual box of Cushion (the sheet has Low / High only).
+  - The list is `offSheet` in the machine layouts in `index.html` (and the generated `crew-log/mold-profiles.js`). Values already saved in those rows stay in the job and in backups, just not shown, and Tidy old mold settings never touches them, so a row can be brought back by taking it off the list.
+- **✓ Check sheet rows** in the Smart Mold Scan review checks every sheet field that was read. Then tap **Apply selected**. A row stays unchecked for you when the job already has a different value, or two photos disagree; the line under the button counts them. The button appears when the job's machine type is TMC or Yizumi.
 - New check: `node tools/check-sheet-rows.cjs` (runs in the GitHub workflow).
 
 ## What's new in 2.11.1 — Alerts library fix

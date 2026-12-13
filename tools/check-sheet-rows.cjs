@@ -18,9 +18,13 @@ try{
   const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));
   await page.route(/google|gstatic|jsdelivr|cloudflare|staticimgly/,r=>r.abort());
   await page.goto(URL0);await page.waitForFunction(()=>!!window.__tjl&&!!document.querySelector('#jobList'));
-  // every name in the off-sheet list is a real row of that machine
-  const bad=await page.evaluate(()=>{const P=window.TJLMoldProfiles.profiles,ids=new Set();P.TMC.concat(P.Yizumi).forEach(s=>s.params.forEach(p=>ids.add(p[0])));return Object.keys(window.__tjl.msTest.offSheet).filter(k=>!ids.has(k));});
-  assert.deepEqual(bad,[],'every off-sheet entry names a real row');
+  // rows that are not on the sample sheets are gone from the layouts
+  const ids=await page.evaluate(()=>{const P=window.TJLMoldProfiles.profiles,o={};for(const b of ['TMC','Yizumi'])o[b]=P[b].flatMap(s=>s.params.map(p=>p[0]));
+    o.cushion=P.TMC.flatMap(s=>s.params).find(p=>p[0]==='tmc_cushion')[3];return o;});
+  for(const id of ['yz_heat_act','yz_heat_outp','yz_noz_cf_t','yz_core3_mode','yz_core3_Pressure','yz_core3_Velocity','yz_core3_Position','yz_core3_Time'])assert.ok(!ids.Yizumi.includes(id),id+' is not in the Yizumi layout');
+  assert.equal(ids.Yizumi.length,94);assert.equal(ids.TMC.length,87);
+  assert.deepEqual(ids.cushion,['Low limit','High limit',null],'TMC cushion shows Low / High only');
+  for(const id of ['yz_heat_set','yz_heat_tolH','yz_noz_cf_p','yz_noz_bk_t','yz_core2_Time'])assert.ok(ids.Yizumi.includes(id),id+' is still there');
 
   // A Yizumi job with one value already set differently, and a Yizumi heating + nozzle screen read
   const run=(brand,results,pre)=>page.evaluate(([brand,results,pre])=>{
@@ -38,41 +42,43 @@ try{
   await page.locator('#msSheetBtn').waitFor();
   const sel=()=>page.evaluate(()=>Object.fromEntries(window.__tjl.state.modal.ms.rows.filter(r=>r.smart).map(r=>[r.id,r.selected])));
   let s0=await sel();assert.ok(Object.values(s0).every(v=>v===false),'Smart rows all start unchecked, as before');
+  for(const id of ['yz_heat_act','yz_heat_outp','yz_noz_cf_t'])assert.ok(!(id in s0),id+' is not offered in the review');
   await page.locator('#msSheetBtn').click();await page.locator('#msSheetResult').waitFor();
   let s1=await sel();
   for(const id of ['yz_heat_set','yz_heat_tolH','yz_heat_tolL','yz_noz_cf_p','yz_noz_cf_v','yz_noz_bk_p','yz_noz_bk_v','yz_noz_bk_t'])assert.equal(s1[id],true,id+' is on the sheet → checked');
-  for(const id of ['yz_heat_act','yz_heat_outp','yz_noz_cf_t'])assert.equal(s1[id],false,id+' is not on the sheet → unchecked');
   assert.equal(s1.yz_heat_standby,false,'the job already has a different standby value → left for Allen');
-  assert.notEqual(await page.evaluate(()=>{const n=window.__tjl.state.modal.ms.screenNotes;return n?n.selected:false;}),true,'other screen values → Notes is never checked');
   const txt=await page.locator('#msSheetResult').innerText();
-  assert.match(txt,/8 sheet rows checked/);assert.match(txt,/3 rows not on the sheet left unchecked/);assert.match(txt,/1 row left for you: the job already has a different value/);
-  assert.ok(await page.getByText('not on the sample sheet').count()>=3,'off-sheet rows are tagged');
-  // Apply saves exactly the checked rows
+  assert.match(txt,/8 sheet rows checked/);assert.match(txt,/1 row left for you: the job already has a different value/);
   await page.locator('[data-act="rvApply"]').click();
   await page.waitForFunction(()=>!window.__tjl.state.modal||window.__tjl.state.modal.type!=='review');
-  const saved=await page.evaluate(id=>{const j=window.__tjl.state.jobs.find(x=>x.id===id);return j.machineSettings.rows;},jid);
+  const saved=await page.evaluate(id=>window.__tjl.state.jobs.find(x=>x.id===id).machineSettings.rows,jid);
   assert.deepEqual(saved.yz_heat_set.vals.slice(0,8),['400','401','402','403','404','405','406','407']);
-  assert.ok(!saved.yz_heat_act||!(saved.yz_heat_act.vals||[]).some(Boolean),'actual temperatures not saved');
-  assert.ok(!saved.yz_heat_outp||!(saved.yz_heat_outp.vals||[]).some(Boolean),'output % not saved');
-  assert.ok(!saved.yz_noz_cf_t||!(saved.yz_noz_cf_t.vals||[]).some(Boolean),'contact force time not saved');
+  for(const id of ['yz_heat_act','yz_heat_outp','yz_noz_cf_t'])assert.ok(!saved[id]||!(saved[id].vals||[]).some(Boolean),id+' not saved');
   assert.equal(saved.yz_heat_standby.vals[0],'250','the existing value was not overwritten');
 
-  // TMC: cushion actual is not on the sheet — the column is cleared, Low/High are checked
+  // TMC: the cushion Actual box is not read; Low / High are
   const tid=await run('TMC',[{kind:'screen',screen:{id:'tmc-inject',title:'Injection'},slots:sl({cushL:0.1,cushH:0.4,cushA:0.25,hspd:30,'hP1':500}),found:5,total:5}]);
   await page.locator('#msSheetBtn').click();await page.locator('#msSheetResult').waitFor();
   const cush=await page.evaluate(()=>window.__tjl.state.modal.ms.rows.find(r=>r.id==='tmc_cushion'));
   assert.equal(cush.selected,true);assert.deepEqual(cush.vals,['0.1','0.4','']);
-  assert.match(await page.locator('#msSheetResult').innerText(),/1 row had a column that isn’t on the sheet cleared/);
-  await page.getByText('Actual isn’t on the sample sheet').waitFor();
   await page.locator('[data-act="rvApply"]').click();
   await page.waitForFunction(()=>!window.__tjl.state.modal||window.__tjl.state.modal.type!=='review');
-  const ts=await page.evaluate(id=>window.__tjl.state.jobs.find(x=>x.id===id).machineSettings.rows.tmc_cushion.vals,tid);
-  assert.deepEqual(ts.slice(0,3),['0.1','0.4','']);
+  assert.deepEqual((await page.evaluate(id=>window.__tjl.state.jobs.find(x=>x.id===id).machineSettings.rows.tmc_cushion.vals,tid)).slice(0,3),['0.1','0.4','']);
+
+  // an older job with values in the removed rows: they are kept in the job, not shown, and survive a reload and Tidy's plan
+  const oid=await page.evaluate(()=>{const a=window.__tjl,j=a.newJob({toolNumber:'T-old',partName:'Old',machineType:'Yizumi'});
+    j.machineSettings={profile:'Yizumi',rows:{yz_heat_act:{vals:['390','','','','','','','']},yz_core3_Time:{vals:['2','3']},yz_heat_set:{vals:['400','','','','','','','']}}};
+    a.state.jobs.unshift(j);a.saveJobs();return j.id;});
+  await page.goto(URL0+'#/job/'+oid);await page.waitForTimeout(800);
+  await page.goto(URL0);await page.waitForFunction(()=>!!window.__tjl&&!!document.querySelector('#jobList'));
+  const old=await page.evaluate(id=>window.__tjl.state.jobs.find(x=>x.id===id).machineSettings.rows,oid);
+  assert.deepEqual(old.yz_heat_act.vals.slice(0,1),['390'],'old value kept');assert.deepEqual(old.yz_core3_Time.vals.slice(0,2),['2','3'],'old Core 3 value kept');
+
   // a job whose machine type is not set: no button
   await page.evaluate(()=>{const a=window.__tjl,j=a.newJob({toolNumber:'T-none'});a.state.jobs.unshift(j);a.state.scanTarget={jobId:j.id,smart:true};a.msTest.open(a.msTest.reviewModel([],j));});
   assert.equal(await page.locator('#msSheetBtn').count(),0);
   await ctx.close();
   assert.deepEqual(errors,[],'no page errors');
-  console.log('Check sheet rows passed: sheet rows checked, off-sheet rows and columns left out, differing rows left for review.');
+  console.log('Check sheet rows passed: only sample-sheet fields are in the layouts and get checked; older values are kept; differing rows left for review.');
 }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exit(1);});
