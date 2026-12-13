@@ -940,7 +940,7 @@ body.crew-mode .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.11.2";
+var APP_VERSION = "2.11.3";
 // v2.9.9: the same code also runs the crew viewer (./crew/), view-only. CREW is set by crew/index.html before this script runs.
 var CREW = window.TJL_CREW===true;
 var ASSET = (typeof window.__TJL_ASSET_BASE==="string")? window.__TJL_ASSET_BASE : "";   // "../" in the crew viewer
@@ -1736,8 +1736,8 @@ var MS_DEFS = [
   // Values already saved in them stay in the job (unknown rows are kept, and Tidy never touches them).
   // TMC: see Cushion above.
   // Yizumi: checked box by box against Yizumi.pdf (13 Dec 2026). Only the blank boxes are fields; boxes that already show a number
-  // on the sheet are machine readings (actual temperatures, oil, production counter, total shots, cushion, plasticize stroke).
-  const offSheet=new Set(["yz_heat_act","yz_heat_outp","yz_heat_oil","yz_noz_cf_t","yz_overview_cush","yz_prod_pc","yz_prod_tsc","yz_inj_stroke",
+  // on the sheet are machine readings (actual temperatures, oil, production counter and its limit, total shots, cushion, plasticize stroke).
+  const offSheet=new Set(["yz_heat_act","yz_heat_outp","yz_heat_oil","yz_noz_cf_t","yz_overview_cush","yz_prod_pc","yz_prod_pcl","yz_prod_tsc","yz_inj_stroke",
     "yz_core3_mode","yz_core3_Pressure","yz_core3_Velocity","yz_core3_Position","yz_core3_Time"]);
   Object.keys(profiles).forEach(b=>profiles[b].forEach(s=>{ s.params=s.params.filter(p=>!offSheet.has(p[0])); }));
   Object.keys(map).forEach(k=>{ map[k]=map[k].filter(m=>!offSheet.has(m.id)); });

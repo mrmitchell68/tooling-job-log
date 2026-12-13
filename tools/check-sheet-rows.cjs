@@ -21,8 +21,8 @@ try{
   // rows that are not on the sample sheets are gone from the layouts
   const ids=await page.evaluate(()=>{const P=window.TJLMoldProfiles.profiles,o={};for(const b of ['TMC','Yizumi'])o[b]=P[b].flatMap(s=>s.params.map(p=>p[0]));
     o.cushion=P.TMC.flatMap(s=>s.params).find(p=>p[0]==='tmc_cushion')[3];return o;});
-  for(const id of ['yz_heat_act','yz_heat_outp','yz_heat_oil','yz_noz_cf_t','yz_overview_cush','yz_prod_pc','yz_prod_tsc','yz_inj_stroke','yz_core3_mode','yz_core3_Pressure','yz_core3_Velocity','yz_core3_Position','yz_core3_Time'])assert.ok(!ids.Yizumi.includes(id),id+' is not in the Yizumi layout');
-  assert.equal(ids.Yizumi.length,89);assert.equal(ids.TMC.length,87);
+  for(const id of ['yz_heat_act','yz_heat_outp','yz_heat_oil','yz_noz_cf_t','yz_overview_cush','yz_prod_pc','yz_prod_pcl','yz_prod_tsc','yz_inj_stroke','yz_core3_mode','yz_core3_Pressure','yz_core3_Velocity','yz_core3_Position','yz_core3_Time'])assert.ok(!ids.Yizumi.includes(id),id+' is not in the Yizumi layout');
+  assert.equal(ids.Yizumi.length,88);assert.equal(ids.TMC.length,87);
   // an Actual / Set pair shows only the box the sheet leaves blank; heating has the sheet's 7 zones
   const cols=await page.evaluate(()=>{const P=window.TJLMoldProfiles.profiles.Yizumi.flatMap(s=>s.params),c=id=>P.find(p=>p[0]===id)[3];
     return {protect:c('yz_protect'),cyc:c('yz_overview_cyc'),mct:c('yz_overview_mct'),bk:c('yz_noz_bk_t'),heat:c('yz_heat_set'),pos:c('yz_protect_pos')};});
