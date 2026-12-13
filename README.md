@@ -19,6 +19,18 @@ tests/                 Playwright end-to-end tests (test.py, test_refsheet.py, t
 
 All URLs are relative, so it runs from any path: `https://<user>.github.io/<repo>/`, a subfolder, or localhost.
 
+
+## What's new in 2.12.0 — Check sheet rows in Smart Mold Scan
+
+- **One tap approves the sample-sheet rows.** In the Smart Mold Scan review there is a **✓ Check sheet rows** button. It checks every row that was read and is on the job's machine sample information sheet (TMC.pdf / Yizumi.pdf), and leaves rows that are not on the sheet unchecked. Then tap **Apply selected**.
+- **Not on the sheet** (`MS_OFF_SHEET` in `index.html`):
+  - Yizumi: Actual temperature, Output (%), Contact force · time, all Core 3 rows. This list comes from Spec. Bot's comparison of Yizumi.pdf with the app's 102 Yizumi rows (12 Dec 2026).
+  - TMC: the Actual column of Cushion (the sheet has Low / High only). Low and High are checked, Actual is cleared.
+- **Still left for you:** a row where the job already has a different value, and a row where two photos disagree. The result line under the button counts them.
+- Rows not on the sheet carry a grey **not on the sample sheet** tag. Nothing is checked until the button is tapped, and every row can still be ticked or unticked by hand.
+- The button only appears when the job's machine type is TMC or Yizumi.
+- New check: `node tools/check-sheet-rows.cjs` (runs in the GitHub workflow).
+
 ## What's new in 2.11.1 — Alerts library fix
 
 - Fixes "This copy of the app is missing the alerts library" on **Alerts on this phone**. v2.11.0's Firebase library does include messaging, but a phone whose older background worker had already saved the previous copy of `vendor/firebase-tjl.js` kept being handed that copy (the worker matched files by path only, so the file stayed old after the update).
