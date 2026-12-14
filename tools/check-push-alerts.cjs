@@ -19,7 +19,7 @@ const self_ = {
 const ctx = vm.createContext({ self: self_, URL, console, caches: { open: async () => ({ addAll: async () => {}, put: async () => {}, match: async () => null }), keys: async () => [], delete: async () => true, match: async () => null },
   fetch: async (u) => { fetched.push(String(u)); return { ok: true }; }, Promise, Date });
 vm.runInContext(read("sw.js"), ctx);
-assert.match(read("sw.js"), /const VERSION = "tjl-v2\.11\.\d+"/);
+assert.match(read("sw.js"), /const VERSION = "tjl-v2\.\d+\.\d+"/);
 assert(listeners.push && listeners.notificationclick && listeners.message, "push, notificationclick and message handlers exist");
 const push = async (data) => { const p = []; listeners.push({ data: { json: () => ({ data }), text: () => "" }, waitUntil: (x) => p.push(x) }); await Promise.all(p); return shown[shown.length - 1]; };
 const looks = {};

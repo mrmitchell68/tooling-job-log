@@ -20,6 +20,13 @@ tests/                 Playwright end-to-end tests (test.py, test_refsheet.py, t
 All URLs are relative, so it runs from any path: `https://<user>.github.io/<repo>/`, a subfolder, or localhost.
 
 
+## What's new in 2.12.0 — Crew inbox: Load from Drive
+
+- **☁ Load from Drive** in the **Crew inbox**, beside **📥 Open a crew file**. It signs in to Google Drive (full Drive access, the same sign-in as copying crew photos to DCT / Spec Photos), finds **Tooling Job Log Backup** and then **Tooling Job Log Crew Bundles** inside it by name, and lists the .json crew bundles there, newest first, with date and size.
+- Tapping a bundle downloads it from Drive (a progress bar shows for big files, around 17 MB) and opens it through the same check and review as a file picked with **Open a crew file**. Nothing has to be downloaded to the phone first. Nothing in Drive is changed or deleted.
+- Clear messages when Google sign-in is cancelled, a folder isn't found, the folder is empty, or the file isn't a crew file. **Open a crew file** works as before.
+- The daily backup's drive.file access can't see files another app put in Drive, which is why this uses full Drive access.
+
 ## What's new in 2.11.2 — Mold Settings match the sample sheets, and Check sheet rows
 
 The sample information sheets (TMC.pdf / Yizumi.pdf in Drive) show which fields belong in Mold Settings; their numbers are only examples. Only those fields are filled in.

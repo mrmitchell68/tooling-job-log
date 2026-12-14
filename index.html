@@ -940,7 +940,7 @@ body.crew-mode .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.11.3";
+var APP_VERSION = "2.12.0";
 // v2.9.9: the same code also runs the crew viewer (./crew/), view-only. CREW is set by crew/index.html before this script runs.
 var CREW = window.TJL_CREW===true;
 var ASSET = (typeof window.__TJL_ASSET_BASE==="string")? window.__TJL_ASSET_BASE : "";   // "../" in the crew viewer
@@ -11699,7 +11699,7 @@ function viewCrewIn(){
   h+='<div class="card"><div class="card-bd"><p style="margin:0 0 8px">From a crew file: the crew taps <b>Send to Allen</b> in the crew app and sends you the file. This screen does not find downloads by itself.</p>'+
     '<p style="margin:0 0 8px"><b>Tap Open a crew file and pick it from Downloads.</b> If it’s in Drive, email or Messages, download it first, then pick it from Downloads.</p>'+
     '<p class="faint" style="margin:0 0 8px">Each job is matched to yours by tooling number, part number (leading zeros don’t matter) and description — or you start a new job. You see every value before it goes in.</p>'+
-    '<button class="btn primary" data-act="ciPick">📥 Open a crew file</button><p class="faint" style="margin:8px 0 0">Empty boxes fill in by themselves. If your job already has a different value you choose; it keeps yours unless you pick the crew’s. Nothing is deleted. Back up first if you’re unsure.</p></div></div>';
+    '<div class="btnrow"><button class="btn primary" data-act="ciPick">📥 Open a crew file</button><button class="btn ghost" data-act="cbdLoad" id="cbdLoadBtn">☁ Load from Drive</button></div><p class="faint" style="margin:6px 0 0">Load from Drive shows the crew bundles saved in <b>Tooling Job Log Backup / Tooling Job Log Crew Bundles</b> in your Google Drive.</p><p class="faint" style="margin:8px 0 0">Empty boxes fill in by themselves. If your job already has a different value you choose; it keeps yours unless you pick the crew’s. Nothing is deleted. Back up first if you’re unsure.</p></div></div>';
   if(!CI.items.length) h+='<div class="empty"><div style="font-size:34px">📭</div>Nothing waiting. Tap Open a crew file and pick it from Downloads.</div>';
   CI.items.forEach(function(it, i){ var cj=it.cj, rows=ciPlan(it), todo=rows.filter(function(r){ return r.st!=="same" && r.st!=="done"; }), lo=rows.filter(function(r){ return r.lo && r.st!=="same" && r.st!=="done"; }).length, cf=rows.filter(function(r){ return r.st==="conflict"; }).length;
     var tj=it.target==="new"? null : getJob(it.target), m=ciMatches(cj)[0];
@@ -11743,6 +11743,115 @@ function ciOpenFile(file){
     .catch(function(e){ setBusy(null); showToast((e && e.message) || "Couldn’t open that file.", {err:true}); });
 }
 ACT.ciPick = function(){ $("inCrew").click(); };
+
+/* ---------- v2.12.0 Crew inbox: Load from Drive ----------
+   "Load from Drive" lists the crew bundles in Drive folder "Tooling Job Log Backup" / "Tooling Job Log Crew Bundles" (both found BY NAME, never by a saved id).
+   Tapping a bundle downloads it and hands it to ciOpenFile(), the same function the #inCrew file picker uses, so review and import behave exactly the same.
+   Drive access: the full Drive scope (DRIVE_SCOPE_FULL) through drvToken(), the same sign-in as the crew-photo copy. drive.file (used by the daily backup and
+   Restore from Drive) only sees files this app made, and these bundles are put in Drive by another app.
+   Read only: nothing in Drive is changed, renamed, moved or deleted. */
+var CBD = {tok:null, files:[], busy:false};
+var CBD_ROOT = "Tooling Job Log Backup", CBD_FOLDER = "Tooling Job Log Crew Bundles", CBD_MIME_FOLDER = "application/vnd.google-apps.folder";
+function cbdErr(msg, kind){ var e=new Error(msg); e.cbd=kind||""; return e; }
+function cbdToken(){
+  // a full-Drive sign-in already in memory is reused; otherwise ask (inside the tap, so the Google window can open)
+  if(DRV.tok && Date.now()<DRV.exp) return Promise.resolve(DRV.tok);
+  var t=scanDriveToken(DRIVE_SCOPE_FULL); if(t) return Promise.resolve(t);
+  if(!drvOn()) return Promise.reject(cbdErr("Loading from Drive needs the one-time Google setup first. Use Open a crew file for now.", "signin"));
+  return requestDriveToken(DRIVE_SCOPE_FULL).then(function(tok){ DRV.tok=tok; DRV.exp=Date.now()+50*60000; return tok; }, function(e){
+    if(e && e.cancelled) throw cbdErr("Not signed in to Google Drive. Tap Load from Drive again and choose your Google account (allow Drive access if Google asks).", "signin");
+    throw cbdErr("Couldn’t sign in to Google Drive: "+((e && e.message)||e)+". Check your connection and try again.", "signin");
+  });
+}
+function cbdFetch(tok, url){
+  var ctl=window.AbortController? new AbortController() : null, to=null;
+  var opt={headers:{Authorization:"Bearer "+tok}}; if(ctl){ opt.signal=ctl.signal; to=setTimeout(function(){ ctl.abort(); }, window.__tjlDrvTimeoutMs||120000); }
+  return fetch(url, opt).then(function(r){
+    if(to) clearTimeout(to);
+    if(r.status===401){ DRV.tok=null; delete scanDriveSessions[DRIVE_SCOPE_FULL]; throw cbdErr("Your Google sign-in ran out. Tap Load from Drive again to sign in.", "signin"); }
+    if(!r.ok) return r.text().then(function(t){
+      if(r.status===403 && /not been used|disabled|accessNotConfigured/i.test(t)) throw cbdErr("Google Drive isn’t switched on for this app’s Google project yet (Drive API).");
+      if(r.status===403) throw cbdErr("Google Drive said no (403). Make sure you signed in with the Google account that has “"+CBD_ROOT+"”, and allowed Drive access.");
+      if(r.status===404) throw cbdErr("That file is no longer in Google Drive. Tap Load from Drive again to refresh the list.");
+      throw cbdErr("Google Drive error "+r.status+". Try again.");
+    });
+    return r;
+  }, function(e){ if(to) clearTimeout(to); if(e && e.cbd) throw e; throw cbdErr(e && e.name==="AbortError"? "Google Drive took too long (slow or no signal). Try again." : "Couldn’t reach Google Drive. Check your connection and try again.", "net"); });
+}
+function cbdList(tok, q, fields){
+  var out=[];
+  function page(pt){ return cbdFetch(tok, "https://www.googleapis.com/drive/v3/files?q="+encodeURIComponent(q)+"&fields="+encodeURIComponent("nextPageToken,files("+(fields||"id,name")+")")+"&pageSize=1000&spaces=drive"+(pt? "&pageToken="+encodeURIComponent(pt) : "")).then(function(r){ return r.json(); }).then(function(j){
+    out=out.concat(j.files||[]); return j.nextPageToken? page(j.nextPageToken) : out; }); }
+  return page("");
+}
+function cbdOldest(list){ return list.slice().sort(function(a,b){ return String(a.createdTime||"")<String(b.createdTime||"")? -1 : 1; })[0] || null; }
+function cbdFindFolder(tok){
+  return cbdList(tok, "mimeType='"+CBD_MIME_FOLDER+"' and name="+drvQ(CBD_ROOT)+" and trashed=false", "id,name,createdTime").then(function(roots){
+    var root=cbdOldest(roots);
+    if(!root) throw cbdErr("Couldn’t find the “"+CBD_ROOT+"” folder in this Google account. Sign in with the Google account that has your backups.", "nofolder");
+    return cbdList(tok, "mimeType='"+CBD_MIME_FOLDER+"' and name="+drvQ(CBD_FOLDER)+" and "+drvQ(root.id)+" in parents and trashed=false", "id,name,createdTime");
+  }).then(function(subs){
+    var f=cbdOldest(subs);
+    if(!f) throw cbdErr("Couldn’t find the “"+CBD_FOLDER+"” folder inside “"+CBD_ROOT+"”. Crew bundles saved there will show up here.", "nofolder");
+    return f;
+  });
+}
+function cbdIsBundle(f){ return /\.json$/i.test(String(f && f.name||"")) || String(f && f.mimeType||"")==="application/json"; }
+function cbdWhen(f){ return String(f.modifiedTime || f.createdTime || ""); }
+function cbdDateText(f){ var d=new Date(cbdWhen(f)); if(isNaN(d)) return ""; return d.toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})+", "+d.toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"}); }
+function cbdListHtml(){
+  var L=CBD.files;
+  if(!L.length) return '<p style="margin-top:0">The “'+esc(CBD_FOLDER)+'” folder in Drive has no crew bundles (.json files) in it yet.</p>';
+  return '<p style="margin-top:0">Newest first. Tap a bundle to open it here for review, the same as Open a crew file. Nothing in Drive is changed.</p>'+
+    L.map(function(f,i){ return '<button class="btn '+(i? 'ghost':'primary')+' block" data-act="cbdPick" data-i="'+i+'" style="margin-top:8px;flex-direction:column;gap:2px;min-height:56px;border-radius:14px;padding:8px 14px"><span style="word-break:break-all">'+esc(f.name)+'</span><small style="font-weight:600;font-size:12.5px;opacity:.85">'+esc([cbdDateText(f), f.size? fmtBytes(+f.size) : ""].filter(Boolean).join(" · "))+'</small></button>'; }).join("");
+}
+function cbdShowList(){
+  openModal({type:"info", title:"Crew bundles in Drive", okLabel:"Close", html:cbdListHtml()});
+}
+ACT.cbdLoad = function(){
+  if(CBD.busy) return;
+  CBD.busy=true; setBusy("Looking in Google Drive…");
+  var tokP=cbdToken();   // called straight from the tap
+  tokP.then(function(tok){ CBD.tok=tok; setBusy("Looking for crew bundles in Drive…"); return cbdFindFolder(tok); }).then(function(folder){
+    return cbdList(CBD.tok, drvQ(folder.id)+" in parents and trashed=false", "id,name,size,mimeType,createdTime,modifiedTime");
+  }).then(function(files){
+    CBD.busy=false; setBusy(null);
+    CBD.files=files.filter(cbdIsBundle).sort(function(a,b){ return cbdWhen(a)<cbdWhen(b)? 1 : cbdWhen(a)>cbdWhen(b)? -1 : 0; });
+    cbdShowList();
+    if(!CBD.files.length) showToast("No crew bundles in Drive yet.", {err:true});
+  }).catch(function(e){
+    CBD.busy=false; setBusy(null);
+    showToast((e && e.message) || "Couldn’t load crew bundles from Drive.", {err:true, ms:7000});
+  });
+};
+function cbdDownload(tok, f, onPct){
+  return cbdFetch(tok, "https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(f.id)+"?alt=media").then(function(r){
+    var total=+(r.headers.get("Content-Length") || f.size || 0);
+    if(!r.body || !r.body.getReader) return r.blob();
+    var reader=r.body.getReader(), chunks=[], got=0;
+    function pump(){ return reader.read().then(function(x){ if(x.done) return new Blob(chunks, {type:"application/json"}); chunks.push(x.value); got+=x.value.length; if(onPct) onPct(got, total); return pump(); }); }
+    return pump();
+  });
+}
+ACT.cbdPick = function(t){
+  var i=+t.getAttribute("data-i"), f=CBD.files[i]; if(!f || CBD.busy) return;
+  closeModal(); CBD.busy=true;
+  var mb=f.size? " ("+fmtBytes(+f.size)+")" : "";
+  setBusy("Loading "+f.name+mb+" from Drive…", {pct:0});
+  var tokP=(CBD.tok && DRV.tok===CBD.tok && Date.now()<DRV.exp)? Promise.resolve(CBD.tok) : cbdToken();
+  tokP.then(function(tok){ CBD.tok=tok; return cbdDownload(tok, f, function(got, total){
+      var pct=total? Math.min(99, Math.round(got*100/total)) : 0;
+      setBusy("Loading "+f.name+" from Drive… "+fmtBytes(got)+(total? " of "+fmtBytes(total) : ""), {pct:pct});
+    }); }).then(function(blob){
+    CBD.busy=false;
+    var file;
+    try{ file=new File([blob], f.name, {type:"application/json"}); }catch(e){ file=blob; try{ file.name=f.name; }catch(e2){} if(!file.text) file.text=function(){ return blob.text? blob.text() : new Response(blob).text(); }; }
+    ciOpenFile(file);   // exactly the path the #inCrew file input uses (it checks the file and shows its own messages)
+  }).catch(function(e){
+    CBD.busy=false; setBusy(null);
+    showToast("Couldn’t load that bundle: "+((e && e.message)||e), {err:true, ms:7000});
+  });
+};
 ACT.ciDrop = function(t){ var i=+t.getAttribute("data-i"), it=CI.items[i]; if(it && it.src==="firebase" && !it.done){ openModal({type:"ciReject", i:i}); return; } CI.items.splice(i, 1); render(); };
 ACT.ciTarget = function(t){ var it=CI.items[+state.route.sub]; if(!it) return; it.target=t.getAttribute("data-t"); it.dec={}; render(); };
 ACT.ciDec = function(t){ var it=CI.items[+state.route.sub]; if(!it) return; var k=t.getAttribute("data-k"), r=ciPlan(it).filter(function(x){ return x.id===k; })[0]; if(!r) return;
