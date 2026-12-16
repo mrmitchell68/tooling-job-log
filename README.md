@@ -20,6 +20,16 @@ tests/                 Playwright end-to-end tests (test.py, test_refsheet.py, t
 All URLs are relative, so it runs from any path: `https://<user>.github.io/<repo>/`, a subfolder, or localhost.
 
 
+## What's new in 2.13.0 — Inserts
+
+- **🔩 Inserts** (new button on the Jobs screen) is a list of its own, kept apart from the mold jobs. Each insert has **Part number, Part name, Tooling (mold #), Customer**, optional **Qty on hand, Stored at** and **Notes**, and a **Photo gallery** (take photo, gallery, Drive / Files; tap a photo to view, caption, reorder or delete it, with Undo).
+- Pick the mold # from the list of your jobs: the insert links to that job and fills in its customer if the box is empty. A mold # with no job is fine too.
+- Each mold job shows a **🔩 Inserts** card with the inserts for that mold and **＋ Add insert for this mold**. Inserts never change a job's sheet, PDF or crew sharing.
+- **📄 Insert sheet PDF**: its own layout (not the mold reference sheet). Letter size, branded header, details and notes, then the photos; up to 4 photos fit on page 1 and more continue on extra pages. **📄 PDF of all** on the Inserts list makes one PDF with each insert starting on a new page (or only the ones the search shows).
+- Saved on the phone (`tjl2.inserts`, with a second copy in the larger store), and included in **Share/Download backup**, **Import**, the **automatic Drive backup** and **Restore from Drive**. Insert photos are never removed by the photo clean-ups.
+- Inserts are not shared with the crew apps yet.
+- New check: `node tools/check-inserts.cjs` (needs Playwright; runs in the GitHub workflow).
+
 ## What's new in 2.12.0 — Crew inbox: Load from Drive
 
 - **☁ Load from Drive** in the **Crew inbox**, beside **📥 Open a crew file**. It signs in to Google Drive (full Drive access, the same sign-in as copying crew photos to DCT / Spec Photos), finds **Tooling Job Log Backup** and then **Tooling Job Log Crew Bundles** inside it by name, and lists the .json crew bundles there, newest first, with date and size.
