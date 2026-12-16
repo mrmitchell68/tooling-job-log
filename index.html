@@ -940,7 +940,7 @@ body.crew-mode .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.12.0";
+var APP_VERSION = "2.13.0";
 // v2.9.9: the same code also runs the crew viewer (./crew/), view-only. CREW is set by crew/index.html before this script runs.
 var CREW = window.TJL_CREW===true;
 var ASSET = (typeof window.__TJL_ASSET_BASE==="string")? window.__TJL_ASSET_BASE : "";   // "../" in the crew viewer
@@ -1029,7 +1029,7 @@ var NUMERIC_UNITS = {"°F":1,"°C":1,"psi":1,"bar":1,"MPa":1,"s":1,"min":1,"hr":
 var DAY = 86400000;
 
 var state = {
-  route:{view:"list"}, jobs:[], templates:[], meta:{},
+  route:{view:"list"}, jobs:[], templates:[], inserts:[], meta:{},
   search:"", fStatus:"all", fPress:"all", sort:"recent",
   modal:null, editSec:{}, toast:null, busy:null, scanCancelled:false,
   photoQueue:[], pendingDelete:null, swUpdate:null, arrUndo:[], arrFrom:null, arrPushed:false, arrFlash:null, cleanOffer:null, batchCancel:false
@@ -5643,6 +5643,7 @@ function parseRoute(){
   if(p[0]==="templates") return {view:"templates"};
   if(p[0]==="settings") return {view:"settings"};
   if(p[0]==="crew-inbox" && !CREW) return {view:"crewin", sub:p[1]||""};   // v2.9.16
+  if(p[0]==="inserts" && !CREW) return p[1]? {view:"insert", ins:decodeURIComponent(p[1])} : {view:"inserts"};   // v2.13.0
   if(CREW && (p[0]==="jobs" || p[0]==="account")) return {view:p[0]};
   if(p[0]==="new") return {view:"list", openNew:true};
   return {view:"list"};
@@ -5659,6 +5660,8 @@ function onRoute(){
   if(state.route.view==="setup" && r.view!=="setup") releaseWake();
   if(CE) ceClose(false, true); // navigating away (e.g. Android back) discards an open clean-up
   if(state.route.view==="arrange" && (r.view!=="arrange" || r.id!==state.route.id)) arrLeave();
+  if(!CREW) insLeave(state.route, r);   // v2.13.0
+  if(r.view==="inserts") state.insBack=null;
   psClose(state.modal); state.route = r; state.modal=null; state.editSec={};
   if(r.id && !getJob(r.id) && (!CREW || crew.jobsLoaded)){ state.route={view:"list"}; history.replaceState(null,"","#/"); }
   if(r.view==="tplms" && !state.templates.some(function(t){ return t.id===r.tid; })){ state.route={view:"templates"}; history.replaceState(null,"","#/templates"); }
@@ -5679,7 +5682,7 @@ function render(){
   document.body.classList.toggle("setup", v==="setup");
   if(CREW) html=crewView(); else
   if(v==="detail") html=viewDetail(); else if(v==="setup") html=viewSetup(); else if(v==="log") html=viewLog(); else if(v==="slog") html=viewSlog(); else if(v==="drawings") html=viewDrawings(); else if(v==="photos") html=viewSpSec();
-  else if(v==="print") html=viewPrint(); else if(v==="arrange") html=viewArrange(); else if(v==="templates") html=viewTemplates(); else if(v==="tplms") html=viewTplMs(); else if(v==="settings") html=viewSettings(); else if(v==="crewin") html=viewCrewIn();
+  else if(v==="print") html=viewPrint(); else if(v==="arrange") html=viewArrange(); else if(v==="templates") html=viewTemplates(); else if(v==="tplms") html=viewTplMs(); else if(v==="settings") html=viewSettings(); else if(v==="crewin") html=viewCrewIn(); else if(v==="inserts") html=viewInserts(); else if(v==="insert") html=viewInsert();
   else html=viewList();
   $("app").innerHTML = html;
   $("app").querySelectorAll("textarea[data-auto]").forEach(autosize);
@@ -5763,7 +5766,7 @@ function backupDue(){
   return days>=14 ? days : 0;
 }
 function viewList(){
-  var right = (CREW? '' : '<button class="iconbtn" data-act="go" data-hash="#/crew-inbox" aria-label="Crew inbox" title="Crew inbox">📥'+(CI.items.filter(function(x){ return !x.done; }).length? '<span class="ci-dot"></span>' : '')+'</button>')+'<button class="iconbtn" data-act="go" data-hash="#/templates" aria-label="Templates" title="Templates">📑</button>'+
+  var right = (CREW? '' : '<button class="iconbtn" data-act="go" data-hash="#/crew-inbox" aria-label="Crew inbox" title="Crew inbox">📥'+(CI.items.filter(function(x){ return !x.done; }).length? '<span class="ci-dot"></span>' : '')+'</button>')+(CREW? '' : '<button class="iconbtn" data-act="go" data-hash="#/inserts" aria-label="Inserts" title="Inserts">🔩</button>')+'<button class="iconbtn" data-act="go" data-hash="#/templates" aria-label="Templates" title="Templates">📑</button>'+
               '<button class="iconbtn" data-act="go" data-hash="#/settings" aria-label="Backup & settings" title="Backup & settings">⚙️</button>';
   var h = '<div class="topbar no-print"><div class="tb-row"><div class="brand"><div class="eyebrow">Shop floor · v2</div><div class="title">Tooling Job Log</div></div>'+right+'</div>';
   h += '<div class="search"><span class="mag">🔍</span><input id="searchInput" type="search" enterkeyhint="search" autocomplete="off" placeholder="Tool #, customer, part, material, machine…" value="'+esc(state.search)+'">'+(state.search?'<button class="clr" data-act="clearSearch" aria-label="Clear">✕</button>':'')+'</div>';
@@ -5829,6 +5832,7 @@ function viewDetail(){
   h += drvCardHtml(j);
   h += spCardHtml(j);
   h += dwSecHtml(j);
+  h += insJobCardHtml(j);   // v2.13.0
   h += '<div class="btnrow" style="margin-top:14px"><button class="btn ghost" data-act="addSection">＋ Add section</button><button class="btn ghost" data-act="saveTemplate">📑 Save as template</button></div>';
   h += '<p class="hint">Saved automatically on this phone · '+esc(shortId(j))+' · updated '+esc(ago(j.updatedAt))+'</p>';
   h += '<div class="bottombar no-print">'+
@@ -6471,7 +6475,7 @@ function viewSettings(){
   h += crewCardHtml();
   h += abkCardHtml();   // v2.10.0
   h += '<div class="card"><div class="sec-hd"><h2>Backup</h2></div><div class="card-bd">';
-  h += '<dl class="kvlist"><dt>Jobs</dt><dd>'+state.jobs.length+'</dd><dt>Templates</dt><dd>'+state.templates.length+'</dd><dt>Photos</dt><dd>'+photos+' ('+fmtBytes(bytes)+')</dd>'+(origN? '<dt>Kept originals</dt><dd>'+origN+' ('+fmtBytes(origB)+') <small class="faint">for Revert</small></dd>' : '')+'<dt>Last backup</dt><dd style="color:'+(lb && Date.now()-new Date(lb)<14*DAY?'var(--good)':'var(--danger)')+'">'+(lb? esc(fmtDate(lb))+' ('+esc(ago(lb))+')' : 'Never')+'</dd><dt>Storage</dt><dd id="storageInfo">…</dd></dl><div class="sp"></div>';
+  h += '<dl class="kvlist"><dt>Jobs</dt><dd>'+state.jobs.length+'</dd><dt>Templates</dt><dd>'+state.templates.length+'</dd><dt>Inserts</dt><dd>'+insAll().length+'</dd><dt>Photos</dt><dd>'+photos+' ('+fmtBytes(bytes)+')</dd>'+(origN? '<dt>Kept originals</dt><dd>'+origN+' ('+fmtBytes(origB)+') <small class="faint">for Revert</small></dd>' : '')+'<dt>Last backup</dt><dd style="color:'+(lb && Date.now()-new Date(lb)<14*DAY?'var(--good)':'var(--danger)')+'">'+(lb? esc(fmtDate(lb))+' ('+esc(ago(lb))+')' : 'Never')+'</dd><dt>Storage</dt><dd id="storageInfo">…</dd></dl><div class="sp"></div>';
   h += '<div class="menu"><button data-act="backupShare"><span class="ic">📤</span><span>Share backup file<small>Send to Google Drive, Gmail, etc. (jobs + photos, one .json)</small></span></button>';
   h += '<button data-act="backupDownload"><span class="ic">💾</span><span>Download backup file<small>Saves to your Downloads folder</small></span></button>';
   h += '<button data-act="photoRecoveryCheck"><span class="ic">🔎</span><span>Check photo storage<small>Read-only count of present and missing image records</small></span></button>';
@@ -6709,6 +6713,11 @@ function renderModal(){
     h = ceBatchHtml(j, m);
   } else if(m.type==="arrPhoto" || m.type==="arrMoveTo" || m.type==="arrReplace"){
     h = arrModalHtml(j, m); if(h==null){ state.modal=null; return renderModal(); }
+  } else if(m.type==="insViewer"){   // v2.13.0
+    var ivh=insViewerHtml(m); if(ivh==null){ state.modal=null; return renderModal(); }
+    root.innerHTML=ivh; hydratePhotos(root); bindSwipe(); return;
+  } else if(m.type==="insCaption"){
+    h = insCaptionHtml(m); if(h==null){ state.modal=null; return renderModal(); }
   } else if(m.type==="viewer"){
     var p = (j.photos||[])[m.i];
     if(!p){ state.modal=null; return renderModal(); }
@@ -6762,7 +6771,7 @@ function renderModal(){
   }
   root.innerHTML = sheet(h);
   hydratePhotos(root);
-  var f = root.querySelector("#pasteBox, #nfLabel, #nsTitle, #nfTool, #spName, #spCap, #spOther");
+  var f = root.querySelector("#pasteBox, #nfLabel, #nsTitle, #nfTool, #spName, #spCap, #spOther, #insCapInp");
   if(f) setTimeout(function(){ f.focus(); }, 60);
 }
 function operators(){ var o={}; if(state.meta.operator) o[state.meta.operator]=1; state.jobs.forEach(function(j){ (j.runLog||[]).forEach(function(e){ if(e.operator) o[e.operator]=1; }); }); return Object.keys(o); }
@@ -6786,7 +6795,7 @@ function bindSwipe(){
   el.addEventListener("touchend", function(e){ if(x0==null) return; var dx=e.changedTouches[0].clientX-x0; x0=null; if(Math.abs(dx)>60) navPhoto(dx<0?1:-1); }, {passive:true});
 }
 function vwNav(j, m){ if(m.ids){ var cur=j.photos[m.i], pos=cur? m.ids.indexOf(cur.id) : -1; return {pos:pos<0?0:pos, total:m.ids.length}; } return {pos:m.i, total:j.photos.length}; }
-function navPhoto(d){ var j=curJob(); if(!j||!state.modal) return;
+function navPhoto(d){ if(state.modal && state.modal.type==="insViewer"){ insNav(d); return; } var j=curJob(); if(!j||!state.modal) return;
   if(state.modal.ids){ var vn=vwNav(j, state.modal), np=vn.pos+d; if(np<0||np>=state.modal.ids.length) return; var k=j.photos.findIndex(function(p){ return p.id===state.modal.ids[np]; }); if(k<0) return; state.modal.i=k; renderModal(); return; }
   var i=state.modal.i+d; if(i<0||i>=j.photos.length) return; state.modal.i=i; renderModal(); }
 
@@ -8140,6 +8149,7 @@ ACT.spCapSave = function(){
 };
 ACT.spCapCancel = function(){ nextPhotoLabel(); };
 function addPhotos(files){
+  if(state.route.view==="insert"){ insAddPhotos(files); return; }   // v2.13.0
   var j=curJob(); if(!j || !files.length) return;
   var list=Array.prototype.slice.call(files), ids=[], addCat=(state.addCat && state.addCat.jobId===j.id && SP_IDS[state.addCat.cat])? state.addCat.cat : ""; state.addCat=null;
   setBusy("Compressing "+list.length+" photo"+(list.length>1?"s":"")+"…");
@@ -8222,6 +8232,7 @@ function arrUndo(){
 }
 function photoReferenced(id){
   var hit=function(q){ return q.id===id || q.origId===id; };
+  if(insAll().some(function(x){ return x.photos.some(hit); })) return true;   // v2.13.0 insert photos
   if(state.jobs.some(function(j){ return (j.photos||[]).some(hit) || (j.scanFiles||[]).some(function(s){ return s && s.id===id; }) || slThumbIds(j).indexOf(id)>=0 || dwBlobIds(j).indexOf(id)>=0; })) return true;
   if(state.pendingDelete && ((state.pendingDelete.job.photos||[]).some(hit) || (state.pendingDelete.job.scanFiles||[]).some(function(s){ return s && s.id===id; }))) return true;
   if(state.modal && (state.modal.scanFiles||[]).some(function(s){ return s && s.id===id; })) return true;
@@ -8644,10 +8655,12 @@ ACT.exportJob = function(){ var j=curJob(); closeModal(); buildBackup([j], false
 /* backup */
 function buildBackup(jobs, full){
   var photos={}, ids=[]; jobs.forEach(function(j){ (j.photos||[]).forEach(function(p){ ids=ids.concat(blobIdsOf(p)); }); ids=ids.concat(slThumbIds(j), dwBlobIds(j)); });   // v2.9.7: + settings-log photos · v2.9.8: + mold drawing pages
+  if(full) ids=ids.concat(insBlobIds());   // v2.13.0: insert photos
   setBusy("Packing "+ids.length+" photo(s)…");
   return ids.reduce(function(p,id){ return p.then(function(){ return getPhoto(id).then(function(b){ if(b) return blobToDataUrl(b).then(function(u){ photos[id]=u; }); }); }); }, Promise.resolve()).then(function(){
     setBusy(null);
     var o = {app:"tooling-job-log", format:2, schema:SCHEMA, kind: full?"full":"jobs", exportedAt:nowIso(), jobs:clone(jobs), templates: full? clone(state.templates) : [], photos:photos};
+    if(full) o.inserts = clone(insAll());   // v2.13.0
     if(full && state.meta.brand) o.brand = clone(state.meta.brand);
     if(full && (state.meta.photoCats||[]).length) o.photoCats = clone(state.meta.photoCats);   // v2.9.24: saved Setup photo categories
     return o;
@@ -8820,11 +8833,11 @@ function importFile(file){
   }).then(function(r){
     if(r && r.crew!=null){ setBusy(null); go("#/crew-inbox"); showToast("That’s a crew file — it’s in the Crew inbox to review"); return; }
     setBusy(null); render(); askPersist();
-    openModal({type:"info", title:"Import complete", html:'<dl class="kvlist"><dt>New jobs added</dt><dd>'+r.added+'</dd><dt>Jobs updated (newer copy)</dt><dd>'+r.updated+'</dd><dt>Skipped (yours is newer/same)</dt><dd>'+r.skipped+'</dd><dt>Templates added</dt><dd>'+r.tpl+'</dd><dt>Photos restored</dt><dd>'+r.photos+'</dd></dl>'});
+    openModal({type:"info", title:"Import complete", html:'<dl class="kvlist"><dt>New jobs added</dt><dd>'+r.added+'</dd><dt>Jobs updated (newer copy)</dt><dd>'+r.updated+'</dd><dt>Skipped (yours is newer/same)</dt><dd>'+r.skipped+'</dd><dt>Templates added</dt><dd>'+r.tpl+'</dd>'+(r.ins? '<dt>Inserts added or updated</dt><dd>'+r.ins+'</dd>' : '')+'<dt>Photos restored</dt><dd>'+r.photos+'</dd></dl>'});
   }).catch(function(e){ setBusy(null); showToast("Import failed: "+(e.message||e), {err:true}); });
 }
 function mergeBackup(o){
-  var r={added:0, updated:0, skipped:0, tpl:0, photos:0}, needPhotos=[];
+  var r={added:0, updated:0, skipped:0, tpl:0, photos:0, ins:0}, needPhotos=[];
   if(o.jobs.length){ // restoring onto a phone that only has the untouched sample data: drop the samples
     state.jobs.filter(function(j){ return j.example && !j._touched && !o.jobs.some(function(x){ return x.id===j.id; }); }).forEach(function(j){ (j.photos||[]).forEach(function(p){ blobIdsOf(p).forEach(delPhoto); }); });
     state.jobs = state.jobs.filter(function(j){ return !(j.example && !j._touched) || o.jobs.some(function(x){ return x.id===j.id; }); });
@@ -8839,6 +8852,12 @@ function mergeBackup(o){
     else r.skipped++;
   });
   (o.templates||[]).forEach(function(t){ if(t && t.id && !state.templates.some(function(x){ return x.id===t.id; })){ state.templates.push(t); r.tpl++; } });
+  (Array.isArray(o.inserts)? o.inserts : []).forEach(function(inc){   // v2.13.0: an insert on the phone is only replaced by a newer copy
+    if(!inc || !inc.id) return; inc=insNorm(inc); var ex=getIns(inc.id);
+    if(!ex){ insAll().push(inc); r.ins++; needPhotos=needPhotos.concat(inc.photos); }
+    else if((inc.updatedAt||"") > (ex.updatedAt||"")){ state.inserts[state.inserts.indexOf(ex)]=inc; r.ins++; needPhotos=needPhotos.concat(inc.photos); }
+  });
+  if(r.ins) saveInserts();
   if(o.brand && typeof o.brand==="object" && !(state.meta.brand && Object.keys(state.meta.brand).length)){ state.meta.brand=o.brand; saveMeta(); }
   if(Array.isArray(o.photoCats)){ var have=spCleanList(state.meta.photoCats, true), add=spCleanList(o.photoCats, true).filter(function(c){ return !have.some(function(h){ return h.id===c.id; }); });
     if(add.length){ state.meta.photoCats=have.concat(add).slice(0, SP_MAXCUSTOM); spRegister(state.meta.photoCats); saveMeta(); } }   // v2.9.24: bring back the saved Setup photo categories (nothing you already have is changed)
@@ -12316,6 +12335,7 @@ document.addEventListener("keydown", function(e){
   if(e.key==="Escape" && state.modal){ closeModal(); return; }
   if(e.key==="Escape" && CE){ ACT.ceCancel(); return; }
   var t=e.target;
+  if(e.key==="Enter" && t.classList && t.classList.contains("inscard")){ ACT.insOpen(t); return; }
   if(e.key==="Enter" && t.classList && t.classList.contains("jobcard")){ ACT.openJob(t); return; }
   if((e.key==="Enter"||e.key===" ") && t.classList && t.classList.contains("arr-cell") && t.hasAttribute("data-id")){ e.preventDefault(); ACT.arrTap(t); return; }
   if(e.key==="Enter" && t.hasAttribute && t.hasAttribute("data-fval")){
@@ -12335,6 +12355,8 @@ document.addEventListener("input", function(e){
   if(t.hasAttribute && t.hasAttribute("data-ce")){ if(t.type!=="checkbox") ceInput(t, false); return; }
   if(t.hasAttribute && t.hasAttribute("data-dwnote")){ var dn=j && dwFind(j, t.getAttribute("data-dwnote")); autosize(t); if(dn){ var dv=String(t.value||""); if(dv.trim()) dn.notes=dv.slice(0,2000); else delete dn.notes; touch(j); saveJobsSoon(); } return; }
   if(t.hasAttribute && t.hasAttribute("data-pdfname")){ if(!j) return; autosize(t); pdfNameStore(j, printLayout(), t.value); saveJobsSoon(); pdfNameRefresh(j, printLayout(), false); return; }
+  if(t.hasAttribute && t.hasAttribute("data-insf")){ insOnInput(t); return; }   // v2.13.0
+  if(t.id==="insSearch"){ state.insSearch=t.value; $("insList").innerHTML=insListHtml(); hydratePhotos($("insList")); return; }
   if(t.id==="searchInput"){ state.search=t.value; $("jobList").innerHTML=jobListHtml(filteredJobs()); hydratePhotos($("jobList")); return; }
   if(t.hasAttribute && (t.hasAttribute("data-rbv") || t.hasAttribute("data-rbt"))){ rbReviewInput(t); return; }
   if(t.hasAttribute && (t.hasAttribute("data-msrv") || t.hasAttribute("data-msrcorev"))){ msReviewInput(t); return; }
@@ -12380,6 +12402,7 @@ document.addEventListener("change", function(e){
     if(!/^sk-ant-/.test(nk)){ showToast("That doesn’t look like an Anthropic key (it starts with sk-ant-)", {err:true}); return; }
     showToast(aiSetKey(nk)? "Key saved on this phone" : "Couldn't save the key", {err:!aiKey()}); render(); return; }
   if(t.hasAttribute("data-abk-on")){ abkSetOn(t.checked); return; }   // v2.10.0
+  if(t.hasAttribute("data-insf")){ saveInserts(); return; }   // v2.13.0: write at once when a field is left
   if(t.hasAttribute("data-meta-bool")){ var mk=t.getAttribute("data-meta-bool"); state.meta[mk]=t.checked; saveMeta();
     if(mk==="docAuto") showToast(t.checked? "Every scan will be uploaded to Drive: "+DOC_DEST+" as a PDF" : "Scans won’t upload by themselves. Use Upload PDF to Drive.");
     else if(mk==="phoneCopy") showToast(t.checked? "Each scan will be saved to "+(albumName()||PHONE_ALBUM) : "Scans won’t be saved to the folder by themselves");
@@ -12466,6 +12489,7 @@ function abkBlobIds(jobs){
     (j.scanFiles||[]).forEach(function(s){ if(s) add(s.id); });
     slThumbIds(j).forEach(add); dwBlobIds(j).forEach(add);
   });
+  insBlobIds().forEach(add);   // v2.13.0 insert photos
   return out;
 }
 function abkJobs(){ return state.jobs.filter(function(j){ return !j.example || j._touched; }); }   // untouched sample jobs are never sent
@@ -12548,20 +12572,20 @@ function abkRefresh(){
 function abkRun(interactive){
   if(ABK.run) return ABK.run;
   if(CREW || !drvOn()) return Promise.resolve(null);
-  if(!abkRealJobs()){ if(interactive) showToast("Nothing to back up yet: this phone only has the sample jobs. On a new phone, use Restore from Drive."); return Promise.resolve(null); }
+  if(!abkRealJobs() && !insAll().length){ if(interactive) showToast("Nothing to back up yet: this phone only has the sample jobs. On a new phone, use Restore from Drive."); return Promise.resolve(null); }
   var st={jobs:abkRealJobs(), total:0, up:0, missing:0, deferred:0, wrote:false};
   ABK.lastTry=Date.now();
   if(interactive) abkSay("Connecting to Google Drive…");
   ABK.run = abkToken(interactive).then(function(tok){
     abkSay("Checking the backup folder…"); abkRefresh();
     return abkFolders(tok, true).then(function(F){
-      var jobs=abkJobs(), core=JSON.stringify({jobs:jobs, templates:state.templates, brand:state.meta.brand||null, photoCats:state.meta.photoCats||null});
+      var jobs=abkJobs(), core=JSON.stringify({jobs:jobs, templates:state.templates, inserts:insAll(), brand:state.meta.brand||null, photoCats:state.meta.photoCats||null});
       var hash=abkHash(core), ids=abkBlobIds(jobs), m=abkM();
       st.total=ids.length;
       return abkList(tok, drvQ(F.root.id)+" in parents and trashed=false and mimeType='application/json'").then(function(files){
         if(m.hash===hash && m.file && files.some(function(f){ return f.id===m.file; })) return null;   // nothing changed since the copy that is still in Drive
         abkSay("Sending job details…");
-        var snap={app:"tooling-job-log", format:2, schema:SCHEMA, kind:"full", auto:true, appVersion:APP_VERSION, exportedAt:nowIso(), jobs:jobs, templates:state.templates, photos:{}, photoIds:ids};
+        var snap={app:"tooling-job-log", format:2, schema:SCHEMA, kind:"full", auto:true, appVersion:APP_VERSION, exportedAt:nowIso(), jobs:jobs, templates:state.templates, photos:{}, photoIds:ids, inserts:insAll()};
         if(state.meta.brand) snap.brand=state.meta.brand;
         if((state.meta.photoCats||[]).length) snap.photoCats=state.meta.photoCats;
         return abkUpload(tok, F.root.id, abkSnapName(), new Blob([JSON.stringify(snap)], {type:"application/json"}));
@@ -12712,11 +12736,294 @@ function abkRestoreApply(tok, F, o){
     var r=out.r;
     openModal({type:"info", title: err? "Restore stopped part-way" : "Restore complete", html:
       (err? '<p style="color:var(--danger)">'+esc((err && err.message)||String(err))+' The jobs are back; tap Restore from Drive again to fetch the rest of the pictures.</p>' : '')+
-      '<dl class="kvlist"><dt>New jobs added</dt><dd>'+r.added+'</dd><dt>Jobs updated (newer copy)</dt><dd>'+r.updated+'</dd><dt>Skipped (yours is newer/same)</dt><dd>'+r.skipped+'</dd><dt>Templates added</dt><dd>'+r.tpl+'</dd><dt>Pictures restored</dt><dd>'+out.got+'</dd>'+
+      '<dl class="kvlist"><dt>New jobs added</dt><dd>'+r.added+'</dd><dt>Jobs updated (newer copy)</dt><dd>'+r.updated+'</dd><dt>Skipped (yours is newer/same)</dt><dd>'+r.skipped+'</dd><dt>Templates added</dt><dd>'+r.tpl+'</dd>'+(r.ins? '<dt>Inserts added or updated</dt><dd>'+r.ins+'</dd>' : '')+'<dt>Pictures restored</dt><dd>'+out.got+'</dd>'+
       (out.absent? '<dt>Pictures not in the Drive backup</dt><dd>'+out.absent+'</dd>' : '')+(out.failed? '<dt>Pictures that failed to download</dt><dd>'+out.failed+'</dd>' : '')+'</dl>'+
       '<p class="faint" style="margin-bottom:0">Automatic Drive backup is now on for this phone.</p>'});
   });
   return ABK.run;
+}
+
+/* ---------- v2.13.0 Inserts: their own list, kept apart from the jobs ----------
+   state.inserts = [{id, partNumber, partName, toolNumber, jobId, customer, qty, location, notes, photos:[{id,label,addedAt,bytes,w,h}], createdAt, updatedAt}]
+   Saved in localStorage (tjl2.inserts, {at, list}) and copied to the larger store (kv "inserts"); the newer of the two wins at start-up.
+   Pictures go in the same photo store as job photos. Included in backup files, the Drive backup and both restores. Not shared with the crew. */
+var INS_KEY="tjl2.inserts", insSaveErr=false;
+function insAll(){ return state.inserts || (state.inserts=[]); }
+function getIns(id){ return insAll().find(function(x){ return x.id===id; }) || null; }
+function curIns(){ return state.route.view==="insert"? getIns(state.route.ins) : null; }
+var INS_FIELDS=["partNumber","partName","toolNumber","jobId","customer","qty","location","notes"];
+function insNorm(x){
+  x = x && typeof x==="object"? x : {};
+  var o={id:String(x.id||uid())}; INS_FIELDS.forEach(function(k){ o[k]= x[k]==null? "" : String(x[k]); });
+  o.photos=(Array.isArray(x.photos)? x.photos : []).filter(function(p){ return p && typeof p.id==="string" && p.id; });
+  o.createdAt=x.createdAt||nowIso(); o.updatedAt=x.updatedAt||o.createdAt; return o;
+}
+function insEmpty(x){ return !x.photos.length && !INS_FIELDS.some(function(k){ return k!=="jobId" && String(x[k]||"").trim(); }); }
+function saveInserts(){
+  if(CREW) return;
+  var at=nowIso(), list=insAll(), raw; try{ raw=JSON.stringify(list); }catch(e){ return; }
+  var lsOk=true; try{ localStorage.setItem(INS_KEY, JSON.stringify({at:at, list:list})); }catch(e){ lsOk=false; try{ localStorage.removeItem(INS_KEY); }catch(x){} }   // a full small store never keeps an old copy that would win at start-up
+  kvPut("inserts", {raw:raw, at:at, v:APP_VERSION}).then(function(){ insSaveErr=false; }, function(){ if(!lsOk && !insSaveErr){ insSaveErr=true; jobsSaveFail(); } });
+  abkKickSoon();
+}
+var saveInsertsSoon = debounce(saveInserts, 300);
+function insBoot(){
+  var rec=lsGet(INS_KEY, null), lsAt="";
+  state.inserts = rec && Array.isArray(rec.list)? rec.list.map(insNorm) : [];
+  if(rec && rec.at) lsAt=String(rec.at);
+  return kvGet("inserts").then(function(k){
+    if(!k || typeof k.raw!=="string" || !(String(k.at||"")>lsAt)) return;
+    var arr; try{ arr=JSON.parse(k.raw); }catch(e){ return; }
+    if(!Array.isArray(arr)) return;
+    state.inserts=arr.map(insNorm);
+    if(!state.modal && ["inserts","insert","detail"].indexOf(state.route.view)>=0) render();
+  }).catch(function(){});
+}
+function normTool(s){ return String(s||"").trim().toUpperCase().replace(/\s+/g,""); }
+function insJobByTool(tool){ var t=normTool(tool); if(!t) return null; return state.jobs.find(function(j){ return !j.example && normTool(j.toolNumber)===t; }) || state.jobs.find(function(j){ return normTool(j.toolNumber)===t; }) || null; }
+function insJob(x){ var j=x.jobId? getJob(x.jobId) : null; if(j && normTool(j.toolNumber)===normTool(x.toolNumber)) return j; return insJobByTool(x.toolNumber); }
+function insForJob(j){ var t=normTool(j.toolNumber); return insAll().filter(function(x){ return x.jobId===j.id || (t && normTool(x.toolNumber)===t); }); }
+function insBlobIds(){ var out=[]; insAll().forEach(function(x){ x.photos.forEach(function(p){ out=out.concat(blobIdsOf(p)); }); }); return out; }
+function insMatches(x, q){ if(!q) return true; q=q.toLowerCase(); return [x.partNumber, x.partName, x.toolNumber, x.customer, x.location, x.notes].join(" ").toLowerCase().indexOf(q)>=0; }
+
+function insCardHtml(x, fromJob){
+  var thumb = x.photos[0]? '<img data-pid="'+esc(x.photos[0].id)+'" alt="">' : '🔩';
+  var sub = [x.toolNumber? "Mold "+x.toolNumber : "", x.customer].filter(Boolean).join(" · ");
+  var more = '📷 '+x.photos.length+(String(x.qty).trim()? ' · Qty '+esc(x.qty) : '')+(String(x.location).trim()? ' · '+esc(x.location) : '');
+  return '<div class="jobcard inscard card-tap" data-act="insOpen" data-id="'+esc(x.id)+'"'+(fromJob? ' data-back="'+esc(fromJob.id)+'"' : '')+' role="button" tabindex="0">'+
+    '<div class="thumb">'+thumb+'</div><div class="jm"><div class="tool">'+esc(x.partNumber||"No part #")+'</div><div class="part">'+esc(x.partName||"Unnamed insert")+'</div>'+
+    '<div class="sub">'+esc(sub||"No mold or customer yet")+'</div><div class="sub">'+more+'</div></div></div>';
+}
+function insListHtml(){
+  var q=String(state.insSearch||"").trim(), all=insAll();
+  var L=all.filter(function(x){ return insMatches(x, q); }).sort(function(a,b){
+    return (a.toolNumber||"~").localeCompare(b.toolNumber||"~", undefined, {numeric:true}) || (a.partNumber||"~").localeCompare(b.partNumber||"~", undefined, {numeric:true}); });
+  var h='<div class="listhead"><span>'+L.length+' insert'+(L.length===1?'':'s')+(q? ' found' : '')+' · sorted by mold #</span>'+(L.length? '<button class="smallbtn" data-act="insPdfAll">📄 PDF of '+(L.length===1? 'this insert' : (q? 'these ' : 'all ')+L.length)+'</button>' : '')+'</div>';
+  if(!L.length) return h+'<div class="empty"><div class="big">🔩</div>'+(all.length? 'No inserts match.' : 'No inserts yet.<br>Tap <b>+ New insert</b> to add one.')+'</div>';
+  return h+'<div class="jobs">'+L.map(function(x){ return insCardHtml(x, null); }).join("")+'</div>';
+}
+function viewInserts(){
+  var tb=topbar(backBtn("#/","Jobs"), "Inserts", "Kept apart from jobs", "");
+  tb = tb.slice(0, -6)+'<div class="search"><span class="mag">🔍</span><input id="insSearch" type="search" enterkeyhint="search" autocomplete="off" placeholder="Part #, name, mold #, customer…" value="'+esc(state.insSearch||"")+'"></div></div>';
+  return tb+'<div id="insList">'+insListHtml()+'</div><button class="fab no-print" data-act="insNew" aria-label="New insert"><span class="plus">+</span>New insert</button>';
+}
+function insJobLineHtml(x){
+  var j=insJob(x);
+  if(j) return 'Mold job: <button class="linkbtn" data-act="go" data-hash="#/job/'+esc(encodeURIComponent(j.id))+'">'+esc(jobTitle(j)+(j.partName? " — "+j.partName : ""))+' ›</button>';
+  return String(x.toolNumber||"").trim()? 'No job with this mold # yet — that’s fine, the insert is saved on its own.' : 'Pick a mold from the list, or type its tool #.';
+}
+function insToolList(){
+  var seen={}, out=[]; state.jobs.forEach(function(j){ var t=String(j.toolNumber||"").trim(); if(t && !seen[normTool(t)]){ seen[normTool(t)]=1; out.push('<option value="'+esc(t)+'"'+(j.partName? ' label="'+esc(j.partName)+'"' : '')+'>'); } });
+  return '<datalist id="insToolList">'+out.join("")+'</datalist>';
+}
+function insPhotosHtml(x){
+  var n=x.photos.length, h='<section class="card" id="insPhotos"><div class="sec-hd"><h2>Photo gallery</h2><span class="meta">'+n+'</span></div><div class="card-bd">';
+  if(n) h+='<div class="photogrid">'+x.photos.map(function(p,i){ return '<button class="ph" data-act="insView" data-i="'+i+'" aria-label="View photo '+(i+1)+'"><img data-pid="'+esc(p.id)+'" alt="'+esc(p.label||"")+'"><span class="ord">'+(i+1)+'</span>'+(p.label? '<span class="cap">'+esc(p.label)+'</span>' : '')+'</button>'; }).join("")+'</div><div class="sp"></div>';
+  else h+='<p class="faint center" style="margin:6px 0 12px">No photos yet — each side of the insert, its markings, how it sits in the mold…</p>';
+  h+='<div class="btnrow"><button class="btn primary" data-act="insPhotoCam">📷 Take photo</button><button class="btn ghost" data-act="insPhotoLib">🖼️ Gallery</button><button class="btn ghost" data-act="insPhotoFiles">📁 Drive / Files</button></div>';
+  return h+'</div></section>';
+}
+function viewInsert(){
+  var x=curIns();
+  if(!x) return topbar(backBtn("#/inserts","Inserts"), "Insert", "", "")+'<div class="empty"><div class="big">🔩</div>This insert isn’t on this phone.<br><button class="linkbtn" data-act="go" data-hash="#/inserts">Back to Inserts</button></div>';
+  var bj=state.insBack? getJob(state.insBack) : null;
+  var h=topbar(bj? backBtn("#/job/"+encodeURIComponent(bj.id), jobTitle(bj)) : backBtn("#/inserts","Inserts"), x.partNumber||x.partName||"New insert", "Insert", '<button class="iconbtn" data-act="insDelete" aria-label="Delete insert">🗑</button>');
+  var fld=function(k, id, label, ph, extra, cls){ return '<div class="'+(cls||"full")+'"><label class="fl" for="'+id+'">'+label+'</label><input id="'+id+'" class="inp'+(k==="partNumber"?" big":"")+'" data-insf="'+k+'" value="'+esc(x[k])+'" placeholder="'+esc(ph)+'" autocomplete="off"'+(extra||"")+'></div>'; };
+  h+='<div class="card"><div class="card-bd"><div class="hdr-grid">';
+  h+=fld("partNumber","ins_pn","Part number","e.g. INS-1042-A",' autocapitalize="characters"');
+  h+=fld("partName","ins_name","Part name","e.g. Threaded brass insert");
+  h+=fld("toolNumber","ins_tool","Tooling (mold #)","Tool / mold #",' list="insToolList" autocapitalize="characters"');
+  h+='<div class="full faint" id="insJobLine" style="margin-top:-4px;font-size:13px">'+insJobLineHtml(x)+'</div>';
+  h+=fld("customer","ins_cust","Customer","Customer",' list="custList"');
+  h+=fld("qty","ins_qty","Qty on hand","Optional",' inputmode="numeric"',"half");
+  h+=fld("location","ins_loc","Stored at","Optional — shelf, bin…","","half");
+  h+='<div class="full"><label class="fl" for="ins_notes">Notes</label><textarea id="ins_notes" class="inp" data-insf="notes" data-auto placeholder="Material, supplier, how it loads in the mold… (optional)">'+esc(x.notes)+'</textarea></div>';
+  h+='</div></div></div>'+insToolList()+datalists();
+  h+=insPhotosHtml(x);
+  h+='<div class="btnrow" style="margin-top:14px"><button class="btn primary block" data-act="insPdf">📄 Insert sheet PDF</button></div><p class="faint" style="margin:6px 2px 0">Its own sheet, separate from the mold job sheet: details and notes on page 1, photos after (extra pages only when there are many).</p>';
+  h+='<p class="hint">Saved automatically on this phone · added '+esc(fmtDate(x.createdAt))+' · updated '+esc(ago(x.updatedAt))+'</p>';
+  return h;
+}
+function insJobCardHtml(j){
+  if(CREW) return "";
+  var L=insForJob(j), h='<section class="card no-print" id="insCard"><div class="sec-hd"><h2>🔩 Inserts</h2><span class="meta">'+L.length+'</span></div><div class="card-bd">';
+  if(L.length) h+='<div class="jobs">'+L.map(function(x){ return insCardHtml(x, j); }).join("")+'</div><div class="sp"></div>';
+  else h+='<p class="faint" style="margin:0 0 10px">No inserts recorded for this mold. Inserts are kept in their own list (🔩 on the Jobs screen), not on this job’s sheet.</p>';
+  return h+'<div class="btnrow"><button class="btn ghost" data-act="insNew" data-job="'+esc(j.id)+'">＋ Add insert for this mold</button></div></div></section>';
+}
+// typing in an insert's fields (called from the global input listener)
+function insOnInput(t){
+  var x=curIns(); if(!x) return;
+  var k=t.getAttribute("data-insf"); if(INS_FIELDS.indexOf(k)<0 || k==="jobId") return;
+  x[k]=t.value; x.updatedAt=nowIso();
+  if(k==="notes") autosize(t);
+  if(k==="toolNumber"){
+    var j=insJobByTool(x.toolNumber); x.jobId=j? j.id : "";
+    var ln=$("insJobLine"); if(ln) ln.innerHTML=insJobLineHtml(x);
+    if(j && j.customer && !String(x.customer||"").trim()){ x.customer=j.customer; var ci=$("ins_cust"); if(ci) ci.value=x.customer; showToast("Customer filled in from the mold job"); }
+  }
+  saveInsertsSoon();
+}
+function insAddPhotos(files){
+  var x=curIns(); if(!x || !files.length) return;
+  var list=Array.prototype.slice.call(files), n=0;
+  setBusy("Compressing "+list.length+" photo"+(list.length>1?"s":"")+"…");
+  list.reduce(function(p, f){ return p.then(function(){ return compressPhoto(f).then(function(r){ var id=uid(); return putPhoto(id, r.blob).then(function(){ x.photos.push({id:id, label:"", addedAt:nowIso(), bytes:r.blob.size, w:r.w, h:r.h}); n++; }); }); }); }, Promise.resolve())
+  .then(function(){ setBusy(null); x.updatedAt=nowIso(); saveInserts(); askPersist(); render(); showToast(n+" photo"+(n===1?"":"s")+" added to the insert"); })
+  .catch(function(e){ setBusy(null); if(n){ x.updatedAt=nowIso(); saveInserts(); } render(); showToast("Photo failed: "+((e && e.message)||e), {err:true}); });
+}
+function insViewerHtml(m){
+  var x=curIns(), p=x && x.photos[m.i]; if(!p) return null;
+  var n=x.photos.length;
+  return '<div class="viewer" id="viewer"><div class="vtop"><button class="iconbtn" data-act="closeModal" aria-label="Close">✕</button><div class="vl">'+esc(p.label||"Photo")+' <span style="opacity:.6;font-weight:500">'+(m.i+1)+'/'+n+'</span></div><button class="iconbtn" data-act="insPhotoCaption" aria-label="Caption">🏷</button><button class="iconbtn" data-act="insPhotoDelete" aria-label="Delete photo">🗑</button></div>'+
+    '<div class="vimg" id="vimg"><img data-pid="'+esc(p.id)+'" alt="'+esc(p.label||"")+'"></div>'+
+    (n>1? '<div class="vmove"><button class="btn ghost" data-act="insPhotoMove" data-d="-1"'+(m.i?'':' disabled')+'>◀ Move earlier</button><button class="btn ghost" data-act="insPhotoMove" data-d="1"'+(m.i<n-1?'':' disabled')+'>Move later ▶</button></div>' : '')+
+    '<div class="vbot"><button class="btn ghost" style="flex:1" data-act="insPhotoNav" data-d="-1"'+(m.i?'':' disabled')+'>‹ Prev</button><span style="opacity:.7;font-size:13px;min-width:80px;text-align:center">'+esc(fmtBytes(p.bytes||0))+'</span><button class="btn ghost" style="flex:1" data-act="insPhotoNav" data-d="1"'+(m.i<n-1?'':' disabled')+'>Next ›</button></div></div>';
+}
+var INS_CAPS=["Top","Bottom","Side","Markings","Part # stamp","In the mold","Loaded on pin"];
+function insCaptionHtml(m){
+  var x=curIns(), p=x && x.photos[m.i]; if(!p) return null;
+  return '<h3>Photo caption</h3><div class="field"><label class="fl" for="insCapInp">Caption</label><input class="inp" id="insCapInp" maxlength="60" value="'+esc(p.label||"")+'" placeholder="e.g. Markings side" enterkeyhint="done" autocomplete="off"></div>'+
+    '<div class="chipwrap" style="margin:-4px 0 10px">'+INS_CAPS.map(function(c){ return '<button class="chip" data-act="insCapChip" data-v="'+esc(c)+'">'+esc(c)+'</button>'; }).join("")+'</div>'+
+    '<div class="actions"><button class="btn ghost" data-act="insCapBack">Cancel</button><button class="btn primary" data-act="insCapGo">Save</button></div>';
+}
+function insNav(d){ var x=curIns(), m=state.modal; if(!x || !m) return; var i=m.i+d; if(i<0 || i>=x.photos.length) return; m.i=i; renderModal(); }
+function insSetCaption(v){ var x=curIns(), m=state.modal; if(!x || !m) return; var p=x.photos[m.i]; if(p){ p.label=String(v||"").trim().slice(0,60); x.updatedAt=nowIso(); saveInserts(); } render(); openModal({type:"insViewer", i:m.i}); }
+ACT.insNew = function(t){
+  var jid=t && t.getAttribute("data-job"), j=jid? getJob(jid) : null, x=insNorm({});
+  if(j){ x.toolNumber=j.toolNumber||""; x.jobId=j.id; x.customer=j.customer||""; }
+  insAll().unshift(x); saveInserts();
+  state.insNewId=x.id; state.insBack=j? j.id : null; go("#/inserts/"+encodeURIComponent(x.id));
+  setTimeout(function(){ var el=$("ins_pn"); if(el && !el.value) el.focus(); }, 80);
+};
+ACT.insOpen = function(t){ state.insBack=t.getAttribute("data-back")||null; go("#/inserts/"+encodeURIComponent(t.getAttribute("data-id"))); };
+ACT.insPhotoCam = function(){ state.addCat=null; $("inPhotoCam").click(); };
+ACT.insPhotoLib = function(){ state.addCat=null; $("inPhotoLib").click(); };
+ACT.insPhotoFiles = function(){ state.addCat=null; $("inPhotoFiles").click(); };
+ACT.insView = function(t){ openModal({type:"insViewer", i:+t.getAttribute("data-i")}); };
+ACT.insPhotoNav = function(t){ insNav(+t.getAttribute("data-d")); };
+ACT.insPhotoMove = function(t){ var x=curIns(), m=state.modal; if(!x || !m) return; var i=m.i, k=i+(+t.getAttribute("data-d")); if(k<0 || k>=x.photos.length) return; var p=x.photos.splice(i,1)[0]; x.photos.splice(k,0,p); m.i=k; x.updatedAt=nowIso(); saveInserts(); render(); renderModal(); };
+ACT.insPhotoCaption = function(){ var m=state.modal; if(m) openModal({type:"insCaption", i:m.i}); };
+ACT.insCapChip = function(t){ insSetCaption(t.getAttribute("data-v")); };
+ACT.insCapGo = function(){ var el=$("insCapInp"); insSetCaption(el? el.value : ""); };
+ACT.insCapBack = function(){ var m=state.modal; openModal({type:"insViewer", i:m? m.i : 0}); };
+ACT.insPhotoDelete = function(){
+  var x=curIns(), m=state.modal; if(!x || !m) return; var i=m.i, p=x.photos[i]; if(!p) return;
+  x.photos.splice(i,1); x.updatedAt=nowIso(); saveInserts(); closeModal(); render();
+  showToast("Photo deleted", {act:function(){ var y=getIns(x.id); if(!y) return; y.photos.splice(Math.min(i, y.photos.length),0,p); y.updatedAt=nowIso(); saveInserts(); render(); }, actLabel:"UNDO",
+    onExpire:function(){ blobIdsOf(p).forEach(function(id){ if(!photoReferenced(id)) delPhoto(id); }); }});
+};
+ACT.insDelete = function(){
+  var x=curIns(); if(!x) return;
+  openModal({type:"confirm", title:"Delete this insert?", text:"“"+(x.partNumber||x.partName||"This insert")+"” and its "+x.photos.length+" photo"+(x.photos.length===1?"":"s")+" will be removed from this phone. Jobs are not changed.", ok:"Delete", danger:true, onOk:function(){
+    state.inserts=insAll().filter(function(y){ return y.id!==x.id; }); saveInserts();
+    x.photos.forEach(function(p){ blobIdsOf(p).forEach(function(id){ if(!photoReferenced(id)) delPhoto(id); }); });
+    var bj=state.insBack && getJob(state.insBack); go(bj? "#/job/"+encodeURIComponent(bj.id) : "#/inserts"); showToast("Insert deleted");
+  }});
+};
+/* v2.13.0 Insert sheet PDF: its own layout, separate from the mold job sheet. Letter size; each insert starts on a new page
+   (details + notes + first photos on page 1, more photos continue on extra pages). */
+function insPdfImg(id, cw, ch){   // stored photo -> JPEG data URL fitted inside cw×ch points (drawn at 2.5 px per point)
+  return getPhoto(id).then(function(b){ if(!b) return null; return decodeScanImage(b).then(function(img){
+    var w=img.naturalWidth||img.width, h=img.naturalHeight||img.height; if(!w || !h) return null;
+    var s=Math.min(cw/w, ch/h), dw=w*s, dh=h*s, k=Math.min(2.5, Math.max(w/dw, 1)), c=document.createElement("canvas");
+    c.width=Math.max(1, Math.round(dw*k)); c.height=Math.max(1, Math.round(dh*k));
+    var g=c.getContext("2d"); g.fillStyle="#fff"; g.fillRect(0,0,c.width,c.height); g.imageSmoothingQuality="high"; g.drawImage(img,0,0,c.width,c.height);
+    if(img.close) try{ img.close(); }catch(e){}
+    var u=c.toDataURL("image/jpeg", 0.85); c.width=c.height=1; return {u:u, w:dw, h:dh};
+  }); }).catch(function(){ return null; });
+}
+function insPdfBuild(list, onProg){
+  return loadJsPdf().then(function(jsPDF){
+    var doc=new jsPDF({unit:"pt", format:"letter", orientation:"portrait"}), W=612, H=792, M=36, br=getBrand(), pages=0, made=nowIso();
+    var NAVY=[18,42,74], ORANGE=[217,119,6], GREY=[95,105,118], LINE=[205,212,222];
+    function header(x, cont){
+      doc.setFillColor(NAVY[0],NAVY[1],NAVY[2]); doc.rect(0,0,W,62,"F");
+      var tx=M; if(br.logo){ try{ doc.addImage(br.logo, M, 11, 40, 40); tx=M+50; }catch(e){} }
+      doc.setTextColor(255,255,255); doc.setFont("helvetica","bold"); doc.setFontSize(15); doc.text(String(br.company||""), tx, 30);
+      doc.setFont("helvetica","normal"); doc.setFontSize(9); doc.text(String(br.tagline||""), tx, 45);
+      doc.setFont("helvetica","bold"); doc.setFontSize(16); doc.text("INSERT SHEET", W-M, 30, {align:"right"});
+      doc.setFont("helvetica","normal"); doc.setFontSize(9); doc.text((x.partNumber||"No part #")+(cont? "  ·  photos continued" : ""), W-M, 45, {align:"right"});
+      doc.setFillColor(ORANGE[0],ORANGE[1],ORANGE[2]); doc.rect(0,62,W,4,"F");
+    }
+    function newPage(x, cont){ if(pages) doc.addPage(); pages++; header(x, cont); return 84; }
+    function cellRow(y, items){   // items: [label, value] pairs side by side
+      var cw=(W-2*M)/items.length, hMax=0, lines=items.map(function(it){ return doc.splitTextToSize(String(it[1]||"—"), cw-14); });
+      doc.setFontSize(11); lines.forEach(function(L){ hMax=Math.max(hMax, 26+L.length*14); });
+      items.forEach(function(it, i){ var x0=M+i*cw;
+        doc.setDrawColor(LINE[0],LINE[1],LINE[2]); doc.setLineWidth(0.8); doc.rect(x0, y, cw, hMax);
+        doc.setFont("helvetica","bold"); doc.setFontSize(7.5); doc.setTextColor(GREY[0],GREY[1],GREY[2]); doc.text(String(it[0]).toUpperCase(), x0+7, y+12);
+        doc.setFont("helvetica","normal"); doc.setFontSize(11); doc.setTextColor(20,24,30); doc.text(lines[i], x0+7, y+27);
+      });
+      return y+hMax;
+    }
+    function photoGrid(x, ps, y, startNo){   // 2 columns; returns photos that did not fit
+      var gap=12, cw=(W-2*M-gap)/2, capH=16, ch=Math.min(196, Math.max(140, Math.floor((H-48-y-2*(capH+6))/2)));   // page 1: shrink a little so two rows (4 photos) fit under the details
+      return ps.reduce(function(p, ph, k){ return p.then(function(placed){
+        if(placed.stop) return placed;
+        if(y+ch+capH > H-48){ placed.stop=true; placed.rest=ps.slice(k); return placed; }
+        var col=placed.n%2, x0=M+col*(cw+gap);
+        if(onProg) onProg();
+        return insPdfImg(ph.id, cw-8, ch-8).then(function(im){
+          doc.setDrawColor(LINE[0],LINE[1],LINE[2]); doc.setFillColor(246,248,250); doc.rect(x0, y, cw, ch, "FD");
+          if(im) doc.addImage(im.u, "JPEG", x0+(cw-im.w)/2, y+(ch-im.h)/2, im.w, im.h);
+          else { doc.setFontSize(9); doc.setTextColor(GREY[0],GREY[1],GREY[2]); doc.text("Picture missing on this phone", x0+cw/2, y+ch/2, {align:"center"}); }
+          doc.setFont("helvetica","bold"); doc.setFontSize(9); doc.setTextColor(20,24,30);
+          doc.text(doc.splitTextToSize((startNo+placed.n+1)+". "+(ph.label||"Photo"), cw)[0], x0, y+ch+11);
+          placed.n++; if(col===1) y+=ch+capH+6; return placed;
+        });
+      }); }, Promise.resolve({n:0, stop:false, rest:[]})).then(function(r){ return r.rest; });
+    }
+    function sheet(x){
+      var y=newPage(x, false), j=insJob(x);
+      doc.setTextColor(NAVY[0],NAVY[1],NAVY[2]); doc.setFont("helvetica","bold"); doc.setFontSize(24); doc.text(String(x.partNumber||"No part #"), M, y+14);
+      doc.setFont("helvetica","normal"); doc.setFontSize(13); doc.setTextColor(40,46,56); doc.text(doc.splitTextToSize(String(x.partName||"Unnamed insert"), W-2*M)[0], M, y+33);
+      y+=46;
+      y=cellRow(y, [["Part number", x.partNumber], ["Part name", x.partName]]);
+      y=cellRow(y, [["Tooling (mold #)", x.toolNumber], ["Mold part", j? j.partName : ""], ["Customer", x.customer]]);
+      y=cellRow(y, [["Qty on hand", x.qty], ["Stored at", x.location], ["Sheet date", fmtDate(made)]]);
+      if(String(x.notes||"").trim()){
+        var nl=doc.setFontSize(10.5).splitTextToSize(String(x.notes), W-2*M-14).slice(0, 14), nh=26+nl.length*13.5;
+        doc.setDrawColor(LINE[0],LINE[1],LINE[2]); doc.rect(M, y, W-2*M, nh);
+        doc.setFont("helvetica","bold"); doc.setFontSize(7.5); doc.setTextColor(GREY[0],GREY[1],GREY[2]); doc.text("NOTES", M+7, y+12);
+        doc.setFont("helvetica","normal"); doc.setFontSize(10.5); doc.setTextColor(20,24,30); doc.text(nl, M+7, y+26); y+=nh;
+      }
+      y+=16;
+      doc.setFont("helvetica","bold"); doc.setFontSize(12); doc.setTextColor(NAVY[0],NAVY[1],NAVY[2]); doc.text("Photos ("+x.photos.length+")", M, y); y+=10;
+      if(!x.photos.length){ doc.setFont("helvetica","normal"); doc.setFontSize(10); doc.setTextColor(GREY[0],GREY[1],GREY[2]); doc.text("No photos yet.", M, y+14); return Promise.resolve(); }
+      var shown=0;
+      function more(ps, yy){ return photoGrid(x, ps, yy, shown).then(function(rest){ shown+=ps.length-rest.length; if(!rest.length) return; return more(rest, newPage(x, true)); }); }
+      return more(x.photos, y);
+    }
+    return list.reduce(function(p, x){ return p.then(function(){ return sheet(x); }); }, Promise.resolve()).then(function(){
+      for(var i=1;i<=pages;i++){ doc.setPage(i); doc.setDrawColor(LINE[0],LINE[1],LINE[2]); doc.line(M, H-34, W-M, H-34);
+        doc.setFont("helvetica","normal"); doc.setFontSize(8); doc.setTextColor(GREY[0],GREY[1],GREY[2]);
+        doc.text(String(br.footer||""), M, H-22); doc.text("Page "+i+" of "+pages, W-M, H-22, {align:"right"}); }
+      return doc.output("blob");
+    });
+  });
+}
+function insPdfName(list){
+  var clean=function(s){ return String(s||"").replace(/[^A-Za-z0-9 ._-]+/g," ").replace(/\s+/g," ").trim().slice(0,60); };
+  if(list.length===1){ var x=list[0]; return ["Insert", clean(x.partNumber), clean(x.partName)].filter(Boolean).join(" - ")+".pdf"; }
+  return "Inserts - "+todayStr()+".pdf";
+}
+var insPdfBusy=false;
+function insPdfGo(list){
+  if(insPdfBusy || !list.length) return;
+  var total=list.reduce(function(n,x){ return n+x.photos.length; }, 0), done=0;
+  insPdfBusy=true; setBusy("Making the insert PDF…");
+  insPdfBuild(list, function(){ done++; setBusy("Making the insert PDF… photo "+done+" of "+total, {pct:Math.round(100*done/Math.max(1,total))}); })
+    .then(function(blob){ insPdfBusy=false; setBusy(null); return spdfDeliver(blob, insPdfName(list), null); })
+    .catch(function(e){ insPdfBusy=false; setBusy(null); showToast("Couldn’t make the PDF: "+((e && e.message)||"unknown error"), {err:true, ms:7000}); });
+}
+ACT.insPdf = function(){ var x=curIns(); if(x) insPdfGo([x]); };
+ACT.insPdfAll = function(){ var q=String(state.insSearch||"").trim(); insPdfGo(insAll().filter(function(x){ return insMatches(x, q) && !insEmpty(x); }).sort(function(a,b){ return (a.toolNumber||"~").localeCompare(b.toolNumber||"~", undefined, {numeric:true}) || (a.partNumber||"~").localeCompare(b.partNumber||"~", undefined, {numeric:true}); })); };
+// leaving a brand-new insert that was never filled in: drop it, so a stray tap on + New insert leaves nothing behind
+function insLeave(prev, next){
+  if(prev.view!=="insert" || (next.view==="insert" && next.ins===prev.ins)) return;
+  var x=getIns(prev.ins); if(x && x.id===state.insNewId && insEmpty(x)){ state.inserts=insAll().filter(function(y){ return y.id!==x.id; }); saveInserts(); }
+  if(!x || x.id===state.insNewId) state.insNewId=null;
 }
 
 /* ---------- init ---------- */
@@ -12726,6 +13033,7 @@ function init(){
   var r=document.createElement("div"); r.innerHTML='<div id="ceRoot"></div><div id="modalRoot"></div><div id="busyRoot"></div><div id="toastRoot"></div>'; while(r.firstChild) $("overlay").appendChild(r.firstChild);
   state.jobs = (JS.boot || lsGet(K.jobs, [])||[]).map(normalizeJob); JS.boot=null;   // v2.10.0: JS.boot = what jobsBoot read (localStorage, or the larger store)
   state.templates = lsGet(K.tpl, [])||[];
+  insBoot();   // v2.13.0
   state.meta = lsGet(K.meta, {})||{};
   if(state.meta.photoCats){ state.meta.photoCats=spCleanList(state.meta.photoCats, true); if(!state.meta.photoCats.length) delete state.meta.photoCats; spRegister(state.meta.photoCats); }   // v2.9.24: saved Setup photo categories
   if(!state.meta.installedAt){ state.meta.installedAt=nowIso(); }
@@ -13561,7 +13869,7 @@ function crewInit(){
 }
 
 window.__tessW=function(){ return tessWorker(); }; window.__yzPrep=function(i){ return yzPrep(i); };
-window.__tjl = {msTest:{reviewModel:msReviewModel, sheetCheck:msSheetRowsCheck, open:function(M){ openModal({type:"review", ms:M, items:[], docs:[], summary:""}); }}, crew:{st:function(){ return crew.st; }, state:function(){ return crew; }, sync:function(f){ return crewSync(f); }, payload:function(j){ return crewPayload(j); }, fb:function(){ return FB; }, readJob:crewReadJob, placeholder:crewPlaceholderJob}, state:state, normalizeJob:normalizeJob, newJob:newJob, pfield:function(j,k){ return pfield(j,k); }, secByRole:function(j,r){ return secByRole(j,r); }, saveJobs:function(){ saveJobs(); }, render:function(){ render(); }, googleClientId:GOOGLE_CLIENT_ID, ms:{screenRead:function(i,p){return mscrRead(i,p);}, reviewModel:function(r,j){ return msReviewModel(r,j); }, sectionItems:function(j,M,it){ return msSectionItems(j,M,it); }, newJob:function(o){ return newJob(o); }, bestField:function(j,k){ return bestField(j,k); }, reviewHtml:function(M){ return msReviewHtml(M); }, screenLooks:function(i){return mscrLooksLikeScreen(i);}, boxes:function(i){ var m=mscrMask(mscrLocate(i),MSCR_W); return {img:m.c.toDataURL('image/jpeg',0.85),W:m.W,H:m.H,yellow:m.yellow,dark:m.dark,boxes:mscrBoxes(m).map(function(b){return [Math.round(b.cx),Math.round(b.cy),Math.round(b.w),Math.round(b.h)];})}; }, yzRead:function(i,p){return yzRead(i,p);}, aiToResult:function(o){return aiToResult(o,null);}, aiSystem:function(){return aiSystem();}, aiSchema:function(){return aiSchema();}, aiReady:function(){return aiReady();}, yzReadPP:function(i,p){return yzReadPP(i,p);}, yzReadBest:function(i,p){return yzReadBest(i,p);}, yzMerge:function(a,b){return yzMerge(a,b);}, ppOcr:function(c){return ppOcr(c);}, yzLooks:function(i){return yzLooksLikeScreen(i);}, yzRectify:function(i){return yzRectify(i);}, yzPrep:function(i){return yzPrep(i);}, tess:function(){return tessWorker();}, yzDefs:YZ_DEFS, rbGeo:function(i){ return rbReadGeo(i); }, rbParse:function(l){ return rbParseLines(l); }, scan:msScanImage, extract:msExtract, orient:orientForOcr, normalize:msNormalize, defs:MS_DEFS, rowText:msRowText, isForm:msIsForm}, phone:{storeAlbumHandle:storeAlbumHandle, albumName:albumName, readPhoneSaved:readPhoneSaved},
+window.__tjl = {ins:{all:insAll, pdf:insPdfBuild, backup:function(){ return buildBackup(state.jobs, true); }, merge:mergeBackup, ref:photoReferenced, blobIds:abkBlobIds}, msTest:{reviewModel:msReviewModel, sheetCheck:msSheetRowsCheck, open:function(M){ openModal({type:"review", ms:M, items:[], docs:[], summary:""}); }}, crew:{st:function(){ return crew.st; }, state:function(){ return crew; }, sync:function(f){ return crewSync(f); }, payload:function(j){ return crewPayload(j); }, fb:function(){ return FB; }, readJob:crewReadJob, placeholder:crewPlaceholderJob}, state:state, normalizeJob:normalizeJob, newJob:newJob, pfield:function(j,k){ return pfield(j,k); }, secByRole:function(j,r){ return secByRole(j,r); }, saveJobs:function(){ saveJobs(); }, render:function(){ render(); }, googleClientId:GOOGLE_CLIENT_ID, ms:{screenRead:function(i,p){return mscrRead(i,p);}, reviewModel:function(r,j){ return msReviewModel(r,j); }, sectionItems:function(j,M,it){ return msSectionItems(j,M,it); }, newJob:function(o){ return newJob(o); }, bestField:function(j,k){ return bestField(j,k); }, reviewHtml:function(M){ return msReviewHtml(M); }, screenLooks:function(i){return mscrLooksLikeScreen(i);}, boxes:function(i){ var m=mscrMask(mscrLocate(i),MSCR_W); return {img:m.c.toDataURL('image/jpeg',0.85),W:m.W,H:m.H,yellow:m.yellow,dark:m.dark,boxes:mscrBoxes(m).map(function(b){return [Math.round(b.cx),Math.round(b.cy),Math.round(b.w),Math.round(b.h)];})}; }, yzRead:function(i,p){return yzRead(i,p);}, aiToResult:function(o){return aiToResult(o,null);}, aiSystem:function(){return aiSystem();}, aiSchema:function(){return aiSchema();}, aiReady:function(){return aiReady();}, yzReadPP:function(i,p){return yzReadPP(i,p);}, yzReadBest:function(i,p){return yzReadBest(i,p);}, yzMerge:function(a,b){return yzMerge(a,b);}, ppOcr:function(c){return ppOcr(c);}, yzLooks:function(i){return yzLooksLikeScreen(i);}, yzRectify:function(i){return yzRectify(i);}, yzPrep:function(i){return yzPrep(i);}, tess:function(){return tessWorker();}, yzDefs:YZ_DEFS, rbGeo:function(i){ return rbReadGeo(i); }, rbParse:function(l){ return rbParseLines(l); }, scan:msScanImage, extract:msExtract, orient:orientForOcr, normalize:msNormalize, defs:MS_DEFS, rowText:msRowText, isForm:msIsForm}, phone:{storeAlbumHandle:storeAlbumHandle, albumName:albumName, readPhoneSaved:readPhoneSaved},
   doc:{url:DOC_SCRIPT_URL, readQueue:readDocQueue, readUploaded:readDocUploaded, readSent:readDocSent, baseName:docBaseName, renameable:function(){ return renameableDocs().map(function(d){ return {sent:d.sentName, name:d.docName}; }); }, flush:flushDocQueue, docsForCtx:docsForCtx, buildDocPdf:buildDocPdf, buildDocParts:buildDocParts, exists:docExists, uploadAll:uploadAllDocs, limits:function(){ return {page:DOC_PAGE_MAX, part:DOC_PART_BYTES, asis:DOC_PDF_ASIS, side:DOC_MAX_SIDE}; }}, parseLines:parseLines, buildReview:buildReview, render:render, scan:{buildSynIndex:buildSynIndex, labelUnitHint:labelUnitHint, parseNumber:parseNumber, defForLabel:defForLabel, reconcileFields:reconcileFields},
   photo:{readQueue:readPhotoQueue, readUploaded:readPhotoUploaded, readOk:readPhotoOk, flush:flushPhotoQueue, name:photoDriveName, prep:photoUploadBlob, info:docServerInfo, items:function(){ return photoItemsFor(state.jobs, false).map(function(it){ return {job:it.job.id, id:it.photo.id, name:it.photo.driveName||""}; }); }, terms:jobSearchTerms, find:findDocs, missing:jobMissing},
   restore:{need:restoreNeed, run:runRestore, pick:restorePickFiles, stem:restoreStem, partOf:restorePartOf, fileId:driveFileId, getFile:getDriveFile, pages:restorePagesOf, last:function(){ return state.restoreLast||null; }},
