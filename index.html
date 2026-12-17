@@ -940,7 +940,7 @@ body.crew-mode .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.13.0";
+var APP_VERSION = "2.14.0";
 // v2.9.9: the same code also runs the crew viewer (./crew/), view-only. CREW is set by crew/index.html before this script runs.
 var CREW = window.TJL_CREW===true;
 var ASSET = (typeof window.__TJL_ASSET_BASE==="string")? window.__TJL_ASSET_BASE : "";   // "../" in the crew viewer
@@ -6716,6 +6716,8 @@ function renderModal(){
   } else if(m.type==="insViewer"){   // v2.13.0
     var ivh=insViewerHtml(m); if(ivh==null){ state.modal=null; return renderModal(); }
     root.innerHTML=ivh; hydratePhotos(root); bindSwipe(); return;
+  } else if(m.type==="insSpec"){   // v2.14.0
+    h = insSpecModalHtml(m); if(h==null){ state.modal=null; return renderModal(); }
   } else if(m.type==="insCaption"){
     h = insCaptionHtml(m); if(h==null){ state.modal=null; return renderModal(); }
   } else if(m.type==="viewer"){
@@ -6986,7 +6988,7 @@ function slRunCardHtml(j, i){
 /* ---------- v2.9.8 Mold drawings (Allen's approved Option B): each PDF / photo page is scaled onto a portrait Letter page with a
    title block and a Setup notes area, right after the reference sheet. Pages are rendered once when added (pdf.js, vendored) and kept
    in IndexedDB as high-resolution JPEGs, so print and Share PDF stay sharp and work offline. ---------- */
-var DW = {maxBytes:20*1024*1024, maxPages:15, side:3300, maxPx:12e6, q:0.9, thumb:480};
+var DW = {maxBytes:20*1024*1024, maxPages:15, side:3300, maxPx:12e6, q:0.9, thumb:480, word:"drawing"};   // word: v2.14.0, "spec sheet" while adding to an insert
 var dwBusy=false;
 function dwList(j){ return (j && Array.isArray(j.drawings))? j.drawings : []; }
 function dwHas(j){ return dwList(j).length>0; }
@@ -7099,7 +7101,7 @@ function dwFromPdf(file, label, stored){
   }).then(function(doc){
     var total=doc.numPages, n=Math.min(total, DW.maxPages), pages=[], thumb=null, seq=Promise.resolve();
     for(var i=1;i<=n;i++) (function(i){ seq=seq.then(function(){
-      setBusy("Adding drawing — page "+i+" of "+n+"…", {pct:Math.round((i-1)/n*100)});
+      setBusy("Adding "+DW.word+" — page "+i+" of "+n+"…", {pct:Math.round((i-1)/n*100)});
       return doc.getPage(i).then(function(pg){
         var v1=pg.getViewport({scale:1}), s=Math.min(DW.side/Math.max(v1.width, v1.height), Math.sqrt(DW.maxPx/(v1.width*v1.height)), 8);
         var vp=pg.getViewport({scale:s}), c=mkCanvas(vp.width, vp.height), g=c.getContext("2d");
@@ -7114,7 +7116,7 @@ function dwFromPdf(file, label, stored){
   });
 }
 function dwFromImage(file, label, stored){
-  setBusy("Adding drawing…");
+  setBusy("Adding "+DW.word+"…");
   return decodeScanImage(file).catch(function(){ throw dwErr(label+" couldn’t be read as a picture. Save it as a JPG, PNG or PDF and add that."); }).then(function(img){
     var w=img.naturalWidth||img.width, h=img.naturalHeight||img.height;
     if(!w || !h) throw dwErr(label+" couldn’t be read as a picture.");
@@ -7146,6 +7148,7 @@ function dwAddOne(jid, file){
   });
 }
 function dwAddFiles(files){
+  if(state.route.view==="insert"){ insSpecAddFiles(files); return; }   // v2.14.0
   var j=curJob(); if(!j || dwBusy || !files.length) return;
   dwBusy=true; var jid=j.id, added=0, notes=[];
   files.reduce(function(p, f){ return p.then(function(){ return dwAddOne(jid, f).then(function(r){ if(r.ok) added++; if(r.msg) notes.push(r.msg); }); }); }, Promise.resolve()).then(function(){
@@ -8149,7 +8152,7 @@ ACT.spCapSave = function(){
 };
 ACT.spCapCancel = function(){ nextPhotoLabel(); };
 function addPhotos(files){
-  if(state.route.view==="insert"){ insAddPhotos(files); return; }   // v2.13.0
+  if(state.route.view==="insert"){ if(state.insPick==="spec") insSpecAddFiles(files); else insAddPhotos(files); return; }   // v2.13.0 · v2.14.0 spec sheets
   var j=curJob(); if(!j || !files.length) return;
   var list=Array.prototype.slice.call(files), ids=[], addCat=(state.addCat && state.addCat.jobId===j.id && SP_IDS[state.addCat.cat])? state.addCat.cat : ""; state.addCat=null;
   setBusy("Compressing "+list.length+" photo"+(list.length>1?"s":"")+"…");
@@ -8232,7 +8235,7 @@ function arrUndo(){
 }
 function photoReferenced(id){
   var hit=function(q){ return q.id===id || q.origId===id; };
-  if(insAll().some(function(x){ return x.photos.some(hit); })) return true;   // v2.13.0 insert photos
+  if(insAll().some(function(x){ return x.photos.some(hit) || insSpecIds(x).indexOf(id)>=0; })) return true;   // v2.13.0 insert photos · v2.14.0 spec sheets
   if(state.jobs.some(function(j){ return (j.photos||[]).some(hit) || (j.scanFiles||[]).some(function(s){ return s && s.id===id; }) || slThumbIds(j).indexOf(id)>=0 || dwBlobIds(j).indexOf(id)>=0; })) return true;
   if(state.pendingDelete && ((state.pendingDelete.job.photos||[]).some(hit) || (state.pendingDelete.job.scanFiles||[]).some(function(s){ return s && s.id===id; }))) return true;
   if(state.modal && (state.modal.scanFiles||[]).some(function(s){ return s && s.id===id; })) return true;
@@ -8854,8 +8857,9 @@ function mergeBackup(o){
   (o.templates||[]).forEach(function(t){ if(t && t.id && !state.templates.some(function(x){ return x.id===t.id; })){ state.templates.push(t); r.tpl++; } });
   (Array.isArray(o.inserts)? o.inserts : []).forEach(function(inc){   // v2.13.0: an insert on the phone is only replaced by a newer copy
     if(!inc || !inc.id) return; inc=insNorm(inc); var ex=getIns(inc.id);
-    if(!ex){ insAll().push(inc); r.ins++; needPhotos=needPhotos.concat(inc.photos); }
-    else if((inc.updatedAt||"") > (ex.updatedAt||"")){ state.inserts[state.inserts.indexOf(ex)]=inc; r.ins++; needPhotos=needPhotos.concat(inc.photos); }
+    var insP=inc.photos.concat(insSpecIds(inc).map(function(id){ return {id:id}; }));
+    if(!ex){ insAll().push(inc); r.ins++; needPhotos=needPhotos.concat(insP); }
+    else if((inc.updatedAt||"") > (ex.updatedAt||"")){ state.inserts[state.inserts.indexOf(ex)]=inc; r.ins++; needPhotos=needPhotos.concat(insP); }
   });
   if(r.ins) saveInserts();
   if(o.brand && typeof o.brand==="object" && !(state.meta.brand && Object.keys(state.meta.brand).length)){ state.meta.brand=o.brand; saveMeta(); }
@@ -12751,14 +12755,15 @@ var INS_KEY="tjl2.inserts", insSaveErr=false;
 function insAll(){ return state.inserts || (state.inserts=[]); }
 function getIns(id){ return insAll().find(function(x){ return x.id===id; }) || null; }
 function curIns(){ return state.route.view==="insert"? getIns(state.route.ins) : null; }
-var INS_FIELDS=["partNumber","partName","toolNumber","jobId","customer","qty","location","notes"];
+var INS_FIELDS=["partNumber","partName","toolNumber","jobId","customer","cavities","qty","location","notes"];
 function insNorm(x){
   x = x && typeof x==="object"? x : {};
   var o={id:String(x.id||uid())}; INS_FIELDS.forEach(function(k){ o[k]= x[k]==null? "" : String(x[k]); });
   o.photos=(Array.isArray(x.photos)? x.photos : []).filter(function(p){ return p && typeof p.id==="string" && p.id; });
+  var sp={drawings:Array.isArray(x.specs)? x.specs : null}; dwNormalize(sp); o.specs=sp.drawings||[];   // v2.14.0 spec sheets (same shape as mold drawings)
   o.createdAt=x.createdAt||nowIso(); o.updatedAt=x.updatedAt||o.createdAt; return o;
 }
-function insEmpty(x){ return !x.photos.length && !INS_FIELDS.some(function(k){ return k!=="jobId" && String(x[k]||"").trim(); }); }
+function insEmpty(x){ return !x.photos.length && !(x.specs||[]).length && !INS_FIELDS.some(function(k){ return k!=="jobId" && String(x[k]||"").trim(); }); }
 function saveInserts(){
   if(CREW) return;
   var at=nowIso(), list=insAll(), raw; try{ raw=JSON.stringify(list); }catch(e){ return; }
@@ -12783,13 +12788,14 @@ function normTool(s){ return String(s||"").trim().toUpperCase().replace(/\s+/g,"
 function insJobByTool(tool){ var t=normTool(tool); if(!t) return null; return state.jobs.find(function(j){ return !j.example && normTool(j.toolNumber)===t; }) || state.jobs.find(function(j){ return normTool(j.toolNumber)===t; }) || null; }
 function insJob(x){ var j=x.jobId? getJob(x.jobId) : null; if(j && normTool(j.toolNumber)===normTool(x.toolNumber)) return j; return insJobByTool(x.toolNumber); }
 function insForJob(j){ var t=normTool(j.toolNumber); return insAll().filter(function(x){ return x.jobId===j.id || (t && normTool(x.toolNumber)===t); }); }
-function insBlobIds(){ var out=[]; insAll().forEach(function(x){ x.photos.forEach(function(p){ out=out.concat(blobIdsOf(p)); }); }); return out; }
-function insMatches(x, q){ if(!q) return true; q=q.toLowerCase(); return [x.partNumber, x.partName, x.toolNumber, x.customer, x.location, x.notes].join(" ").toLowerCase().indexOf(q)>=0; }
+function insSpecIds(x){ return dwBlobIds({drawings:x.specs||[]}); }
+function insBlobIds(){ var out=[]; insAll().forEach(function(x){ x.photos.forEach(function(p){ out=out.concat(blobIdsOf(p)); }); out=out.concat(insSpecIds(x)); }); return out; }
+function insMatches(x, q){ if(!q) return true; q=q.toLowerCase(); return [x.partNumber, x.partName, x.toolNumber, x.customer, x.location, x.notes].concat((x.specs||[]).map(function(d){ return d.name; })).join(" ").toLowerCase().indexOf(q)>=0; }
 
 function insCardHtml(x, fromJob){
   var thumb = x.photos[0]? '<img data-pid="'+esc(x.photos[0].id)+'" alt="">' : '🔩';
   var sub = [x.toolNumber? "Mold "+x.toolNumber : "", x.customer].filter(Boolean).join(" · ");
-  var more = '📷 '+x.photos.length+(String(x.qty).trim()? ' · Qty '+esc(x.qty) : '')+(String(x.location).trim()? ' · '+esc(x.location) : '');
+  var more = (String(x.cavities).trim()? 'Cav '+esc(x.cavities)+' · ' : '')+'📷 '+x.photos.length+((x.specs||[]).length? ' · 📄 '+x.specs.length : '')+(String(x.qty).trim()? ' · Qty '+esc(x.qty) : '')+(String(x.location).trim()? ' · '+esc(x.location) : '');
   return '<div class="jobcard inscard card-tap" data-act="insOpen" data-id="'+esc(x.id)+'"'+(fromJob? ' data-back="'+esc(fromJob.id)+'"' : '')+' role="button" tabindex="0">'+
     '<div class="thumb">'+thumb+'</div><div class="jm"><div class="tool">'+esc(x.partNumber||"No part #")+'</div><div class="part">'+esc(x.partName||"Unnamed insert")+'</div>'+
     '<div class="sub">'+esc(sub||"No mold or customer yet")+'</div><div class="sub">'+more+'</div></div></div>';
@@ -12835,12 +12841,14 @@ function viewInsert(){
   h+=fld("toolNumber","ins_tool","Tooling (mold #)","Tool / mold #",' list="insToolList" autocapitalize="characters"');
   h+='<div class="full faint" id="insJobLine" style="margin-top:-4px;font-size:13px">'+insJobLineHtml(x)+'</div>';
   h+=fld("customer","ins_cust","Customer","Customer",' list="custList"');
+  h+=fld("cavities","ins_cav","Number of cavities","e.g. 4",' inputmode="numeric"',"half");
   h+=fld("qty","ins_qty","Qty on hand","Optional",' inputmode="numeric"',"half");
-  h+=fld("location","ins_loc","Stored at","Optional — shelf, bin…","","half");
+  h+=fld("location","ins_loc","Stored at","Optional — shelf, bin…");
   h+='<div class="full"><label class="fl" for="ins_notes">Notes</label><textarea id="ins_notes" class="inp" data-insf="notes" data-auto placeholder="Material, supplier, how it loads in the mold… (optional)">'+esc(x.notes)+'</textarea></div>';
   h+='</div></div></div>'+insToolList()+datalists();
   h+=insPhotosHtml(x);
-  h+='<div class="btnrow" style="margin-top:14px"><button class="btn primary block" data-act="insPdf">📄 Insert sheet PDF</button></div><p class="faint" style="margin:6px 2px 0">Its own sheet, separate from the mold job sheet: details and notes on page 1, photos after (extra pages only when there are many).</p>';
+  h+=insSpecsHtml(x);
+  h+='<div class="btnrow" style="margin-top:14px"><button class="btn primary block" data-act="insPdf">📄 Insert sheet PDF</button></div><p class="faint" style="margin:6px 2px 0">Its own sheet, separate from the mold job sheet: details, notes and photos first, then each spec sheet on its own full page.</p>';
   h+='<p class="hint">Saved automatically on this phone · added '+esc(fmtDate(x.createdAt))+' · updated '+esc(ago(x.updatedAt))+'</p>';
   return h;
 }
@@ -12897,9 +12905,9 @@ ACT.insNew = function(t){
   setTimeout(function(){ var el=$("ins_pn"); if(el && !el.value) el.focus(); }, 80);
 };
 ACT.insOpen = function(t){ state.insBack=t.getAttribute("data-back")||null; go("#/inserts/"+encodeURIComponent(t.getAttribute("data-id"))); };
-ACT.insPhotoCam = function(){ state.addCat=null; $("inPhotoCam").click(); };
-ACT.insPhotoLib = function(){ state.addCat=null; $("inPhotoLib").click(); };
-ACT.insPhotoFiles = function(){ state.addCat=null; $("inPhotoFiles").click(); };
+ACT.insPhotoCam = function(){ state.addCat=null; state.insPick=null; $("inPhotoCam").click(); };
+ACT.insPhotoLib = function(){ state.addCat=null; state.insPick=null; $("inPhotoLib").click(); };
+ACT.insPhotoFiles = function(){ state.addCat=null; state.insPick=null; $("inPhotoFiles").click(); };
 ACT.insView = function(t){ openModal({type:"insViewer", i:+t.getAttribute("data-i")}); };
 ACT.insPhotoNav = function(t){ insNav(+t.getAttribute("data-d")); };
 ACT.insPhotoMove = function(t){ var x=curIns(), m=state.modal; if(!x || !m) return; var i=m.i, k=i+(+t.getAttribute("data-d")); if(k<0 || k>=x.photos.length) return; var p=x.photos.splice(i,1)[0]; x.photos.splice(k,0,p); m.i=k; x.updatedAt=nowIso(); saveInserts(); render(); renderModal(); };
@@ -12915,9 +12923,10 @@ ACT.insPhotoDelete = function(){
 };
 ACT.insDelete = function(){
   var x=curIns(); if(!x) return;
-  openModal({type:"confirm", title:"Delete this insert?", text:"“"+(x.partNumber||x.partName||"This insert")+"” and its "+x.photos.length+" photo"+(x.photos.length===1?"":"s")+" will be removed from this phone. Jobs are not changed.", ok:"Delete", danger:true, onOk:function(){
+  openModal({type:"confirm", title:"Delete this insert?", text:"“"+(x.partNumber||x.partName||"This insert")+"”, its "+x.photos.length+" photo"+(x.photos.length===1?"":"s")+" and "+x.specs.length+" spec sheet"+(x.specs.length===1?"":"s")+" will be removed from this phone. Jobs are not changed.", ok:"Delete", danger:true, onOk:function(){
     state.inserts=insAll().filter(function(y){ return y.id!==x.id; }); saveInserts();
     x.photos.forEach(function(p){ blobIdsOf(p).forEach(function(id){ if(!photoReferenced(id)) delPhoto(id); }); });
+    insSpecIds(x).forEach(function(id){ if(!photoReferenced(id)) delPhoto(id); });
     var bj=state.insBack && getJob(state.insBack); go(bj? "#/job/"+encodeURIComponent(bj.id) : "#/inserts"); showToast("Insert deleted");
   }});
 };
@@ -12974,6 +12983,25 @@ function insPdfBuild(list, onProg){
         });
       }); }, Promise.resolve({n:0, stop:false, rest:[]})).then(function(r){ return r.rest; });
     }
+    // v2.14.0: each spec sheet page on its own full page (landscape pages print landscape), after the insert sheet
+    function specPages(x){
+      var list=[]; (x.specs||[]).forEach(function(d){ d.pages.forEach(function(p, i){ list.push({d:d, p:p, i:i}); }); });
+      return list.reduce(function(pr, it){ return pr.then(function(){
+        var land=it.p.w>it.p.h, pw=land? H : W, ph=land? W : H;
+        doc.addPage("letter", land? "landscape" : "portrait"); pages++;
+        doc.setFillColor(NAVY[0],NAVY[1],NAVY[2]); doc.rect(0,0,pw,30,"F");
+        doc.setTextColor(255,255,255); doc.setFont("helvetica","bold"); doc.setFontSize(10);
+        doc.text("SPEC SHEET · "+(x.partNumber||"No part #"), M, 19);
+        doc.setFont("helvetica","normal"); doc.setFontSize(9);
+        doc.text(doc.splitTextToSize(it.d.name+(it.d.pages.length>1? "  ·  page "+(it.i+1)+" of "+it.d.pages.length : ""), pw/2)[0], pw-M, 19, {align:"right"});
+        if(onProg) onProg();
+        var bw=pw-2*M+20, bh=ph-30-46;
+        return insPdfImg(it.p.id, bw, bh).then(function(im){
+          if(im) doc.addImage(im.u, "JPEG", (pw-im.w)/2, 36+(bh-im.h)/2, im.w, im.h);
+          else { doc.setFontSize(10); doc.setTextColor(GREY[0],GREY[1],GREY[2]); doc.text("Spec sheet page missing on this phone", pw/2, ph/2, {align:"center"}); }
+        });
+      }); }, Promise.resolve());
+    }
     function sheet(x){
       var y=newPage(x, false), j=insJob(x);
       doc.setTextColor(NAVY[0],NAVY[1],NAVY[2]); doc.setFont("helvetica","bold"); doc.setFontSize(24); doc.text(String(x.partNumber||"No part #"), M, y+14);
@@ -12981,7 +13009,7 @@ function insPdfBuild(list, onProg){
       y+=46;
       y=cellRow(y, [["Part number", x.partNumber], ["Part name", x.partName]]);
       y=cellRow(y, [["Tooling (mold #)", x.toolNumber], ["Mold part", j? j.partName : ""], ["Customer", x.customer]]);
-      y=cellRow(y, [["Qty on hand", x.qty], ["Stored at", x.location], ["Sheet date", fmtDate(made)]]);
+      y=cellRow(y, [["Cavities", x.cavities], ["Qty on hand", x.qty], ["Stored at", x.location], ["Sheet date", fmtDate(made)]]);
       if(String(x.notes||"").trim()){
         var nl=doc.setFontSize(10.5).splitTextToSize(String(x.notes), W-2*M-14).slice(0, 14), nh=26+nl.length*13.5;
         doc.setDrawColor(LINE[0],LINE[1],LINE[2]); doc.rect(M, y, W-2*M, nh);
@@ -12990,15 +13018,20 @@ function insPdfBuild(list, onProg){
       }
       y+=16;
       doc.setFont("helvetica","bold"); doc.setFontSize(12); doc.setTextColor(NAVY[0],NAVY[1],NAVY[2]); doc.text("Photos ("+x.photos.length+")", M, y); y+=10;
-      if(!x.photos.length){ doc.setFont("helvetica","normal"); doc.setFontSize(10); doc.setTextColor(GREY[0],GREY[1],GREY[2]); doc.text("No photos yet.", M, y+14); return Promise.resolve(); }
-      var shown=0;
-      function more(ps, yy){ return photoGrid(x, ps, yy, shown).then(function(rest){ shown+=ps.length-rest.length; if(!rest.length) return; return more(rest, newPage(x, true)); }); }
-      return more(x.photos, y);
+      var specN=(x.specs||[]).reduce(function(a,d){ return a+d.pages.length; }, 0);
+      if(specN){ doc.setFont("helvetica","normal"); doc.setFontSize(9); doc.setTextColor(GREY[0],GREY[1],GREY[2]); doc.text("Spec sheets follow: "+x.specs.length+" ("+specN+" page"+(specN===1?"":"s")+")", W-M, y-10, {align:"right"}); }
+      var done;
+      if(!x.photos.length){ doc.setFont("helvetica","normal"); doc.setFontSize(10); doc.setTextColor(GREY[0],GREY[1],GREY[2]); doc.text("No photos yet.", M, y+14); done=Promise.resolve(); }
+      else { var shown=0;
+        var more=function(ps, yy){ return photoGrid(x, ps, yy, shown).then(function(rest){ shown+=ps.length-rest.length; if(!rest.length) return; return more(rest, newPage(x, true)); }); };
+        done=more(x.photos, y); }
+      return done.then(function(){ return specPages(x); });
     }
     return list.reduce(function(p, x){ return p.then(function(){ return sheet(x); }); }, Promise.resolve()).then(function(){
-      for(var i=1;i<=pages;i++){ doc.setPage(i); doc.setDrawColor(LINE[0],LINE[1],LINE[2]); doc.line(M, H-34, W-M, H-34);
+      for(var i=1;i<=pages;i++){ doc.setPage(i); var fw=doc.internal.pageSize.getWidth(), fh=doc.internal.pageSize.getHeight();
+        doc.setDrawColor(LINE[0],LINE[1],LINE[2]); doc.line(M, fh-34, fw-M, fh-34);
         doc.setFont("helvetica","normal"); doc.setFontSize(8); doc.setTextColor(GREY[0],GREY[1],GREY[2]);
-        doc.text(String(br.footer||""), M, H-22); doc.text("Page "+i+" of "+pages, W-M, H-22, {align:"right"}); }
+        doc.text(String(br.footer||""), M, fh-22); doc.text("Page "+i+" of "+pages, fw-M, fh-22, {align:"right"}); }
       return doc.output("blob");
     });
   });
@@ -13011,14 +13044,83 @@ function insPdfName(list){
 var insPdfBusy=false;
 function insPdfGo(list){
   if(insPdfBusy || !list.length) return;
-  var total=list.reduce(function(n,x){ return n+x.photos.length; }, 0), done=0;
+  var total=list.reduce(function(n,x){ return n+x.photos.length+(x.specs||[]).reduce(function(a,d){ return a+d.pages.length; }, 0); }, 0), done=0;
   insPdfBusy=true; setBusy("Making the insert PDF…");
-  insPdfBuild(list, function(){ done++; setBusy("Making the insert PDF… photo "+done+" of "+total, {pct:Math.round(100*done/Math.max(1,total))}); })
+  insPdfBuild(list, function(){ done++; setBusy("Making the insert PDF… image "+done+" of "+total, {pct:Math.round(100*done/Math.max(1,total))}); })
     .then(function(blob){ insPdfBusy=false; setBusy(null); return spdfDeliver(blob, insPdfName(list), null); })
     .catch(function(e){ insPdfBusy=false; setBusy(null); showToast("Couldn’t make the PDF: "+((e && e.message)||"unknown error"), {err:true, ms:7000}); });
 }
 ACT.insPdf = function(){ var x=curIns(); if(x) insPdfGo([x]); };
 ACT.insPdfAll = function(){ var q=String(state.insSearch||"").trim(); insPdfGo(insAll().filter(function(x){ return insMatches(x, q) && !insEmpty(x); }).sort(function(a,b){ return (a.toolNumber||"~").localeCompare(b.toolNumber||"~", undefined, {numeric:true}) || (a.partNumber||"~").localeCompare(b.partNumber||"~", undefined, {numeric:true}); })); };
+/* v2.14.0 Insert spec sheets: scan (camera), gallery, or Drive / Files (photos or PDFs). Stored like mold drawings
+   (each PDF page / photo kept as a full-size page picture) and printed as full pages after the insert sheet. */
+var insSpecBusy=false;
+function insSpecsHtml(x){
+  var L=x.specs||[], n=L.reduce(function(a,d){ return a+d.pages.length; }, 0);
+  var h='<section class="card" id="insSpecs"><div class="sec-hd"><h2>Spec sheets</h2><span class="meta">'+L.length+(n>L.length? ' · '+n+' pages' : '')+'</span></div><div class="card-bd">';
+  if(L.length) h+='<div class="jobs">'+L.map(function(d){
+    return '<div class="jobcard card-tap" data-act="insSpecOpen" data-id="'+esc(d.id)+'" role="button" tabindex="0"><div class="thumb">'+(d.thumb? '<img data-pid="'+esc(d.thumb)+'" alt="">' : '📄')+'</div>'+
+      '<div class="jm"><div class="part">'+esc(d.name)+'</div><div class="sub">'+esc(d.kind==="image"? "Scan / photo" : "PDF · "+d.pages.length+" page"+(d.pages.length>1?"s":""))+(d.addedAt? ' · added '+esc(fmtDate(d.addedAt)) : '')+'</div></div></div>';
+  }).join("")+'</div><div class="sp"></div>';
+  else h+='<p class="faint center" style="margin:6px 0 12px">No spec sheets yet. Scan the paper sheet with the camera, or add a photo or PDF.</p>';
+  h+='<div class="btnrow"><button class="btn primary" data-act="insSpecCam">📷 Scan</button><button class="btn ghost" data-act="insSpecLib">🖼️ Gallery</button><button class="btn ghost" data-act="insSpecFiles">📁 Drive / Files</button></div>';
+  return h+'</div></section>';
+}
+function insSpecFind(x, id){ return (x.specs||[]).find(function(d){ return d.id===id; }) || null; }
+function insSpecAddFiles(files){
+  var x=curIns(); state.insPick=null; if(!x || insSpecBusy || !files.length) return;
+  insSpecBusy=true; DW.word="spec sheet";
+  var xid=x.id, added=0, notes=[];
+  files.reduce(function(p, f){ return p.then(function(){ return insSpecAddOne(xid, f).then(function(r){ if(r.ok) added++; if(r.msg) notes.push(r.msg); }); }); }, Promise.resolve()).then(function(){
+    insSpecBusy=false; DW.word="drawing"; setBusy(null); render();
+    if(notes.length) showToast((added? (added>1? added+" spec sheets added. " : "Spec sheet added. ") : "")+notes.join(" "), {err:!added, ms:9000});
+    else if(added){ showToast(added>1? added+" spec sheets added — they print after the insert sheet" : "Spec sheet added — it prints after the insert sheet"); var el=$("insSpecs"); if(el) el.scrollIntoView({block:"start"}); }
+  });
+}
+function insSpecAddOne(xid, file){   // same steps as a mold drawing (dwAddOne), saved on the insert
+  var label=file && file.name? "“"+file.name+"”" : "That file", stored=[];
+  if(!file || !file.size) return Promise.resolve({msg:label+" is empty."});
+  if(file.size>DW.maxBytes) return Promise.resolve({msg:label+" is "+fmtBytes(file.size)+" — too big. Spec sheets can be up to 20 MB."});
+  return classifyFile(file).then(function(c){
+    if(c.kind==="pdf") return dwFromPdf(c.file, label, stored);
+    if(c.kind==="image") return dwFromImage(c.file, label, stored);
+    throw dwErr(label+" isn’t a PDF or a photo.");
+  }).then(function(r){
+    var x=getIns(xid);
+    if(!x){ stored.forEach(delPhoto); return {}; }
+    var nm=String(file.name||"").replace(/\.[A-Za-z0-9]{2,5}$/,"").replace(/[_]+/g," ").replace(/\s+/g," ").trim();
+    if(!nm || /^(image|img|photo|scan|pxl|dsc)[\s\d-]*$|^\d[\d\s-]*$/i.test(nm)) nm="Spec sheet "+((x.specs||[]).length+1);
+    var d={id:uid(), name:nm.slice(0,120), kind:r.kind, pages:r.pages, addedAt:nowIso(), bytes:file.size};
+    if(r.thumb) d.thumb=r.thumb; if(r.srcPages) d.srcPages=r.srcPages;
+    x.specs=(x.specs||[]).concat([d]); x.updatedAt=nowIso(); saveInserts();
+    return {ok:true, msg:r.msg? r.msg.replace("one drawing","one spec sheet") : ""};
+  }).catch(function(e){
+    stored.forEach(delPhoto);
+    return {msg:(e && e.full)? e.message : label+" couldn’t be added: "+((e && e.message)||"unknown error")};
+  });
+}
+function insSpecModalHtml(m){
+  var x=curIns(), d=x && insSpecFind(x, m.id); if(!d) return null;
+  return '<h3>Spec sheet</h3><div class="field"><label class="fl" for="insSpecName">Name</label><input class="inp" id="insSpecName" maxlength="120" value="'+esc(d.name)+'" autocomplete="off"></div>'+
+    '<div style="max-height:52vh;overflow:auto;border-radius:10px;background:#eef1f5;padding:6px">'+d.pages.map(function(p, i){ return '<img data-pid="'+esc(p.id)+'" alt="Page '+(i+1)+'" style="display:block;width:100%;height:auto;background:#fff;margin:0 0 6px;border-radius:6px">'; }).join("")+'</div>'+
+    '<p class="faint" style="margin:8px 0">'+esc(d.kind==="image"? "Scan / photo" : "PDF · "+d.pages.length+" page"+(d.pages.length>1?"s":"")+(d.srcPages? " (first "+d.pages.length+" of "+d.srcPages+")" : ""))+' · '+esc(fmtBytes(d.bytes||0))+'</p>'+
+    '<div class="actions"><button class="btn ghost danger" data-act="insSpecRemove" data-id="'+esc(d.id)+'">Remove</button><button class="btn primary" data-act="insSpecSave" data-id="'+esc(d.id)+'">Done</button></div>';
+}
+ACT.insSpecCam = function(){ state.insPick="spec"; $("inPhotoCam").click(); };
+ACT.insSpecLib = function(){ state.insPick="spec"; $("inPhotoLib").click(); };
+ACT.insSpecFiles = function(){ state.insPick=null; $("inDrawing").click(); };   // PDFs or photos; this picker also offers Google Drive
+ACT.insSpecOpen = function(t){ openModal({type:"insSpec", id:t.getAttribute("data-id")}); };
+ACT.insSpecSave = function(t){
+  var x=curIns(), d=x && insSpecFind(x, t.getAttribute("data-id")), el=$("insSpecName");
+  if(d && el){ var v=el.value.replace(/\s+/g," ").trim().slice(0,120); if(v && v!==d.name){ d.name=v; x.updatedAt=nowIso(); saveInserts(); } }
+  closeModal(); render();
+};
+ACT.insSpecRemove = function(t){
+  var x=curIns(), id=t.getAttribute("data-id"), d=x && insSpecFind(x, id); if(!d) return;
+  var i=x.specs.indexOf(d); x.specs.splice(i,1); x.updatedAt=nowIso(); saveInserts(); closeModal(); render();
+  showToast("Spec sheet removed", {act:function(){ var y=getIns(x.id); if(!y) return; y.specs.splice(Math.min(i, y.specs.length),0,d); y.updatedAt=nowIso(); saveInserts(); render(); }, actLabel:"UNDO",
+    onExpire:function(){ dwBlobIds({drawings:[d]}).forEach(function(b){ if(!photoReferenced(b)) delPhoto(b); }); }});
+};
 // leaving a brand-new insert that was never filled in: drop it, so a stray tap on + New insert leaves nothing behind
 function insLeave(prev, next){
   if(prev.view!=="insert" || (next.view==="insert" && next.ins===prev.ins)) return;
