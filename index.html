@@ -13089,7 +13089,8 @@ function insSpecAddOne(xid, file){   // same steps as a mold drawing (dwAddOne),
     var x=getIns(xid);
     if(!x){ stored.forEach(delPhoto); return {}; }
     var nm=String(file.name||"").replace(/\.[A-Za-z0-9]{2,5}$/,"").replace(/[_]+/g," ").replace(/\s+/g," ").trim();
-    if(!nm || /^(image|img|photo|scan|pxl|dsc)[\s\d-]*$|^\d[\d\s-]*$/i.test(nm)) nm="Spec sheet "+((x.specs||[]).length+1);
+    // camera / app file names (IMG_2041, 1734405612345, 796a45b2-image, PXL_…, Screenshot_…) become "Spec sheet N"
+    if(!nm || /^(image|img|photo|scan|pxl|dsc|screenshot|camera|doc)([\s._-]*\d[\s\d._-]*)?$/i.test(nm) || /^[0-9a-f][0-9a-f\s._-]*(image|img|photo)?$/i.test(nm)) nm="Spec sheet "+((x.specs||[]).length+1);
     var d={id:uid(), name:nm.slice(0,120), kind:r.kind, pages:r.pages, addedAt:nowIso(), bytes:file.size};
     if(r.thumb) d.thumb=r.thumb; if(r.srcPages) d.srcPages=r.srcPages;
     x.specs=(x.specs||[]).concat([d]); x.updatedAt=nowIso(); saveInserts();
