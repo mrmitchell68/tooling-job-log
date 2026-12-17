@@ -20,6 +20,11 @@ tests/                 Playwright end-to-end tests (test.py, test_refsheet.py, t
 All URLs are relative, so it runs from any path: `https://<user>.github.io/<repo>/`, a subfolder, or localhost.
 
 
+## What's new in 2.15.0 — Bigger photos on the insert PDF
+
+- Gallery photos on the insert sheet PDF are about twice as big, and they're never stretched or squashed. A wide photo gets a full-width row, and two upright photos share a row. Each photo is up to about 4 inches tall and keeps its own shape. A thin border goes around each photo, with its number and caption underneath.
+- Bigger photos can take more pages. Each insert still starts on page 1 with its details, and spec sheets follow the photos.
+
 ## What's new in 2.14.0 — Insert cavities and spec sheets
 
 - Inserts have a **Number of cavities** field. It shows on the insert list (Cav N) and on the insert sheet PDF.

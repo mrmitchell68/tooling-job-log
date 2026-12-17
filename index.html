@@ -940,7 +940,7 @@ body.crew-mode .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.14.0";
+var APP_VERSION = "2.15.0";
 // v2.9.9: the same code also runs the crew viewer (./crew/), view-only. CREW is set by crew/index.html before this script runs.
 var CREW = window.TJL_CREW===true;
 var ASSET = (typeof window.__TJL_ASSET_BASE==="string")? window.__TJL_ASSET_BASE : "";   // "../" in the crew viewer
@@ -12966,22 +12966,34 @@ function insPdfBuild(list, onProg){
       });
       return y+hMax;
     }
-    function photoGrid(x, ps, y, startNo){   // 2 columns; returns photos that did not fit
-      var gap=12, cw=(W-2*M-gap)/2, capH=16, ch=Math.min(196, Math.max(140, Math.floor((H-48-y-2*(capH+6))/2)));   // page 1: shrink a little so two rows (4 photos) fit under the details
-      return ps.reduce(function(p, ph, k){ return p.then(function(placed){
-        if(placed.stop) return placed;
-        if(y+ch+capH > H-48){ placed.stop=true; placed.rest=ps.slice(k); return placed; }
-        var col=placed.n%2, x0=M+col*(cw+gap);
-        if(onProg) onProg();
-        return insPdfImg(ph.id, cw-8, ch-8).then(function(im){
-          doc.setDrawColor(LINE[0],LINE[1],LINE[2]); doc.setFillColor(246,248,250); doc.rect(x0, y, cw, ch, "FD");
-          if(im) doc.addImage(im.u, "JPEG", x0+(cw-im.w)/2, y+(ch-im.h)/2, im.w, im.h);
-          else { doc.setFontSize(9); doc.setTextColor(GREY[0],GREY[1],GREY[2]); doc.text("Picture missing on this phone", x0+cw/2, y+ch/2, {align:"center"}); }
-          doc.setFont("helvetica","bold"); doc.setFontSize(9); doc.setTextColor(20,24,30);
-          doc.text(doc.splitTextToSize((startNo+placed.n+1)+". "+(ph.label||"Photo"), cw)[0], x0, y+ch+11);
-          placed.n++; if(col===1) y+=ch+capH+6; return placed;
-        });
-      }); }, Promise.resolve({n:0, stop:false, rest:[]})).then(function(r){ return r.rest; });
+    // v2.15.0: bigger gallery photos, never stretched. A wide photo gets a full-width row; two upright (or square) photos
+    // share a row. Each photo keeps its own shape and is drawn as large as its row allows (up to 300 pt tall, about 4 in).
+    // Returns the photos that did not fit on this page.
+    function photoGrid(x, ps, y, startNo){
+      var gap=12, full=W-2*M, half=(full-gap)/2, capH=16, maxH=300, minH=170, bottom=H-46, n=0;
+      var ar=function(p){ return (+p.w>0 && +p.h>0)? p.w/p.h : 4/3; }, wide=function(p){ return ar(p)>=1.15; };
+      var rows=[], i=0;
+      while(i<ps.length){ if(wide(ps[i]) || i+1>=ps.length || wide(ps[i+1])){ rows.push([ps[i]]); i++; } else { rows.push([ps[i], ps[i+1]]); i+=2; } }
+      return rows.reduce(function(p, row, r){ return p.then(function(st){
+        if(st.stop) return st;
+        var colW=row.length===1? full : half;
+        var natural=Math.min(maxH, Math.max.apply(null, row.map(function(ph){ return colW/ar(ph); })));
+        var rowH=Math.min(natural, bottom-y-capH);
+        if(rowH<Math.min(natural, minH)){ st.stop=true; st.rest=[].concat.apply([], rows.slice(r)); return st; }
+        return row.reduce(function(q, ph, c){ return q.then(function(){
+          if(onProg) onProg();
+          var x0=M+c*(half+gap);
+          return insPdfImg(ph.id, colW, rowH).then(function(im){
+            var iw=im? im.w : colW, ih=im? im.h : rowH, ix=x0+(colW-iw)/2;
+            if(im) doc.addImage(im.u, "JPEG", ix, y, iw, ih);
+            else { doc.setFillColor(246,248,250); doc.rect(ix, y, iw, ih, "F"); doc.setFontSize(9); doc.setTextColor(GREY[0],GREY[1],GREY[2]); doc.text("Picture missing on this phone", ix+iw/2, y+ih/2, {align:"center"}); }
+            doc.setDrawColor(LINE[0],LINE[1],LINE[2]); doc.setLineWidth(0.8); doc.rect(ix, y, iw, ih);
+            doc.setFont("helvetica","bold"); doc.setFontSize(9); doc.setTextColor(20,24,30);
+            doc.text(doc.splitTextToSize((startNo+n+1)+". "+(ph.label||"Photo"), Math.max(iw, 120))[0], ix, y+ih+11);
+            n++;
+          });
+        }); }, Promise.resolve()).then(function(){ y+=rowH+capH+8; return st; });
+      }); }, Promise.resolve({stop:false, rest:[]})).then(function(st){ return st.rest; });
     }
     // v2.14.0: each spec sheet page on its own full page (landscape pages print landscape), after the insert sheet
     function specPages(x){
