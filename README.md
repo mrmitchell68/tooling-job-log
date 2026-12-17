@@ -20,6 +20,13 @@ tests/                 Playwright end-to-end tests (test.py, test_refsheet.py, t
 All URLs are relative, so it runs from any path: `https://<user>.github.io/<repo>/`, a subfolder, or localhost.
 
 
+## What's new in 2.14.0 — Insert cavities and spec sheets
+
+- Inserts have a **Number of cavities** field. It shows on the insert list (Cav N) and on the insert sheet PDF.
+- **Spec sheets** section on each insert: **📷 Scan** (camera), **🖼️ Gallery**, or **📁 Drive / Files** (photos or PDFs, up to 15 pages and 20 MB each). They're stored the same way as mold drawings: each page is kept as a full-size picture. Tap one to see its pages, rename it or remove it (with Undo). Spec sheets stay separate from the photo gallery.
+- The **insert sheet PDF** now prints each spec-sheet page on its own full page after the insert sheet. Landscape pages print landscape. Page 1 notes how many spec sheets follow.
+- Spec sheets are included in backup files, import, the Drive backup and both restores, and they're never removed by photo clean-ups.
+
 ## What's new in 2.13.0 — Inserts
 
 - **🔩 Inserts** (new button on the Jobs screen) is a list of its own, kept apart from the mold jobs. Each insert has **Part number, Part name, Tooling (mold #), Customer**, optional **Qty on hand, Stored at** and **Notes**, and a **Photo gallery** (take photo, gallery, Drive / Files; tap a photo to view, caption, reorder or delete it, with Undo).
