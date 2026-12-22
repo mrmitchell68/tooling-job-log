@@ -20,6 +20,14 @@ tests/                 Playwright end-to-end tests (test.py, test_refsheet.py, t
 All URLs are relative, so it runs from any path: `https://<user>.github.io/<repo>/`, a subfolder, or localhost.
 
 
+## What's new in 2.17.0 — Spec Photos labels, one approval
+
+- **✨ Get Grok photos** now also handles photos taken in the **Spec Photos** app that were never on the job. It looks in DCT / Spec Photos for this part's folder, finds the finished Grok version of each original by its Drive ID, and shows the two side by side with the label filled in.
+- The label comes from inside the original: Spec Photos writes it in the JPEG (EXIF ImageDescription, Software "Spec Photos"). Photos with a label are already checked, so one tap on **Use N Grok photos** adds them all in the order they were taken. You can change a label first. A label that is a Setup photos section, like Water hoses, goes into that section.
+- The original is saved behind each one (**👁 Show original**, **Revert to original**). Photos without a Spec Photos label are listed but not checked.
+- **Fixed:** Get Grok photos now also shows on a job that has no photos yet.
+- Lists use small previews, so many pairs don't fill the phone's memory.
+
 ## What's new in 2.16.0 — Label photos together, and Get Grok photos
 
 - **Several photos at once.** Adding two or more photos opens one screen with all of them instead of a label box per photo. Tap the ones that go together, then label them, move them to a Setup photos section, or delete them. The same screen opens from **☑ Select** on the Photos card, from a section page and from Arrange. Every change saves right away and has Undo. A single photo still gets the simple label box.
