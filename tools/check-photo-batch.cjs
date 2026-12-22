@@ -24,7 +24,9 @@ await pg.route('https://www.googleapis.com/drive/v3/**',async route=>{
   if(q.includes("name contains 'Studio'")) return j(D.studio);
   if(q.includes('(name=') && q.includes('image/')) return j(D.named.filter(f=>q.includes("name='"+f.name+"'")));
   if(q.includes("name='DCT'")) return j([{id:'DCT',name:'DCT'}]);
-  if(q.includes("'DCT' in parents")) return j([{id:'ROOT',name:'Photos'}]);
+  if(q.includes("'DCT' in parents")) return j([{id:'ROOT',name:'Photos'},{id:'SPECROOT',name:'Spec Photos'}].filter(f=>q.includes('name=')? f.name==='Photos' : true));
+  if(q.includes("'SPECROOT' in parents")) return j(D.spec||[]);
+  if(q.includes("'SPECDIR' in parents")) return j(D.specFiles||[]);
   if(q.includes("'ROOT' in parents")) return j(D.folders);
   return j([]);
 });
@@ -87,7 +89,7 @@ for(const [i,s] of [[0,'S1'],[1,'S2'],[2,'S3']]){ const p=j.photos[i], o=before.
 assert.deepEqual(j.photos.slice(3),before.photos.slice(3)); assert.equal(await pg.locator('#photosCard .stg.on').count(),3); await pg.locator('#photosCard').scrollIntoViewIfNeeded(); await shot('4-tags');
 // ---- undo, then again ----
 await pg.click('[data-act="toastAct"]'); assert.deepEqual((await J()).photos,before.photos,'undo puts the originals back');
-await pg.click('[data-act="gkOpen"]'); await pg.waitForSelector('#gkGo'); await pg.click('#gkGo'); await pg.waitForFunction(()=>window.__tjl.state.jobs[0].photos.filter(p=>p.studio).length===2);
+await pg.click('[data-act="gkOpen"]'); await pg.waitForSelector('#gkGo'); await pg.getByText('Use 2 Grok photos').waitFor(); await pg.click('#gkGo'); await pg.waitForFunction(()=>window.__tjl.state.jobs[0].photos.filter(p=>p.studio).length===2);
 await pg.click('[data-act="gkOpen"]'); await pg.waitForSelector('#gkGo'); assert.equal(await pg.locator('.gk-row').count(),1,'used ones are not offered again'); await pg.click('.sheet .actions [data-act="closeModal"]');
 // ---- viewer: peek at the original, then revert ----
 await pg.locator('#photosCard .ph').first().click(); await pg.waitForFunction(()=>(document.querySelector('#vimg img')||{}).src); const src=()=>pg.evaluate(()=>document.querySelector('#vimg img').src), s0=await src();
@@ -100,10 +102,32 @@ await pg.waitForFunction(id=>window.__tjl.state.jobs[0].photos[0].id!==id,before
 await pg.click('.sheet .actions [data-act="closeModal"]'); assert.match(await pg.textContent('[data-act="ceBatchOpen"]'),/from 4 photos/,'cut-out skips Studio photos');
 await pg.click('.arrbar [data-act="arrUndo"]'); assert.equal((await J()).photos[0].id,before.photos[0].id);
 await pg.click('[data-act="mpOpen"]'); await cell(4).click(); await pg.click('[data-act="mpTab"][data-v="del"]'); await pg.click('[data-act="mpDelete"]'); assert.equal((await J()).photos.length,4); await pg.click('[data-act="mpDone"]'); await pg.click('.arrbar [data-act="arrUndo"]'); assert.equal((await J()).photos.length,5,'arrange undo covers it');
+// ---- photos taken in Spec Photos: label read from inside the original, checked already, one tap, original kept ----
+const tag=(jpegBuf,label,soft='Spec Photos')=>{ // same layout Spec Photos writes: EXIF ImageDescription + Software
+  const v=[[0x10E,Buffer.from(label+'\0')],[0x131,Buffer.from(soft+'\0')]], head=8+2+24+4, body=Buffer.concat(v.filter(x=>x[1].length>4).map(x=>x[1].length%2?Buffer.concat([x[1],Buffer.alloc(1)]):x[1])), t=Buffer.alloc(head); let at=head;
+  t.write('II',0); t.writeUInt16LE(42,2); t.writeUInt32LE(8,4); t.writeUInt16LE(2,8);
+  v.forEach(([k,b],i)=>{const p=10+12*i;t.writeUInt16LE(k,p);t.writeUInt16LE(2,p+2);t.writeUInt32LE(b.length,p+4);if(b.length<=4)b.copy(t,p+8);else{t.writeUInt32LE(at,p+8);at+=b.length+b.length%2;}});
+  const seg=Buffer.concat([Buffer.from('Exif\0\0'),t,body]), h=Buffer.from([0xFF,0xE1,0,0]); h.writeUInt16BE(seg.length+2,2); return Buffer.concat([jpegBuf.subarray(0,2),h,seg,jpegBuf.subarray(2)]); };
+const jid2=await pg.evaluate(()=>{const a=window.__tjl,j=a.newJob({toolNumber:'777',partName:'Water Lid',customer:'C'});a.state.jobs.unshift(j);return j.id;}); await pg.evaluate(id=>{location.hash='#/job/'+id;},jid2); await pg.waitForFunction(()=>/Water Lid/i.test(document.querySelector('.topbar').textContent));
+D.spec=[{id:'SPECDIR',name:'Water Lid'}]; D.specFiles=['SP_ORIG_0001','SP_ORIG_0002','SP_ORIG_0003','SP_ORIG_0004'].map(id=>({id,name:id+'.jpg',parents:['SPECDIR']})); D.folders=[];
+D.studio=[1,2,3,4].map(i=>({id:'W'+i,name:'Water Lid - Studio [SP_ORIG_000'+i+'].jpg',parents:['ELSEWHERE'],createdTime:'2026-12-22T00:00:0'+i+'Z',size:'9'})).concat([{id:'W9',name:'Other - Studio [SP_ORIG_0009].jpg',parents:['ELSEWHERE'],createdTime:'2026-12-22T00:00:00Z',size:'9'}]);
+for(let i=1;i<=4;i++) img['W'+i]=await jpg('#222','W'+i,1500,2000);
+img.SP_ORIG_0001=tag(await jpg('#c0392b','1'),'Mold top view'); img.SP_ORIG_0002=tag(await jpg('#1f6feb','2'),'Water hoses'); img.SP_ORIG_0003=tag(await jpg('#555','3'),'SAMSUNG','phone camera'); img.SP_ORIG_0004=tag(await jpg('#1b7a43','4'),'M\u00f8 2'); 
+await pg.click('[data-act="gkOpen"]'); await pg.getByText('Use 3 Grok photos').waitFor(); assert.equal(await pg.locator('.gk-row').count(),4,'other parts are left out');
+assert.deepEqual(await pg.locator('.gk-row .inp').evaluateAll(L=>L.map(x=>x.value)),['Mold top view','Water hoses','','M\u00f8 2'],'only Spec Photos labels are used'); await shot('6-spec-photos');
+await pg.fill('#gkLab3','Gate close-up'); await pg.locator('[data-act="gkZoom"]').first().click(); await pg.waitForSelector('.gk-big img >> nth=1'); await pg.click('[data-act="gkZoomBack"]'); assert.equal(await pg.inputValue('#gkLab3'),'Gate close-up','typed label survives');
+await pg.click('#gkGo'); await pg.waitForFunction(()=>window.__tjl.state.jobs[0].photos.length===3); j=await J();
+assert.deepEqual(j.photos.map(p=>[p.label,p.cat||'',p.studio,p.suggestSource]),[['Mold top view','',true,'drive:SP_ORIG_0001'],['Water hoses','waterHoses',true,'drive:SP_ORIG_0002'],['Gate close-up','',true,'drive:SP_ORIG_0004']]);
+for(const p of j.photos){ assert(await has(p.id)); assert(await has(p.origId),'original kept'); }
+await pg.click('[data-act="toastAct"]'); assert.equal((await J()).photos.length,0,'undo');
+await pg.click('[data-act="gkOpen"]'); await pg.getByText('Use 3 Grok photos').waitFor(); await pg.click('#gkGo'); await pg.waitForFunction(()=>window.__tjl.state.jobs[0].photos.length===3); await shot('7-in-job');
+D.studio.push({id:'W1b',name:'Water Lid - Studio [SP_ORIG_0001].jpg',parents:['ELSEWHERE'],createdTime:'2026-12-23T00:00:00Z',size:'9'}); img.W1b=img.W1;
+await pg.click('[data-act="gkOpen"]'); await pg.getByText('newer version').waitFor(); assert.equal(await pg.locator('.gk-row').count(),2,'a newer edit is offered as a swap'); await pg.click('.sheet .actions [data-act="closeModal"]');
+await pg.evaluate(id=>{const s=window.__tjl.state;s.jobs=s.jobs.filter(j=>j.id!==id);location.hash='#/';},jid2);
 // ---- saved for real ----
 await pg.waitForTimeout(600); await pg.goto(URL0+'?r=1#/job/'+jid); await pg.waitForFunction(()=>!!window.__tjl&&!!document.querySelector('#photosCard')); j=await J(); assert.equal(j.photos[1].studioSrc,'S2'); assert(await has(j.photos[1].origId));
 assert(ops.every(m=>m==='GET'),'Drive is only read'); assert.deepEqual(errors,[],'no page errors');
-console.log('Photo batch checks passed (bad picture skipped, label / move / delete several with undo, Grok pairing and swap, original kept, peek, revert, rotate size).');
+console.log('Photo batch checks passed (bad picture skipped, label / move / delete several with undo, Grok pairing and swap, original kept, peek, revert, Spec Photos labels, rotate size).');
 }catch(e){ console.error(e); process.exitCode=1; }
 finally{ await browser.close(); server.close(); }
 })();

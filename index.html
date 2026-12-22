@@ -911,6 +911,7 @@ body:has(#mpGrid) .toast{bottom:auto;top:calc(12px + env(safe-area-inset-top,0px
 .gk-strip{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px}
 .gk-strip button{flex:0 0 72px;padding:0;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:none}
 .gk-strip img{width:72px;height:72px;object-fit:cover;display:block}
+.gk-row .inp{margin-bottom:8px}
 .gk-h{margin:16px 0 4px;font-size:18px}
 .gk-big img{width:100%;max-height:70vh;object-fit:contain;display:block;margin:4px 0 12px;border-radius:10px}
 .ph .cap.warn{background:linear-gradient(transparent,rgba(120,80,0,.92))}
@@ -975,7 +976,7 @@ body:has(#mpGrid) .toast{bottom:auto;top:calc(12px + env(safe-area-inset-top,0px
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.16.0";
+var APP_VERSION = "2.17.0";
 // v2.9.9: the same code also runs the crew viewer (./crew/), view-only. CREW is set by crew/index.html before this script runs.
 var CREW = window.TJL_CREW===true;
 var ASSET = (typeof window.__TJL_ASSET_BASE==="string")? window.__TJL_ASSET_BASE : "";   // "../" in the crew viewer
@@ -5959,7 +5960,7 @@ function photosHtml(j){
     }).join("")+'</div><p class="faint" id="photoDriveLine" style="margin:8px 0 0">'+photoLineHtml(j)+'</p><div class="sp"></div>';
   } else h += '<p class="faint center" style="margin:6px 0 12px">No photos yet — mold halves, gate, water lines, setup sheet…</p>';
   h += '<div class="btnrow"><button class="btn primary" data-act="photoCam">📷 Take photo</button><button class="btn ghost" data-act="photoLib">🖼️ Gallery</button><button class="btn ghost" data-act="photoFiles">📁 Drive / Files</button></div>';
-  if(n && !CREW && !j.example) h += '<button class="btn ghost block" style="margin-top:8px" data-act="gkOpen">✨ Get Grok photos</button>';
+  if(!CREW && !j.example) h += '<button class="btn ghost block" style="margin-top:8px" data-act="gkOpen">✨ Get Grok photos</button>';
   return h + '</div></section>';
 }
 
@@ -8326,10 +8327,11 @@ function gkIds(tok, ps){
 }
 function gkLookup(m, tok){
   if(!psCurrent(m)) return; m.token=tok; m.reading=true; m.error=""; renderModal();
-  var j=curJob(), files=[], ids=null;
+  var j=curJob(), files=[], ids=null, spec={};
   gkFiles(tok, "name contains 'Studio'", 5).then(function(L){ files=L.filter(function(f){ return gkSrc(f.name) && !(+f.size>18*1024*1024); }); return files.length? gkIds(tok, j.photos.filter(function(p){ return p && !/^ex_/.test(p.id); })) : null; })
   .then(function(r){ ids=r; if(!files.length) return null;
     return psDriveRoot(tok).then(function(root){ return drvList(tok, "trashed=false and mimeType='application/vnd.google-apps.folder' and "+drvQ(root.id)+" in parents").then(function(L){ var ok={}; psFolders(L, j, psPrior(j)).rows.forEach(function(f){ ok[f.id]=1; }); L.forEach(function(f){ if(ids.parents[f.id]) ok[f.id]=1; }); return ok; }); }).catch(function(e){ if(/sign-in|reach|too long/i.test((e && e.message)||"")) throw e; return null; }); })   // no single DCT / Photos folder: exact pairs still work
+  .then(function(folders){ return files.length? gkSpecIds(tok, j).then(function(x){ spec=x; return folders; }) : folders; })
   .then(function(folders){
     if(!psCurrent(m)) return;
     var newest={}, on={}, used={}, tagged=false;
@@ -8339,40 +8341,79 @@ function gkLookup(m, tok){
     m.rows=[]; m.done=0;
     j.photos.forEach(function(p){ var f=null; (ids? ids.by[p.id]||[] : []).forEach(function(id){ if(newest[id] && (!f || String(newest[id].createdTime||"")>String(f.createdTime||""))) f=newest[id]; });
       if(!f) return; used[f.id]=1; if(p.studioSrc===f.id || on[f.id]){ m.done++; return; } m.rows.push({did:f.id, name:f.name, pid:p.id, use:true, newer:!!p.studio}); });
-    Object.keys(newest).forEach(function(k){ var f=newest[k]; if(used[f.id] || on[f.id] || !folders || !(f.parents||[]).some(function(x){ return folders[x]; })) return; m.rows.push({did:f.id, name:f.name, pid:"", use:false}); });
+    Object.keys(newest).forEach(function(k){ var f=newest[k]; if(used[f.id] || on[f.id]) return; if(!spec[k] && !(folders && (f.parents||[]).some(function(x){ return folders[x]; }))) return; m.rows.push({did:f.id, name:f.name, pid:"", use:false, src:k, label:""}); });
+    m.rows=m.rows.filter(function(r){ return r.pid; }).concat(m.rows.filter(function(r){ return !r.pid; }).sort(function(a,b){ return String(spec[a.src]||"~").localeCompare(String(spec[b.src]||"~"), undefined, {numeric:true}); }));   // new ones in the order they were taken
     m.reading=false; m.looked=true; if(tagged) saveJobs(); renderModal(); gkLoad(m);
   }).catch(function(e){ if(psCurrent(m)){ m.reading=false; m.error=(e && e.message)||"Couldn’t read Google Drive."; renderModal(); } });
 }
+// v2.17.0: originals taken in Spec Photos for this part (DCT / Spec Photos / <part>), by Drive id. Trouble here never stops the rest.
+function gkSpecIds(tok, j){
+  var out={};
+  return drvRoot(tok).then(function(root){ return drvList(tok, "trashed=false and mimeType='application/vnd.google-apps.folder' and "+drvQ(root.id)+" in parents"); }).then(function(L){
+    var seq=Promise.resolve(); psFolders(L, j, psPrior(j)).rows.slice(0,5).forEach(function(f){ seq=seq.then(function(){ return gkFiles(tok, drvQ(f.id)+" in parents", 3); }).then(function(F){ F.forEach(function(x){ out[x.id]=x.name||"photo"; }); }); });
+    return seq; }).then(function(){ return out; }, function(){ return out; });
+}
+// The label Spec Photos wrote inside the picture (EXIF ImageDescription, only when Software is "Spec Photos"). null = not from there or no label.
+function gkReadLabel(blob){
+  return blob.slice(0,65536).arrayBuffer().then(function(buf){
+    var b=new Uint8Array(buf), d=new DataView(buf), i=2; if(b[0]!==0xFF || b[1]!==0xD8) return null;
+    while(i+10<b.length && b[i]===0xFF && b[i+1]>=0xE0 && b[i+1]<=0xEF){
+      var len=2+d.getUint16(i+2);
+      if(b[i+1]===0xE1 && b[i+4]===0x45 && b[i+5]===0x78 && b[i+6]===0x69 && b[i+7]===0x66){
+        var T=i+10, le=b[T]===0x49, p=T+d.getUint32(T+4, le), n=d.getUint16(p, le), v={};
+        for(var k=0;k<n && k<60;k++){ var e=p+2+12*k, tag=d.getUint16(e, le), c=d.getUint32(e+4, le); if((tag===0x10E || tag===0x131) && c<1000){ var at=c<=4? e+8 : T+d.getUint32(e+8, le); v[tag]=new TextDecoder().decode(b.subarray(at, at+c)).replace(/\0+$/,""); } }
+        return v[0x131]==="Spec Photos" && v[0x10E]? v[0x10E].replace(/\s+/g," ").trim().slice(0,80) || null : null;
+      }
+      i+=len;
+    }
+    return null; }).catch(function(){ return null; });
+}
+function gkThumb(blob){   // small picture for the list, so many pairs don't fill the phone's memory
+  return loadImage(blob).then(function(im){ var s=Math.min(1, 640/Math.max(im.naturalWidth, im.naturalHeight)), c=document.createElement("canvas"); c.width=Math.round(im.naturalWidth*s); c.height=Math.round(im.naturalHeight*s); c.getContext("2d").drawImage(im,0,0,c.width,c.height); return canvasBlob(c,"image/jpeg",0.8); });
+}
+// the original of a photo that isn't on this job yet: its label, and the picture to keep behind the Grok one
+function gkFetchOrig(m, r){
+  return psBlob({did:r.src}, m).then(function(b){ return gkReadLabel(b).then(function(lab){ return compressPhoto(b).then(function(c){ return gkThumb(c.blob).then(function(t){
+    r.orig=c; if(psCurrent(m)) r.ourl=URL.createObjectURL(t); if(lab){ r.tagged=true; gkKeep(m); if(!r.touched){ r.label=lab; r.use=true; } } }); }); }); }).catch(function(){});   // original moved or deleted: the Grok photo can still be added
+}
 function gkFetch(m, r){
   if(r.blob) return Promise.resolve(r);
-  if(!r.p) r.p=psBlob({did:r.did}, m).then(compressPhoto).then(function(c){ r.blob=c.blob; r.w=c.w; r.h=c.h; if(psCurrent(m)) r.url=URL.createObjectURL(c.blob); r.err=""; return r; }).catch(function(e){ r.p=null; r.err=(e && e.message)||"Couldn’t load this photo."; throw e; });
+  if(!r.p) r.p=(r.src && !r.pid? gkFetchOrig(m, r) : Promise.resolve()).then(function(){ return psBlob({did:r.did}, m); }).then(compressPhoto).then(function(c){ return gkThumb(c.blob).then(function(t){ r.blob=c.blob; r.w=c.w; r.h=c.h; if(psCurrent(m)) r.url=URL.createObjectURL(t); r.err=""; return r; }); }).catch(function(e){ r.p=null; r.err=(e && e.message)||"Couldn’t load this photo."; throw e; });
   return r.p;
 }
 function gkLoad(m){
-  var q=m.rows.slice(); function next(){ var r=q.shift(); if(!r || !psCurrent(m)) return; gkFetch(m, r).catch(function(){}).then(function(){ if(psCurrent(m)){ var el=$("gkIm"+m.rows.indexOf(r)); if(el) el.innerHTML=gkImg(r); } next(); }); }
+  var q=m.rows.slice(); function next(){ var r=q.shift(); if(!r || !psCurrent(m)) return; gkFetch(m, r).catch(function(){ r.use=false; }).then(function(){ r.ready=true; if(psCurrent(m) && !m.zoom){ var i=m.rows.indexOf(r), el=$("gkRow"+i); gkKeep(m); if(el){ el.outerHTML=gkRowHtml(curJob(), m, i); hydratePhotos($("gkRow"+i)); } if($("gkGo")) $("gkGo").textContent=gkGoText(m); } next(); }); }
   next(); next();
 }
 function gkImg(r){ return r.url? '<img src="'+esc(r.url)+'" alt="Grok photo">' : '<span class="faint">'+esc(r.err||"Loading…")+'</span>'; }
 function gkUse(m){ return (m.rows||[]).filter(function(r){ return r.use; }); }
 function gkHtml(j, m){
   var h='<h3>Get Grok photos</h3>';
-  if(m.zoom){ var z=m.zoom; return h+'<div class="gk-big"><b>Grok</b>'+gkImg(z)+(z.pid? '<b>Original</b><img data-pid="'+esc(z.pid)+'" alt="Original photo">' : '')+'</div><div class="actions"><button class="btn primary" data-act="gkZoomBack">Back</button></div>'; }
+  if(m.zoom){ var z=m.zoom; return h+'<div class="gk-big"><b>Grok</b>'+(z.full? '<img src="'+esc(z.full)+'" alt="Grok photo">' : gkImg(z))+(z.pid? '<b>Original</b><img data-pid="'+esc(z.pid)+'" alt="Original photo">' : z.ofull? '<b>Original</b><img src="'+esc(z.ofull)+'" alt="Original photo">' : '')+'</div><div class="actions"><button class="btn primary" data-act="gkZoomBack">Back</button></div>'; }
   if(m.reading) return h+'<p class="sub" role="status">Looking for finished photos in Google Drive…</p><div class="actions"><button class="btn ghost" data-act="closeModal">Cancel</button></div>';
   if(m.error || !m.looked) return h+(m.error? '<p class="sub" role="alert">'+esc(m.error)+'</p>' : '')+'<div class="actions"><button class="btn ghost" data-act="closeModal">Close</button><button class="btn primary" data-act="gkConnect">Try again</button></div>';
   var pairs=[], loose=[]; m.rows.forEach(function(r, i){ (r.pid? pairs : loose).push(i); });
   if(!m.rows.length) return h+'<p class="sub">'+(m.done? '✓ Every finished Grok photo for this job is already here ('+m.done+').' : 'No finished Grok photos for this job yet. Your Grok agent has to edit the originals in DCT / Photos first, then tap this again.')+'</p><div class="actions"><button class="btn primary" data-act="closeModal">OK</button></div>';
   if(pairs.length) h+='<p class="sub">Each Grok photo takes its original’s place: same label, section and position. The original is kept.</p>';
-  pairs.forEach(function(i){ var r=m.rows[i], k=arrIdx(j, r.pid), p=j.photos[k]; if(!p) return;
-    h+='<div class="gk-row"><div class="gk-t">#'+(k+1)+' · '+esc(String(p.label||"").trim()||"No label yet")+(r.newer? ' <span class="faint">(newer version)</span>' : '')+'</div><div class="gk-two"><button data-act="gkZoom" data-i="'+i+'" aria-label="Enlarge"><small>'+(p.studio? 'Now' : 'Original')+'</small><span class="gk-im"><img data-pid="'+esc(p.id)+'" alt="Photo on this job"></span></button><button data-act="gkZoom" data-i="'+i+'" aria-label="Enlarge"><small>Grok</small><span class="gk-im" id="gkIm'+i+'">'+gkImg(r)+'</span></button></div>'+
-      '<button class="btn block '+(r.use?'good':'ghost')+'" data-act="gkPick" data-i="'+i+'" id="gkB'+i+'" aria-pressed="'+r.use+'">'+(r.use? '✓ Use the Grok photo' : 'Keep the original')+'</button></div>'; });
-  if(loose.length) h+='<h4 class="gk-h">Not matched ('+loose.length+')</h4><p class="sub">These are in this part’s folder, but their original isn’t on this job. Tap the photo it replaces, add it as a new photo, or leave it.</p>';
-  loose.forEach(function(i){ var r=m.rows[i];
-    h+='<div class="gk-row"><div class="gk-two one"><button data-act="gkZoom" data-i="'+i+'" aria-label="Enlarge"><small>Grok</small><span class="gk-im" id="gkIm'+i+'">'+gkImg(r)+'</span></button></div><div class="gk-strip">'+j.photos.map(function(p, k){ return p.studio || m.rows.some(function(x){ return x.pid===p.id; })? '' : '<button data-act="gkMatch" data-i="'+i+'" data-id="'+esc(p.id)+'" aria-label="Replaces photo '+(k+1)+'"><img data-pid="'+esc(p.id)+'" alt=""></button>'; }).join("")+'</div>'+
-      '<button class="btn block '+(r.use?'good':'ghost')+'" data-act="gkPick" data-i="'+i+'" id="gkB'+i+'" aria-pressed="'+r.use+'">'+(r.use? '✓ Add as a new photo' : '＋ Add as a new photo')+'</button></div>'; });
+  pairs.forEach(function(i){ h+=gkRowHtml(j, m, i); });
+  if(loose.length) h+='<h4 class="gk-h">Not on this job yet ('+loose.length+')</h4><p class="sub">Photos with a label from Spec Photos are already checked and go in as new photos. For the others, tap the photo it replaces, or add it as new.</p>';
+  loose.forEach(function(i){ h+=gkRowHtml(j, m, i); });
+  h+='<datalist id="gkLabels">'+PHOTO_PRESETS.map(function(v){ return '<option value="'+esc(v)+'">'; }).join("")+'</datalist>';
   return h+'<div class="actions"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn primary" id="gkGo" data-act="gkGo">'+gkGoText(m)+'</button></div>';
 }
-function gkGoText(m){ var n=gkUse(m).length; return n? "Use "+n+" Grok photo"+(n===1?"":"s") : "None chosen"; }
-function gkClose(m){ if(m && m.type==="grokPhotos") (m.rows||[]).forEach(function(r){ if(r.url){ URL.revokeObjectURL(r.url); r.url=""; } }); }
+function gkRowHtml(j, m, i){
+  var r=m.rows[i], cell=function(cap, inner, id){ return '<button data-act="gkZoom" data-i="'+i+'" aria-label="Enlarge"><small>'+cap+'</small><span class="gk-im"'+(id? ' id="gkIm'+i+'"' : '')+'>'+inner+'</span></button>'; };
+  if(r.pid){ var k=arrIdx(j, r.pid), p=j.photos[k]; if(!p) return "";
+    return '<div class="gk-row" id="gkRow'+i+'"><div class="gk-t">#'+(k+1)+' · '+esc(String(p.label||"").trim()||"No label yet")+(r.newer? ' <span class="faint">(newer version)</span>' : '')+'</div><div class="gk-two">'+cell(p.studio? 'Now' : 'Original', '<img data-pid="'+esc(p.id)+'" alt="Photo on this job">')+cell('Grok', gkImg(r), true)+'</div>'+gkBtn(r, i)+'</div>'; }
+  return '<div class="gk-row" id="gkRow'+i+'"><div class="gk-two'+(r.ourl? '' : ' one')+'">'+(r.ourl? cell('Original', '<img src="'+esc(r.ourl)+'" alt="Original photo">') : '')+cell('Grok', gkImg(r), true)+'</div>'+
+    '<input class="inp" id="gkLab'+i+'" list="gkLabels" maxlength="80" value="'+esc(r.label||"")+'" placeholder="Label" aria-label="Label" autocomplete="off">'+
+    (r.tagged? '' : '<div class="gk-strip">'+j.photos.map(function(p, k){ return p.studio || m.rows.some(function(x){ return x.pid===p.id; })? '' : '<button data-act="gkMatch" data-i="'+i+'" data-id="'+esc(p.id)+'" aria-label="Replaces photo '+(k+1)+'"><img data-pid="'+esc(p.id)+'" alt=""></button>'; }).join("")+'</div>')+gkBtn(r, i)+'</div>';
+}
+function gkBtnText(r){ return r.pid? (r.use? '✓ Use the Grok photo' : 'Keep the original') : (r.use? '✓ Add as a new photo' : '＋ Add as a new photo'); }
+function gkBtn(r, i){ return '<button class="btn block '+(r.use?'good':'ghost')+'" data-act="gkPick" data-i="'+i+'" id="gkB'+i+'" aria-pressed="'+r.use+'">'+gkBtnText(r)+'</button>'; }
+function gkKeep(m){ (m.rows||[]).forEach(function(r, i){ var el=$("gkLab"+i); if(el && el.value!==el.defaultValue){ r.label=el.value.trim(); r.touched=true; } }); }   // labels typed so far
+function gkGoText(m){ var n=gkUse(m).length; if(m.rows.some(function(r){ return !r.ready; })) return "Loading photos…"; return n? "Use "+n+" Grok photo"+(n===1?"":"s") : "None chosen"; }
+function gkClose(m){ if(m && m.type==="grokPhotos") (m.rows||[]).forEach(function(r){ ["url","ourl","full","ofull"].forEach(function(k){ if(r[k]){ URL.revokeObjectURL(r[k]); r[k]=""; } }); }); }
 function gkRedraw(){ var s=document.querySelector(".sheet"), y=s? s.scrollTop : 0; renderModal(); s=document.querySelector(".sheet"); if(s) s.scrollTop=y; }
 function gkConnect(m){
   var tok=psTok(); if(tok) return gkLookup(m, tok);
@@ -8381,26 +8422,33 @@ function gkConnect(m){
 }
 ACT.gkOpen = function(){ var j=curJob(); if(CREW || !j || j.example) return; if(navigator.onLine===false){ showToast("No signal. Try again when you’re online.", {err:true}); return; } var m={type:"grokPhotos", jobId:j.id, rows:[]}; openModal(m); gkConnect(m); };
 ACT.gkConnect = function(){ var m=state.modal; if(psCurrent(m) && !m.reading) gkConnect(m); };
-ACT.gkPick = function(t){ var m=state.modal, r=m.rows[+t.getAttribute("data-i")]; if(!r) return; r.use=!r.use; t.textContent=r.pid? (r.use? "✓ Use the Grok photo" : "Keep the original") : (r.use? "✓ Add as a new photo" : "＋ Add as a new photo"); t.classList.toggle("good", r.use); t.classList.toggle("ghost", !r.use); t.setAttribute("aria-pressed", String(r.use)); $("gkGo").textContent=gkGoText(m); };
-ACT.gkMatch = function(t){ var m=state.modal, r=m.rows[+t.getAttribute("data-i")]; if(!r) return; r.pid=t.getAttribute("data-id"); r.use=true; gkRedraw(); };
-ACT.gkZoom = function(t){ var m=state.modal, s=document.querySelector(".sheet"); m.y=s? s.scrollTop : 0; m.zoom=m.rows[+t.getAttribute("data-i")]; renderModal(); };
-ACT.gkZoomBack = function(){ var m=state.modal; m.zoom=null; renderModal(); var s=document.querySelector(".sheet"); if(s) s.scrollTop=m.y||0; };
+ACT.gkPick = function(t){ var m=state.modal, r=m.rows[+t.getAttribute("data-i")]; if(!r) return; r.use=!r.use; r.touched=true; t.textContent=gkBtnText(r); t.classList.toggle("good", r.use); t.classList.toggle("ghost", !r.use); t.setAttribute("aria-pressed", String(r.use)); $("gkGo").textContent=gkGoText(m); };
+ACT.gkMatch = function(t){ var m=state.modal, r=m.rows[+t.getAttribute("data-i")]; if(!r) return; gkKeep(m); r.pid=t.getAttribute("data-id"); r.use=true; gkRedraw(); };
+ACT.gkZoom = function(t){ var m=state.modal, s=document.querySelector(".sheet"); gkKeep(m); m.y=s? s.scrollTop : 0; var r=m.zoom=m.rows[+t.getAttribute("data-i")]; if(r.blob && !r.full) r.full=URL.createObjectURL(r.blob); if(r.orig && !r.ofull) r.ofull=URL.createObjectURL(r.orig.blob); renderModal(); };
+ACT.gkZoomBack = function(){ var m=state.modal; ["full","ofull"].forEach(function(k){ if(m.zoom && m.zoom[k]){ URL.revokeObjectURL(m.zoom[k]); m.zoom[k]=""; } }); m.zoom=null; renderModal(); var s=document.querySelector(".sheet"); if(s) s.scrollTop=m.y||0; };
 function gkRec(o, r, id){   // the Grok photo in the original's place
   var n=Object.assign({}, o, {id:id, bytes:r.blob.size, w:r.w, h:r.h, studio:true, studioSrc:r.did, studioAt:nowIso()});
   if(!o.origId){ n.origId=o.id; n.origBytes=o.bytes||0; n.origW=o.w; n.origH=o.h; }
   delete n.cleanedAt; delete n.alpha; return n;
 }
+function gkNew(r, x){   // a finished photo that wasn't on this job: label from Spec Photos, original kept when it could be read
+  var n={id:x.id, label:r.label||"", addedAt:nowIso(), bytes:r.blob.size, w:r.w, h:r.h, studio:true, studioSrc:r.did, studioAt:nowIso(), suggestSource:"drive:"+(x.oid? r.src : r.did), driveName:r.name}, c=spBuiltinFor(n.label);
+  if(c && c.id!=="other") n.cat=c.id;   // a label that is a Setup photos section goes into that section
+  if(x.oid){ n.origId=x.oid; n.origBytes=r.orig.blob.size; n.origW=r.orig.w; n.origH=r.orig.h; }
+  return n;
+}
 ACT.gkGo = function(){
-  var m=state.modal, j=curJob(); if(!psCurrent(m) || m.saving) return; var L=gkUse(m); if(!L.length){ showToast("Choose at least one Grok photo"); return; }
+  var m=state.modal, j=curJob(); if(!psCurrent(m) || m.saving) return; gkKeep(m); if(m.rows.some(function(r){ return !r.ready; })){ showToast("Still loading the photos. One moment."); return; } var L=gkUse(m); if(!L.length){ showToast("Choose at least one Grok photo"); return; }
   m.saving=true; var ready=[], bad=0, seq=Promise.resolve();
   L.forEach(function(r, i){ seq=seq.then(function(){ if(!psCurrent(m)) return; setBusy("Saving Grok photo "+(i+1)+" of "+L.length+"…", {pct:Math.round(i*100/L.length)}); var id;
-    return gkFetch(m, r).then(function(){ id=uid(); return putPhoto(id, r.blob); }).then(function(){ ready.push({r:r, id:id}); }, function(){ bad++; }); }); });
+    return gkFetch(m, r).then(function(){ id=uid(); return putPhoto(id, r.blob); }).then(function(){ if(r.pid || !r.orig) return ""; var oid=uid(); return putPhoto(oid, r.orig.blob).then(function(){ return oid; }); }).then(function(oid){ ready.push({r:r, id:id, oid:oid}); }, function(){ bad++; }); }); });
   seq.then(function(){
-    setBusy(null); m.saving=false; var ids=ready.map(function(x){ return x.id; });
+    setBusy(null); m.saving=false; var ids=[]; ready.forEach(function(x){ ids.push(x.id); if(x.oid) ids.push(x.oid); });
     if(!psCurrent(m) || !ready.length){ mpFree(ids); if(psCurrent(m)){ gkRedraw(); showToast("Couldn’t load the Grok photos. Check your signal and try again.", {err:true}); } return; }
     closeModal();
     mpApply(j, ready.length+" Grok photo"+(ready.length===1?"":"s")+" added"+(bad? ". "+bad+" couldn’t be loaded" : ". Originals kept"), function(){ ready.forEach(function(x){ var r=x.r, k=r.pid? arrIdx(j, r.pid) : -1;
-      if(k>=0) j.photos[k]=gkRec(j.photos[k], r, x.id); else j.photos.push({id:x.id, label:"", addedAt:nowIso(), bytes:r.blob.size, w:r.w, h:r.h, studio:true, studioSrc:r.did, studioAt:nowIso(), suggestSource:"drive:"+r.did, driveName:r.name});
+      if(k>=0) j.photos[k]=gkRec(j.photos[k], r, x.id); else j.photos.push(gkNew(r, x));
+      if(x.oid) markPhotoUploaded(x.oid, r.name);
       markPhotoUploaded(x.id, (k>=0 && j.photos[k].driveName) || r.name); }); }, ids);   // both pictures are already in Drive, so nothing is sent again
     askPersist();
   });
