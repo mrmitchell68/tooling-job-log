@@ -20,6 +20,17 @@ tests/                 Playwright end-to-end tests (test.py, test_refsheet.py, t
 All URLs are relative, so it runs from any path: `https://<user>.github.io/<repo>/`, a subfolder, or localhost.
 
 
+## What's new in 2.16.0 — Label photos together, and Get Grok photos
+
+- **Several photos at once.** Adding two or more photos opens one screen with all of them instead of a label box per photo. Tap the ones that go together, then label them, move them to a Setup photos section, or delete them. The same screen opens from **☑ Select** on the Photos card, from a section page and from Arrange. Every change saves right away and has Undo. A single photo still gets the simple label box.
+- **✨ Get Grok photos** (Photos card). Your Grok agent edits the originals in DCT / Photos and saves each result as `<part> - Studio [<Drive ID of the original>].jpg`. This button finds those files (read-only Google sign-in), pairs each one with its original on the job, and shows them side by side. **Use N Grok photos** puts them in the original's place with the same label, section and position. The newest version is used if there are several. Finished photos in the part's folder whose original isn't on the job are listed separately, to match by hand or add as new.
+- The original is always kept: **👁 Show original** in the photo viewer, or **Revert to original**. The app never sends anything to Grok and never changes Drive here.
+- Photos show a **Studio**, **Original** or **Edited** tag. **Remove background** on the Arrange screen now leaves Studio photos alone.
+- **Fixed:** one unreadable picture no longer stops the rest of the batch (jobs and inserts). It is skipped and named.
+- **Fixed:** Rotate no longer shrinks a photo to 1280 px; it keeps up to 2000 px, like new photos.
+- Inserts don't use the new screens yet.
+- New check: `node tools/check-photo-batch.cjs` (needs Playwright; runs in the GitHub workflow).
+
 ## What's new in 2.15.0 — Bigger photos on the insert PDF
 
 - Gallery photos on the insert sheet PDF are about twice as big, and they're never stretched or squashed. A wide photo gets a full-width row, and two upright photos share a row. Each photo is up to about 4 inches tall and keeps its own shape. A thin border goes around each photo, with its number and caption underneath.

@@ -878,6 +878,41 @@ body.crew-mode .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))
 /* v2.9.14 setup photos */
 .spb{position:absolute;right:6px;top:6px;max-width:70%;background:var(--primary-dim);color:var(--primary);font-size:10.5px;font-weight:800;border-radius:6px;padding:2px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 1px 3px rgba(0,0,0,.25)}
 .spb.crew{background:#0d3f7a;color:#fff}
+.stg{position:absolute;left:6px;top:6px;background:rgba(8,20,36,.72);color:#fff;font-size:10.5px;font-weight:800;border-radius:6px;padding:2px 6px;line-height:1.3}
+.stg.on{background:#1b7a43}
+#photosCard .stg{top:34px}
+.arr-cell .stg{left:auto;right:4px}
+.mp-tools{display:flex;gap:8px;margin:0 0 10px;flex-wrap:wrap}
+.mp-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-height:44vh;overflow:auto;padding:3px}
+.mp-cell{padding:0;border:0;background:none;text-align:left;min-width:0;align-self:start}
+.mp-im{position:relative;display:block;border-radius:10px;overflow:hidden;outline:1px solid var(--border)}
+.mp-im img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
+.mp-cell.on .mp-im{outline:3px solid var(--primary)}
+.mp-ck{position:absolute;right:5px;bottom:5px;width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.85);border:2px solid #6b7785;color:transparent;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:15px}
+.mp-cell.on .mp-ck{background:var(--primary);border-color:#fff;color:var(--primary-ink)}
+.mp-lb{display:block;font-size:12.5px;font-weight:700;line-height:1.2;padding:4px 2px 0;overflow-wrap:anywhere;color:var(--text)}
+.mp-lb.none{color:var(--text-faint)}
+.mp-lb small{display:block;font-weight:500;color:var(--text-dim)}
+#mpPanel{margin-top:12px}
+.mp-hint{margin:0!important}
+body:has(#mpGrid) .toast{bottom:auto;top:calc(12px + env(safe-area-inset-top,0px))}   /* keep the label box clear */
+.seg.mp-tabs{grid-template-columns:repeat(3,1fr);margin-bottom:10px}
+.mp-chips{display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,auto);gap:8px;overflow-x:auto;justify-content:start;padding-bottom:6px}
+.mp-row{display:flex;gap:8px;align-items:center;margin-top:8px}
+.mp-row .inp,.mp-row .grow{flex:1;min-width:0}
+.gk-row{border-top:1px solid var(--border);padding:12px 0}
+.gk-t{font-weight:700;margin-bottom:6px}
+.gk-two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+.gk-two.one{grid-template-columns:1fr}
+.gk-two button{padding:0;border:0;background:none;text-align:left;min-width:0}
+.gk-two small{display:block;font-size:12.5px;font-weight:700;color:var(--text-dim);margin-bottom:3px}
+.gk-im{display:flex;align-items:center;justify-content:center;height:190px;border-radius:10px;background:var(--primary-dim);overflow:hidden}
+.gk-im img{width:100%;height:100%;object-fit:contain}
+.gk-strip{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px}
+.gk-strip button{flex:0 0 72px;padding:0;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:none}
+.gk-strip img{width:72px;height:72px;object-fit:cover;display:block}
+.gk-h{margin:16px 0 4px;font-size:18px}
+.gk-big img{width:100%;max-height:70vh;object-fit:contain;display:block;margin:4px 0 12px;border-radius:10px}
 .ph .cap.warn{background:linear-gradient(transparent,rgba(120,80,0,.92))}
 .sp-prog{display:flex;align-items:center;gap:8px;margin:0 0 8px}.sp-prog .prog{flex:1}.sp-prog span{font-size:12.5px;font-weight:700;color:var(--text-dim);white-space:nowrap}
 .sp-row{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:6px 2px;border:0;border-top:1px solid var(--border);background:none;text-align:left;color:var(--text)}
@@ -940,7 +975,7 @@ body.crew-mode .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.15.0";
+var APP_VERSION = "2.16.0";
 // v2.9.9: the same code also runs the crew viewer (./crew/), view-only. CREW is set by crew/index.html before this script runs.
 var CREW = window.TJL_CREW===true;
 var ASSET = (typeof window.__TJL_ASSET_BASE==="string")? window.__TJL_ASSET_BASE : "";   // "../" in the crew viewer
@@ -5662,7 +5697,7 @@ function onRoute(){
   if(state.route.view==="arrange" && (r.view!=="arrange" || r.id!==state.route.id)) arrLeave();
   if(!CREW) insLeave(state.route, r);   // v2.13.0
   if(r.view==="inserts") state.insBack=null;
-  psClose(state.modal); state.route = r; state.modal=null; state.editSec={};
+  psClose(state.modal); gkClose(state.modal); state.route = r; state.modal=null; state.editSec={};
   if(r.id && !getJob(r.id) && (!CREW || crew.jobsLoaded)){ state.route={view:"list"}; history.replaceState(null,"","#/"); }
   if(r.view==="tplms" && !state.templates.some(function(t){ return t.id===r.tid; })){ state.route={view:"templates"}; history.replaceState(null,"","#/templates"); }
   if(r.openNew){ state.route={view:"list"}; history.replaceState(null,"","#/"); state.modal={type:"newJob"}; }
@@ -5711,7 +5746,7 @@ function spCardHtml(j){
 }
 function spPhotoBtn(p){
   var nc=spNeedsCap(p);
-  return '<button class="ph" data-act="spView" data-id="'+esc(p.id)+'" aria-label="View photo '+esc(p.label)+'"><img data-pid="'+esc(p.id)+'" alt="'+esc(p.label)+'">'+(p.from==="crew"? '<span class="spb crew">From crew</span>' : '')+
+  return '<button class="ph" data-act="spView" data-id="'+esc(p.id)+'" aria-label="View photo '+esc(p.label)+'"><img data-pid="'+esc(p.id)+'" alt="'+esc(p.label)+'">'+(CREW? '' : mpTag(p))+(p.from==="crew"? '<span class="spb crew">From crew</span>' : '')+
     '<span class="cap'+(nc?' warn':'')+'">'+(nc? '⚠ Needs a caption' : esc(p.label))+'</span></button>';
 }
 function viewSpSec(){
@@ -5727,6 +5762,7 @@ function viewSpSec(){
     var groups={}, order=[]; L.forEach(function(p){ var k=p.catLabel||""; if(!groups[k]){ groups[k]=[]; order.push(k); } groups[k].push(p); });
     order.forEach(function(k){ h+='<div class="sp-grp">'+esc(k||"No name yet")+'</div><div class="photogrid">'+groups[k].map(spPhotoBtn).join("")+'</div>'; });
   } else h+='<div class="photogrid">'+L.map(spPhotoBtn).join("")+'</div>';
+  if(L.length>1 && !CREW) h+='<button class="btn ghost block" style="margin-top:12px" data-act="mpOpen">☑ Select several</button>';
   if(!unc) h+='<div class="btnrow" style="margin-top:12px"><button class="btn primary" data-act="spAdd" data-m="cam">📷 Take photo</button><button class="btn ghost" data-act="spAdd" data-m="lib">🖼️ Gallery</button></div><div class="btnrow" style="margin-top:8px"><button class="btn ghost" data-act="spAdd" data-m="files">📁 Drive / Files</button></div>';
   return h;
 }
@@ -5915,14 +5951,15 @@ function sectionHtml(j, s, si){
 }
 function photosHtml(j){
   var n=(j.photos||[]).length;
-  var h = '<section class="card" id="photosCard"><div class="sec-hd"><h2>Photos</h2><span class="meta">'+n+'</span>'+(n?'<button class="smallbtn" data-act="arrangeOpen">↕ Arrange</button>':'')+'</div><div class="card-bd">';
+  var h = '<section class="card" id="photosCard"><div class="sec-hd"><h2>Photos</h2><span class="meta">'+n+'</span>'+(n?'<button class="smallbtn" data-act="mpOpen">☑ Select</button><button class="smallbtn" data-act="arrangeOpen">↕ Arrange</button>':'')+'</div><div class="card-bd">';
   if(n){
     h += '<p class="faint" style="margin:0 0 8px">Printed in this order on the reference sheet (all '+n+' photo'+(n>1?'s':'')+'). Tap <b>↕ Arrange</b> to drag them into place, relabel, replace or rotate.</p>';
     h += '<div class="photogrid">'+j.photos.map(function(p,i){
-      return '<button class="ph" data-act="viewPhoto" data-i="'+i+'" aria-label="View photo '+esc(p.label)+'"><img data-pid="'+esc(p.id)+'" alt="'+esc(p.label)+'"><span class="ord">'+(i+1)+'</span>'+(spCat(p)? '<span class="spb'+(p.from==="crew"?' crew':'')+'">'+esc(p.from==="crew"? "From crew" : (SP_IDS[p.cat].id==="other"? (p.catLabel||"Other") : SP_IDS[p.cat].icon+" "+SP_IDS[p.cat].label))+'</span>' : '')+'<span class="cap">'+esc(p.label||"Photo")+'</span></button>';
+      return '<button class="ph" data-act="viewPhoto" data-i="'+i+'" aria-label="View photo '+esc(p.label)+'"><img data-pid="'+esc(p.id)+'" alt="'+esc(p.label)+'"><span class="ord">'+(i+1)+'</span>'+(CREW? '' : mpTag(p))+(spCat(p)? '<span class="spb'+(p.from==="crew"?' crew':'')+'">'+esc(p.from==="crew"? "From crew" : (SP_IDS[p.cat].id==="other"? (p.catLabel||"Other") : SP_IDS[p.cat].icon+" "+SP_IDS[p.cat].label))+'</span>' : '')+'<span class="cap">'+esc(p.label||"Photo")+'</span></button>';
     }).join("")+'</div><p class="faint" id="photoDriveLine" style="margin:8px 0 0">'+photoLineHtml(j)+'</p><div class="sp"></div>';
   } else h += '<p class="faint center" style="margin:6px 0 12px">No photos yet — mold halves, gate, water lines, setup sheet…</p>';
   h += '<div class="btnrow"><button class="btn primary" data-act="photoCam">📷 Take photo</button><button class="btn ghost" data-act="photoLib">🖼️ Gallery</button><button class="btn ghost" data-act="photoFiles">📁 Drive / Files</button></div>';
+  if(n && !CREW && !j.example) h += '<button class="btn ghost block" style="margin-top:8px" data-act="gkOpen">✨ Get Grok photos</button>';
   return h + '</div></section>';
 }
 
@@ -6689,6 +6726,11 @@ function renderModal(){
       '<div class="chipwrap">'+PHOTO_PRESETS.map(function(p){ return '<button class="chip'+(ph&&ph.label===p?' sel':'')+'" data-act="photoPreset" data-v="'+esc(p)+'">'+esc(p)+'</button>'; }).join("")+'</div>'+
       '<div class="field" style="margin-top:12px"><input class="inp" id="plCustom" placeholder="Custom label" value="'+esc(ph&&PHOTO_PRESETS.indexOf(ph.label)<0? ph.label : "")+'"></div>'+
       '<div class="actions"><button class="btn ghost" data-act="photoLabelSkip">'+(m.arr?'Cancel':'Skip')+'</button><button class="btn primary" data-act="photoLabelGo">Save</button></div>';
+  } else if(m.type==="photoMulti"){   // v2.16.0
+    h = j? mpHtml(j, m) : null; if(h==null){ state.modal=null; return renderModal(); }
+  } else if(m.type==="grokPhotos"){
+    if(!psCurrent(m)){ gkClose(m); state.modal=null; return renderModal(); }
+    h = gkHtml(j, m);
   } else if(m.type==="spCaption"){
     var cph = j && (j.photos||[]).find(function(p){ return p.id===m.pid; }), cc = cph && SP_IDS[spCat(cph)];
     if(!cph || !cc){ state.modal=null; return renderModal(); }
@@ -6727,7 +6769,7 @@ function renderModal(){
     root.innerHTML = '<div class="viewer" id="viewer"><div class="vtop"><button class="iconbtn" data-act="closeModal" aria-label="Close">✕</button><div class="vl">'+esc(p.label||(spNeedsCap(p)? "Needs a caption" : "Photo"))+' <span style="opacity:.6;font-weight:500">'+(vn.pos+1)+'/'+vn.total+'</span></div><button class="iconbtn" data-act="photoRelabel" aria-label="Relabel">🏷</button><button class="iconbtn" data-act="photoDelete" aria-label="Delete photo">🗑</button></div>'+
       '<div class="vimg" id="vimg"><img data-pid="'+esc(p.id)+'" alt="'+esc(p.label)+'"></div>'+
       '<div class="vsec"><span class="vsec-chip'+(spCat(p)?'':' unc')+'">'+(spCat(p)? SP_IDS[spCat(p)].icon+' ' : '🖼 ')+esc(spSecText(p))+'</span>'+(p.from==="crew"? '<span class="vsec-chip crew">From crew'+(p.by? ' · '+esc(p.by) : '')+'</span>' : '')+'<button class="btn ghost" data-act="spMoveOpen" id="spMoveBtn">📂 Move to section</button></div>'+
-      '<div class="vtools"><button class="btn primary pro" data-act="ceProFromViewer" id="ceProViewer">✨ Make it professional</button><button class="btn ghost" data-act="ceFromViewer">✨ Clean up</button>'+(p.origId? '<button class="btn ghost" data-act="photoRevert">↺ Revert to original</button>' : '')+'</div>'+
+      '<div class="vtools">'+(p.studio? (p.origId? '<button class="btn primary pro" data-act="photoPeek">👁 Show original</button>' : '') : '<button class="btn primary pro" data-act="ceProFromViewer" id="ceProViewer">✨ Make it professional</button>')+'<button class="btn ghost" data-act="ceFromViewer">✨ Clean up</button>'+(p.origId? '<button class="btn ghost" data-act="photoRevert">↺ Revert to original</button>' : '')+'</div>'+
       (j.photos.length>1 && !m.ids? '<div class="vmove"><button class="btn ghost" data-act="photoMove" data-i="'+m.i+'" data-d="-1"'+(m.i?'':' disabled')+'>◀ Move earlier</button><button class="btn ghost" data-act="photoMove" data-i="'+m.i+'" data-d="1"'+(m.i<j.photos.length-1?'':' disabled')+'>Move later ▶</button></div>' : '')+
       '<div class="vbot"><button class="btn ghost" style="flex:1" data-act="photoNav" data-d="-1"'+(vn.pos?'':' disabled')+'>‹ Prev</button><span style="opacity:.7;font-size:13px;min-width:80px;text-align:center">'+esc(fmtBytes(p.bytes||0))+'</span><button class="btn ghost" style="flex:1" data-act="photoNav" data-d="1"'+(vn.pos<vn.total-1?'':' disabled')+'>Next ›</button></div></div>';
     hydratePhotos(root); bindSwipe();
@@ -6780,7 +6822,7 @@ function operators(){ var o={}; if(state.meta.operator) o[state.meta.operator]=1
 function openModal(m){ state.modal=m; renderModal(); }
 function closeModal(){
   if(state.driveBusy){ showToast("Wait for the Drive save to finish"); return; }
-  var prev=state.modal; psClose(prev); state.modal=null; renderModal();
+  var prev=state.modal; psClose(prev); gkClose(prev); state.modal=null; renderModal();
   if(prev && prev.type==="review" && prev.slThumbP){ prev.slThumbP.then(function(ids){ ids.forEach(delPhoto); }); prev.slThumbP=null; }
   if(prev && prev.type==="slRobot" && !prev.saved && prev.thumb) delPhoto(prev.thumb);
   if(prev && prev.type==="review" && prev.scanFiles && prev.scanFiles.length){
@@ -6789,7 +6831,7 @@ function closeModal(){
     dropScanMetas(prev.scanFiles.filter(function(s){ return s && s.id && !keptScan[s.id]; }));
     prev.scanFiles=[];
   }
-  if(prev && (prev.type==="photoLabel" || prev.type==="spCaption") && !prev.arr && prev.backTo==null && state.cleanOffer && !state.photoQueue.length) offerCleanup();
+  if(prev && (prev.type==="photoLabel" || prev.type==="spCaption" || (prev.type==="photoMulti" && prev.isNew)) && !prev.arr && prev.backTo==null && state.cleanOffer && !state.photoQueue.length) offerCleanup();
 }
 function bindSwipe(){
   var el=$("vimg"); if(!el) return; var x0=null;
@@ -8155,10 +8197,26 @@ function addPhotos(files){
   if(state.route.view==="insert"){ if(state.insPick==="spec") insSpecAddFiles(files); else insAddPhotos(files); return; }   // v2.13.0 · v2.14.0 spec sheets
   var j=curJob(); if(!j || !files.length) return;
   var list=Array.prototype.slice.call(files), ids=[], addCat=(state.addCat && state.addCat.jobId===j.id && SP_IDS[state.addCat.cat])? state.addCat.cat : ""; state.addCat=null;
-  setBusy("Compressing "+list.length+" photo"+(list.length>1?"s":"")+"…");
-  list.reduce(function(p, f){ return p.then(function(){ return compressPhoto(f).then(function(r){ var id=uid(); return putPhoto(id, r.blob).then(function(){ var rec={id:id, label:"", addedAt:nowIso(), bytes:r.blob.size, w:r.w, h:r.h}; if(addCat){ rec.cat=addCat; if(SP_IDS[addCat].custom) rec.catLabel=SP_IDS[addCat].label; }; j.photos.push(rec); ids.push(id); }); }); }); }, Promise.resolve())
-  .then(function(){ setBusy(null); touch(j); saveJobs(); askPersist(); render(); autoPhotoUpload(j, ids); if(ids.length){ state.cleanOffer = state.meta.offerCleanup===false ? null : ids.slice(); state.photoQueue=ids.slice(1); openModal(capModal(j, ids[0], state.photoQueue.length)); } })
-  .catch(function(e){ setBusy(null); saveJobs(); render(); showToast("Photo failed: "+(e.message||e), {err:true}); });
+  addEach(list, function(r, id){ var rec={id:id, label:"", addedAt:nowIso(), bytes:r.blob.size, w:r.w, h:r.h}; if(addCat){ rec.cat=addCat; if(SP_IDS[addCat].custom) rec.catLabel=SP_IDS[addCat].label; } j.photos.push(rec); ids.push(id); }).then(function(res){
+    if(ids.length){ touch(j); saveJobs(); askPersist(); }
+    render(); autoPhotoUpload(j, ids);
+    if(ids.length && curJob()===j){ state.cleanOffer = state.meta.offerCleanup===false ? null : ids.slice(); state.photoQueue=[]; if(ids.length>1) mpOpen(ids, true); else openModal(capModal(j, ids[0], 0)); }
+    addEachToast(res, ids.length);
+  });
+}
+// v2.16.0: one unreadable picture is skipped and named; the rest still go in. Stops only when the phone can't store any more.
+function addEach(list, add){
+  var res={bad:[], full:false}, seq=Promise.resolve();
+  list.forEach(function(f, i){ seq=seq.then(function(){ if(res.full) return;
+    setBusy("Adding photo"+(list.length>1? " "+(i+1)+" of "+list.length : "")+"…", {pct:Math.round(i*100/list.length)});
+    return compressPhoto(f).then(function(r){ var id=uid(); return putPhoto(id, r.blob).then(function(){ add(r, id); }, function(){ res.full=true; }); }, function(){ res.bad.push(f.name||("photo "+(i+1))); }); }); });
+  return seq.then(function(){ setBusy(null); return res; });
+}
+function addEachToast(res, n){
+  if(res.full) showToast("This phone couldn’t store any more photos. "+n+" added. Free up space, then add the rest.", {err:true, ms:10000});
+  else if(res.bad.length) showToast((n? n+" added. " : "")+(res.bad.length===1? "1 photo" : res.bad.length+" photos")+" couldn’t be read: "+res.bad.slice(0,3).join(", ")+(res.bad.length>3? " and "+(res.bad.length-3)+" more" : ""), {err:true, ms:10000});
+  else return false;
+  return true;
 }
 function setPhotoLabel(label){ var j=curJob(), arr=state.modal && state.modal.arr; var p=j.photos.find(function(x){ return x.id===state.modal.pid; });
   if(p && arr && p.label!==label){ arrPushUndo(j, "Label changed"); p.label=label; touch(j); saveJobs(); nextPhotoLabel(); arrToast("Label: "+label); return; }
@@ -8173,6 +8231,185 @@ ACT.photoNav = function(t){ navPhoto(+t.getAttribute("data-d")); };
 ACT.photoRelabel = function(){ var j=curJob(); var i=state.modal.i, ids=state.modal.ids, ph=j.photos[i]; if(spCat(ph)) openModal({type:"spCaption", pid:ph.id, edit:true, backTo:i, ids:ids}); else openModal({type:"photoLabel", pid:ph.id, backTo:i}); };
 ACT.photoDelete = function(){ var j=curJob(), i=state.modal.i, p=j.photos[i]; j.photos.splice(i,1); touch(j); saveJobs(); closeModal(); render();
   showToast("Photo deleted", {act:function(){ j.photos.splice(i,0,p); saveJobs(); render(); }, onExpire:function(){ blobIdsOf(p).forEach(function(id){ if(!photoReferenced(id)) delPhoto(id); }); }}); };
+
+/* ---------- v2.16.0 several photos at once: label, move to a section or delete. Opens by itself after two or more photos are added. ---------- */
+function mpTag(p){ return p.studio? '<span class="stg on">Studio</span>' : p.origId? '<span class="stg">Edited</span>' : '<span class="stg">Original</span>'; }
+function mpList(j, m){ var have={}; j.photos.forEach(function(p){ have[p.id]=p; }); return m.ids.map(function(id){ return have[id]; }).filter(Boolean); }
+function mpSel(j, m){ return mpList(j, m).filter(function(p){ return m.sel[p.id]; }); }
+function mpCount(n){ return n+" photo"+(n===1?"":"s"); }
+function mpHead(m, L, n){ return (m.isNew? mpCount(L.length)+' added' : 'Select photos')+' <span class="faint">· '+n+' selected</span>'; }
+function mpPanel(j, m){
+  var S=mpSel(j, m), n=S.length;
+  if(!n) return '<p class="sub mp-hint">Tap the photos that go together, then label or move them all at once.</p>';
+  var all=n===1? "this photo" : "all "+n, tab=m.tab||"label", h='<div class="seg mp-tabs">'+[["label","🏷 Label"],["move","📂 Section"],["del","🗑 Delete"]].map(function(t){ return '<button class="active'+(tab===t[0]?' sel':'')+'" data-act="mpTab" data-v="'+t[0]+'" aria-pressed="'+(tab===t[0])+'">'+t[1]+'</button>'; }).join("")+'</div>';
+  if(tab==="label"){
+    if(S.some(function(p){ return !spCat(p); })) h+='<div class="mp-chips">'+PHOTO_PRESETS.map(function(v){ return '<button class="chip" data-act="mpLabel" data-v="'+esc(v)+'">'+esc(v)+'</button>'; }).join("")+'</div>';
+    h+='<div class="mp-row"><input class="inp" id="mpText" maxlength="200" placeholder="Or type a label for '+esc(all)+'" value="'+esc(m.text||"")+'" autocomplete="off"><button class="btn primary" data-act="mpLabelGo">Apply</button></div>';
+  } else if(tab==="move"){
+    h+='<div class="mp-chips">'+[{id:"", label:"Uncategorized", icon:"🖼"}].concat(spCatsFor(j)).map(function(c){ return '<button class="chip'+(m.other && c.id==="other"?' sel':'')+'" data-act="mpMove" data-v="'+esc(c.id)+'">'+c.icon+' '+esc(c.label)+'</button>'; }).join("")+'</div>';
+    if(m.other) h+='<div class="mp-row"><input class="inp" id="mpOther" maxlength="60" placeholder="Name for this group, e.g. Controller screen" autocomplete="off"><button class="btn primary" data-act="mpOtherGo">Move</button></div>';
+  } else h+='<div class="mp-row"><span class="grow">Delete '+esc(n===1? "this photo" : "these "+n+" photos")+'? You can undo.</span><button class="btn danger" data-act="mpDelete">Delete '+n+'</button></div>';
+  return h;
+}
+function mpHtml(j, m){
+  var L=mpList(j, m), n=mpSel(j, m).length; if(!L.length) return null;
+  return '<h3 id="mpHead">'+mpHead(m, L, n)+'</h3><div class="mp-tools"><button class="smallbtn" data-act="mpAll">Select all</button><button class="smallbtn" data-act="mpNone">Clear</button><button class="smallbtn" data-act="mpUnl">Unlabeled</button></div>'+
+    '<div class="mp-grid" id="mpGrid">'+L.map(function(p){ var on=!!m.sel[p.id], lab=String(p.label||"").trim();
+      return '<button class="mp-cell'+(on?' on':'')+'" data-act="mpTap" data-id="'+esc(p.id)+'" aria-pressed="'+on+'" aria-label="'+esc(lab||"No label yet")+'"><span class="mp-im"><img data-pid="'+esc(p.id)+'" alt="">'+mpTag(p)+'<span class="mp-ck">✓</span></span><span class="mp-lb'+(lab?'':' none')+'">'+esc(lab||"No label yet")+(spCat(p)? '<small>'+esc(spSecText(p))+'</small>' : '')+'</span></button>'; }).join("")+'</div>'+
+    '<div id="mpPanel">'+mpPanel(j, m)+'</div><div class="actions"><button class="btn '+(m.isNew?'primary':'ghost')+'" data-act="mpDone">Done</button></div>';
+}
+function mpCur(){ var j=curJob(), m=state.modal; return (j && m && m.type==="photoMulti")? {j:j, m:m} : null; }
+function mpRefresh(){   // selection only: keep the pictures and the scroll position
+  var c=mpCur(); if(!c || !$("mpGrid")) return;
+  document.querySelectorAll("#mpGrid .mp-cell").forEach(function(el){ var on=!!c.m.sel[el.getAttribute("data-id")]; el.classList.toggle("on", on); el.setAttribute("aria-pressed", String(on)); });
+  $("mpHead").innerHTML=mpHead(c.m, mpList(c.j, c.m), mpSel(c.j, c.m).length); $("mpPanel").innerHTML=mpPanel(c.j, c.m);
+}
+function mpRedraw(){ var g=$("mpGrid"), s=g? g.scrollTop : 0, y=window.scrollY; render(); window.scrollTo(0,y); g=$("mpGrid"); if(g) g.scrollTop=s; }
+function mpFree(ids){ setTimeout(function(){ ids.forEach(function(id){ if(!photoReferenced(id)) delPhoto(id); }); }, 15000); }   // after the Undo message is gone
+// one change to several photos: saved at once, with Undo. fn may return false for "nothing changed"
+function mpApply(j, label, fn, dropIds){
+  var snap=clone(j.photos), arr=state.route.view==="arrange";
+  if(fn()===false) return false;
+  if(arr) state.arrUndo.push({jobId:j.id, label:label, photos:snap});
+  touch(j); saveJobs(); mpRedraw();
+  var before=[]; snap.forEach(function(p){ before=before.concat(blobIdsOf(p)); }); mpFree(before);
+  showToast(label, {act:arr? arrUndo : function(){
+    var had={}; snap.forEach(function(p){ had[p.id]=1; }); (dropIds||[]).forEach(function(id){ had[id]=1; });
+    j.photos=snap.concat(j.photos.filter(function(p){ return !had[p.id]; })); touch(j); saveJobs(); mpRedraw(); mpFree(dropIds||[]);
+  }, actLabel:"UNDO", arr:arr});
+}
+function mpOpen(ids, isNew){ var sel={}; openModal({type:"photoMulti", ids:ids.slice(), sel:sel, isNew:!!isNew, tab:"label"}); }
+function mpSetLabel(v){
+  var c=mpCur(); if(!c) return; v=String(v||"").trim(); if(!v){ var i=$("mpText"); if(i) i.focus(); showToast("Type a label first"); return; }
+  var S=mpSel(c.j, c.m), n=S.length; if(!n) return; c.m.sel={}; c.m.text="";
+  mpApply(c.j, "Labeled "+mpCount(n)+": "+v, function(){ S.forEach(function(p){ p.label=v; }); });
+}
+function mpSetCat(id, name){
+  var c=mpCur(); if(!c) return; var S=mpSel(c.j, c.m), n=S.length, sec=SP_IDS[id]; if(!n) return; c.m.sel={}; c.m.other=false;
+  mpApply(c.j, "Moved "+mpCount(n)+" to "+(sec? (id==="other"? "Other: "+name : sec.label) : "Uncategorized"), function(){ S.forEach(function(p){
+    if(!sec){ delete p.cat; delete p.catLabel; return; }
+    p.cat=id; if(id==="other") p.catLabel=name; else if(sec.custom) p.catLabel=sec.label; else delete p.catLabel; }); });
+}
+ACT.mpOpen = function(){ var j=curJob(); if(!j || CREW) return; var sub=SP_IDS[state.route.sub]||state.route.sub==="unc"? state.route.sub : ""; mpOpen((sub? spList(j, sub==="unc"? "" : sub) : j.photos).map(function(p){ return p.id; })); };
+ACT.mpTap = function(t){ var c=mpCur(), id=t.getAttribute("data-id"); if(!c) return; if(c.m.sel[id]) delete c.m.sel[id]; else c.m.sel[id]=1; mpRefresh(); };
+ACT.mpAll = function(){ var c=mpCur(); if(!c) return; mpList(c.j, c.m).forEach(function(p){ c.m.sel[p.id]=1; }); mpRefresh(); };
+ACT.mpNone = function(){ var c=mpCur(); if(!c) return; c.m.sel={}; mpRefresh(); };
+ACT.mpUnl = function(){ var c=mpCur(); if(!c) return; c.m.sel={}; var n=0; mpList(c.j, c.m).forEach(function(p){ if(!String(p.label||"").trim()){ c.m.sel[p.id]=1; n++; } }); mpRefresh(); if(!n) showToast("Every photo here has a label"); };
+ACT.mpTab = function(t){ var c=mpCur(); if(!c) return; c.m.tab=t.getAttribute("data-v"); c.m.other=false; mpRefresh(); };
+ACT.mpLabel = function(t){ mpSetLabel(t.getAttribute("data-v")); };
+ACT.mpLabelGo = function(){ mpSetLabel(($("mpText")||{}).value); };
+ACT.mpMove = function(t){ var c=mpCur(), v=t.getAttribute("data-v"); if(!c) return; if(v==="other"){ c.m.other=true; mpRefresh(); var o=$("mpOther"); if(o) o.focus(); return; } mpSetCat(v, ""); };
+ACT.mpOtherGo = function(){ var o=$("mpOther"), v=o? o.value.trim() : ""; if(!v){ if(o) o.focus(); showToast("Give this group a name, like “Controller screen”"); return; } mpSetCat("other", v); };
+ACT.mpDelete = function(){
+  var c=mpCur(); if(!c) return; var S=mpSel(c.j, c.m), n=S.length; if(!n) return; c.m.sel={};
+  mpApply(c.j, mpCount(n)+" deleted", function(){ c.j.photos=c.j.photos.filter(function(p){ return S.indexOf(p)<0; }); });
+};
+ACT.mpDone = function(){ closeModal(); var y=window.scrollY; render(); window.scrollTo(0,y); };
+
+/* ---------- v2.16.0 Get Grok photos: the user's own Grok agent edits the originals in DCT / Photos and saves "<part> - Studio [<Drive id of the original>].jpg".
+   This finds those files (read-only Drive), pairs each with the photo on this job by that id, shows them side by side and swaps the chosen ones in.
+   The swap keeps label, section and position, and keeps the original (origId). Nothing is ever written to Drive or sent to Grok from here. ---------- */
+function gkSrc(name){ var m=/-\s*Studio\s*\[([A-Za-z0-9_-]{10,})\]/i.exec(name||""); return m? m[1] : ""; }
+function gkFiles(tok, q, pages){
+  var out=[], base="/drive/v3/files?fields="+encodeURIComponent("nextPageToken,files(id,name,parents,createdTime,size)")+"&pageSize=1000&supportsAllDrives=true&includeItemsFromAllDrives=true&q="+encodeURIComponent("trashed=false and mimeType contains 'image/' and "+q);
+  function page(t, n){ return drvApi(tok, base+(t? "&pageToken="+encodeURIComponent(t) : "")).then(function(r){ out=out.concat(r.files||[]); return r.nextPageToken && n<pages? page(r.nextPageToken, n+1) : out; }); }
+  return page("", 1);
+}
+// Drive ids each photo is known by: where it was copied from / to, plus files with the name the app gave it
+function gkIds(tok, ps){
+  var by={}, names={}, keys=[], seq=Promise.resolve(), parents={};
+  ps.forEach(function(p){ var L=by[p.id]=[]; if(/^drive:/.test(p.suggestSource||"")) L.push(p.suggestSource.slice(6)); if(p.drive && p.drive.id) L.push(p.drive.id);
+    if(p.driveName){ var k=psFileKey(p.driveName); if(!names[k]){ names[k]=[]; keys.push(p.driveName); } names[k].push(p.id); } });
+  for(var i=0;i<keys.length;i+=15) (function(part){ seq=seq.then(function(){ return gkFiles(tok, "("+part.map(function(n){ return "name="+drvQ(n); }).join(" or ")+")", 3); }).then(function(L){
+    L.forEach(function(f){ (names[psFileKey(f.name)]||[]).forEach(function(pid){ by[pid].push(f.id); (f.parents||[]).forEach(function(x){ parents[x]=1; }); }); }); }); })(keys.slice(i,i+15));
+  return seq.then(function(){ return {by:by, parents:parents}; });
+}
+function gkLookup(m, tok){
+  if(!psCurrent(m)) return; m.token=tok; m.reading=true; m.error=""; renderModal();
+  var j=curJob(), files=[], ids=null;
+  gkFiles(tok, "name contains 'Studio'", 5).then(function(L){ files=L.filter(function(f){ return gkSrc(f.name) && !(+f.size>18*1024*1024); }); return files.length? gkIds(tok, j.photos.filter(function(p){ return p && !/^ex_/.test(p.id); })) : null; })
+  .then(function(r){ ids=r; if(!files.length) return null;
+    return psDriveRoot(tok).then(function(root){ return drvList(tok, "trashed=false and mimeType='application/vnd.google-apps.folder' and "+drvQ(root.id)+" in parents").then(function(L){ var ok={}; psFolders(L, j, psPrior(j)).rows.forEach(function(f){ ok[f.id]=1; }); L.forEach(function(f){ if(ids.parents[f.id]) ok[f.id]=1; }); return ok; }); }).catch(function(e){ if(/sign-in|reach|too long/i.test((e && e.message)||"")) throw e; return null; }); })   // no single DCT / Photos folder: exact pairs still work
+  .then(function(folders){
+    if(!psCurrent(m)) return;
+    var newest={}, on={}, used={}, tagged=false;
+    files.forEach(function(f){ var k=gkSrc(f.name); if(!newest[k] || String(f.createdTime||"")>String(newest[k].createdTime||"")) newest[k]=f; });
+    j.photos.forEach(function(p){ if(p.studioSrc) on[p.studioSrc]=1; var s=/^drive:(.+)/.exec(p.suggestSource||""), f=s && files.filter(function(x){ return x.id===s[1]; })[0];
+      if(f){ on[f.id]=1; if(!p.studio){ p.studio=true; p.studioSrc=f.id; tagged=true; } } });   // a finished photo added earlier by hand just gets its Studio tag
+    m.rows=[]; m.done=0;
+    j.photos.forEach(function(p){ var f=null; (ids? ids.by[p.id]||[] : []).forEach(function(id){ if(newest[id] && (!f || String(newest[id].createdTime||"")>String(f.createdTime||""))) f=newest[id]; });
+      if(!f) return; used[f.id]=1; if(p.studioSrc===f.id || on[f.id]){ m.done++; return; } m.rows.push({did:f.id, name:f.name, pid:p.id, use:true, newer:!!p.studio}); });
+    Object.keys(newest).forEach(function(k){ var f=newest[k]; if(used[f.id] || on[f.id] || !folders || !(f.parents||[]).some(function(x){ return folders[x]; })) return; m.rows.push({did:f.id, name:f.name, pid:"", use:false}); });
+    m.reading=false; m.looked=true; if(tagged) saveJobs(); renderModal(); gkLoad(m);
+  }).catch(function(e){ if(psCurrent(m)){ m.reading=false; m.error=(e && e.message)||"Couldn’t read Google Drive."; renderModal(); } });
+}
+function gkFetch(m, r){
+  if(r.blob) return Promise.resolve(r);
+  if(!r.p) r.p=psBlob({did:r.did}, m).then(compressPhoto).then(function(c){ r.blob=c.blob; r.w=c.w; r.h=c.h; if(psCurrent(m)) r.url=URL.createObjectURL(c.blob); r.err=""; return r; }).catch(function(e){ r.p=null; r.err=(e && e.message)||"Couldn’t load this photo."; throw e; });
+  return r.p;
+}
+function gkLoad(m){
+  var q=m.rows.slice(); function next(){ var r=q.shift(); if(!r || !psCurrent(m)) return; gkFetch(m, r).catch(function(){}).then(function(){ if(psCurrent(m)){ var el=$("gkIm"+m.rows.indexOf(r)); if(el) el.innerHTML=gkImg(r); } next(); }); }
+  next(); next();
+}
+function gkImg(r){ return r.url? '<img src="'+esc(r.url)+'" alt="Grok photo">' : '<span class="faint">'+esc(r.err||"Loading…")+'</span>'; }
+function gkUse(m){ return (m.rows||[]).filter(function(r){ return r.use; }); }
+function gkHtml(j, m){
+  var h='<h3>Get Grok photos</h3>';
+  if(m.zoom){ var z=m.zoom; return h+'<div class="gk-big"><b>Grok</b>'+gkImg(z)+(z.pid? '<b>Original</b><img data-pid="'+esc(z.pid)+'" alt="Original photo">' : '')+'</div><div class="actions"><button class="btn primary" data-act="gkZoomBack">Back</button></div>'; }
+  if(m.reading) return h+'<p class="sub" role="status">Looking for finished photos in Google Drive…</p><div class="actions"><button class="btn ghost" data-act="closeModal">Cancel</button></div>';
+  if(m.error || !m.looked) return h+(m.error? '<p class="sub" role="alert">'+esc(m.error)+'</p>' : '')+'<div class="actions"><button class="btn ghost" data-act="closeModal">Close</button><button class="btn primary" data-act="gkConnect">Try again</button></div>';
+  var pairs=[], loose=[]; m.rows.forEach(function(r, i){ (r.pid? pairs : loose).push(i); });
+  if(!m.rows.length) return h+'<p class="sub">'+(m.done? '✓ Every finished Grok photo for this job is already here ('+m.done+').' : 'No finished Grok photos for this job yet. Your Grok agent has to edit the originals in DCT / Photos first, then tap this again.')+'</p><div class="actions"><button class="btn primary" data-act="closeModal">OK</button></div>';
+  if(pairs.length) h+='<p class="sub">Each Grok photo takes its original’s place: same label, section and position. The original is kept.</p>';
+  pairs.forEach(function(i){ var r=m.rows[i], k=arrIdx(j, r.pid), p=j.photos[k]; if(!p) return;
+    h+='<div class="gk-row"><div class="gk-t">#'+(k+1)+' · '+esc(String(p.label||"").trim()||"No label yet")+(r.newer? ' <span class="faint">(newer version)</span>' : '')+'</div><div class="gk-two"><button data-act="gkZoom" data-i="'+i+'" aria-label="Enlarge"><small>'+(p.studio? 'Now' : 'Original')+'</small><span class="gk-im"><img data-pid="'+esc(p.id)+'" alt="Photo on this job"></span></button><button data-act="gkZoom" data-i="'+i+'" aria-label="Enlarge"><small>Grok</small><span class="gk-im" id="gkIm'+i+'">'+gkImg(r)+'</span></button></div>'+
+      '<button class="btn block '+(r.use?'good':'ghost')+'" data-act="gkPick" data-i="'+i+'" id="gkB'+i+'" aria-pressed="'+r.use+'">'+(r.use? '✓ Use the Grok photo' : 'Keep the original')+'</button></div>'; });
+  if(loose.length) h+='<h4 class="gk-h">Not matched ('+loose.length+')</h4><p class="sub">These are in this part’s folder, but their original isn’t on this job. Tap the photo it replaces, add it as a new photo, or leave it.</p>';
+  loose.forEach(function(i){ var r=m.rows[i];
+    h+='<div class="gk-row"><div class="gk-two one"><button data-act="gkZoom" data-i="'+i+'" aria-label="Enlarge"><small>Grok</small><span class="gk-im" id="gkIm'+i+'">'+gkImg(r)+'</span></button></div><div class="gk-strip">'+j.photos.map(function(p, k){ return p.studio || m.rows.some(function(x){ return x.pid===p.id; })? '' : '<button data-act="gkMatch" data-i="'+i+'" data-id="'+esc(p.id)+'" aria-label="Replaces photo '+(k+1)+'"><img data-pid="'+esc(p.id)+'" alt=""></button>'; }).join("")+'</div>'+
+      '<button class="btn block '+(r.use?'good':'ghost')+'" data-act="gkPick" data-i="'+i+'" id="gkB'+i+'" aria-pressed="'+r.use+'">'+(r.use? '✓ Add as a new photo' : '＋ Add as a new photo')+'</button></div>'; });
+  return h+'<div class="actions"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn primary" id="gkGo" data-act="gkGo">'+gkGoText(m)+'</button></div>';
+}
+function gkGoText(m){ var n=gkUse(m).length; return n? "Use "+n+" Grok photo"+(n===1?"":"s") : "None chosen"; }
+function gkClose(m){ if(m && m.type==="grokPhotos") (m.rows||[]).forEach(function(r){ if(r.url){ URL.revokeObjectURL(r.url); r.url=""; } }); }
+function gkRedraw(){ var s=document.querySelector(".sheet"), y=s? s.scrollTop : 0; renderModal(); s=document.querySelector(".sheet"); if(s) s.scrollTop=y; }
+function gkConnect(m){
+  var tok=psTok(); if(tok) return gkLookup(m, tok);
+  m.reading=true; m.error=""; renderModal();
+  requestDriveToken(PS_READ).then(function(t){ gkLookup(m, t); }).catch(function(e){ if(psCurrent(m)){ m.reading=false; m.error=(e && e.message)||"Google Drive wasn’t connected."; renderModal(); } });
+}
+ACT.gkOpen = function(){ var j=curJob(); if(CREW || !j || j.example) return; if(navigator.onLine===false){ showToast("No signal. Try again when you’re online.", {err:true}); return; } var m={type:"grokPhotos", jobId:j.id, rows:[]}; openModal(m); gkConnect(m); };
+ACT.gkConnect = function(){ var m=state.modal; if(psCurrent(m) && !m.reading) gkConnect(m); };
+ACT.gkPick = function(t){ var m=state.modal, r=m.rows[+t.getAttribute("data-i")]; if(!r) return; r.use=!r.use; t.textContent=r.pid? (r.use? "✓ Use the Grok photo" : "Keep the original") : (r.use? "✓ Add as a new photo" : "＋ Add as a new photo"); t.classList.toggle("good", r.use); t.classList.toggle("ghost", !r.use); t.setAttribute("aria-pressed", String(r.use)); $("gkGo").textContent=gkGoText(m); };
+ACT.gkMatch = function(t){ var m=state.modal, r=m.rows[+t.getAttribute("data-i")]; if(!r) return; r.pid=t.getAttribute("data-id"); r.use=true; gkRedraw(); };
+ACT.gkZoom = function(t){ var m=state.modal, s=document.querySelector(".sheet"); m.y=s? s.scrollTop : 0; m.zoom=m.rows[+t.getAttribute("data-i")]; renderModal(); };
+ACT.gkZoomBack = function(){ var m=state.modal; m.zoom=null; renderModal(); var s=document.querySelector(".sheet"); if(s) s.scrollTop=m.y||0; };
+function gkRec(o, r, id){   // the Grok photo in the original's place
+  var n=Object.assign({}, o, {id:id, bytes:r.blob.size, w:r.w, h:r.h, studio:true, studioSrc:r.did, studioAt:nowIso()});
+  if(!o.origId){ n.origId=o.id; n.origBytes=o.bytes||0; n.origW=o.w; n.origH=o.h; }
+  delete n.cleanedAt; delete n.alpha; return n;
+}
+ACT.gkGo = function(){
+  var m=state.modal, j=curJob(); if(!psCurrent(m) || m.saving) return; var L=gkUse(m); if(!L.length){ showToast("Choose at least one Grok photo"); return; }
+  m.saving=true; var ready=[], bad=0, seq=Promise.resolve();
+  L.forEach(function(r, i){ seq=seq.then(function(){ if(!psCurrent(m)) return; setBusy("Saving Grok photo "+(i+1)+" of "+L.length+"…", {pct:Math.round(i*100/L.length)}); var id;
+    return gkFetch(m, r).then(function(){ id=uid(); return putPhoto(id, r.blob); }).then(function(){ ready.push({r:r, id:id}); }, function(){ bad++; }); }); });
+  seq.then(function(){
+    setBusy(null); m.saving=false; var ids=ready.map(function(x){ return x.id; });
+    if(!psCurrent(m) || !ready.length){ mpFree(ids); if(psCurrent(m)){ gkRedraw(); showToast("Couldn’t load the Grok photos. Check your signal and try again.", {err:true}); } return; }
+    closeModal();
+    mpApply(j, ready.length+" Grok photo"+(ready.length===1?"":"s")+" added"+(bad? ". "+bad+" couldn’t be loaded" : ". Originals kept"), function(){ ready.forEach(function(x){ var r=x.r, k=r.pid? arrIdx(j, r.pid) : -1;
+      if(k>=0) j.photos[k]=gkRec(j.photos[k], r, x.id); else j.photos.push({id:x.id, label:"", addedAt:nowIso(), bytes:r.blob.size, w:r.w, h:r.h, studio:true, studioSrc:r.did, studioAt:nowIso(), suggestSource:"drive:"+r.did, driveName:r.name});
+      markPhotoUploaded(x.id, (k>=0 && j.photos[k].driveName) || r.name); }); }, ids);   // both pictures are already in Drive, so nothing is sent again
+    askPersist();
+  });
+};
+// viewer: look at the kept original without changing anything
+ACT.photoPeek = function(t){
+  var j=curJob(), m=state.modal, p=j && m && j.photos[m.i], im=document.querySelector("#vimg img"); if(!p || !p.origId || !im) return; m.peek=!m.peek;
+  photoUrl(m.peek? p.origId : p.id).then(function(u){ if(state.modal!==m) return; if(!u){ m.peek=false; showToast("The original isn’t on this phone"); return; } im.src=u; t.textContent=m.peek? "✨ Show Grok photo" : "👁 Show original"; });
+};
 
 /* ---------- arrange photos (full screen, saved order within PDF groups) ---------- */
 var VIEW_ORDER = PHOTO_PRESETS.slice(0,11); // template view order: mold A, B, sides, top, bottom, insert, profile, finished top/bottom/front edge
@@ -8191,7 +8428,7 @@ function arrGridHtml(items){
         if(!p){ h += '<div class="arr-cell arr-ph arr-slot" data-slot="'+k+'"><div class="ph-box">⤓</div><span class="arr-num">'+(k+1)+'</span><div class="arr-lab">Drop here</div></div>'; continue; }
         var lab=String(p.label||"").trim();
         h += '<div class="arr-cell arr-slot'+(state.arrFlash===p.id?' flash':'')+'" role="button" tabindex="0" data-act="arrTap" data-id="'+esc(p.id)+'" data-slot="'+k+'" aria-label="Position '+(k+1)+': '+esc(lab||"Unlabeled photo")+'. Tap for options, press and hold to drag.">'+
-          arrImg(p)+'<span class="arr-num">'+(k+1)+'</span><div class="arr-lab'+(lab?'':' none')+'">'+esc(lab||("Photo "+(k+1)))+'</div></div>';
+          arrImg(p)+'<span class="arr-num">'+(k+1)+'</span>'+(p.studio? mpTag(p) : '')+'<div class="arr-lab'+(lab?'':' none')+'">'+esc(lab||("Photo "+(k+1)))+'</div></div>';
       }
       h += '</div>';
   }
@@ -8204,7 +8441,8 @@ function viewArrange(){
     '<button class="iconbtn" data-act="arrUndo" aria-label="Undo last change" title="Undo"'+(canUndo?'':' disabled style="opacity:.35"')+'>↶</button>');
   h += '<p class="arr-intro"><b>'+n+' photo'+(n===1?'':'s')+'.</b> The PDF groups these by section and keeps this order within each group. <b>Press &amp; hold</b> a photo to drag it, or <b>tap</b> it for move, label, replace, rotate &amp; delete.</p>';
   h += '<div class="arr-grid" id="arrGrid">'+arrGridHtml(j.photos)+'</div>';
-  if(n>1) h += '<button class="btn ghost block tall" style="margin:10px 0 4px" data-act="ceBatchOpen">✂️ Remove background from all '+n+' photos…</button>';
+  if(n>1) h += '<button class="btn ghost block tall" style="margin:10px 0 0" data-act="mpOpen">☑ Select several to label, move or delete</button>';
+  if(ceBatchList(j).length>1) h += '<button class="btn ghost block tall" style="margin:8px 0 4px" data-act="ceBatchOpen">✂️ Remove background from '+(ceBatchList(j).length===n? 'all '+n : ceBatchList(j).length)+' photos…</button>';
   h += '<div class="arrbar no-print"><button class="btn ghost" data-act="arrUndo"'+(canUndo?'':' disabled')+'>↶ Undo</button><button class="btn ghost" data-act="arrSort"'+(n>1?'':' disabled')+'>⇅ Preset order</button><button class="btn primary" data-act="arrDone">✓ Done</button></div>';
   return h;
 }
@@ -8342,10 +8580,10 @@ function arrReplaceFile(f){
 }
 function rotateBlob(blob){
   return loadImage(blob).then(function(im){
-    var w=im.naturalWidth, h=im.naturalHeight, s=Math.min(1, 1280/Math.max(w,h)), W=Math.round(w*s), H=Math.round(h*s);
+    var w=im.naturalWidth, h=im.naturalHeight, s=Math.min(1, 2000/Math.max(w,h)), W=Math.round(w*s), H=Math.round(h*s);   // v2.16.0: same size and quality as compressPhoto
     var c=document.createElement("canvas"); c.width=H; c.height=W;
     var g=c.getContext("2d"); g.translate(H,0); g.rotate(Math.PI/2); g.drawImage(im,0,0,W,H);
-    return canvasBlob(c,"image/jpeg",0.72).then(function(b){ return {blob:b, w:c.width, h:c.height}; });
+    return canvasBlob(c,"image/jpeg",0.92).then(function(b){ return {blob:b, w:c.width, h:c.height}; });
   });
 }
 ACT.arrRotate = function(){
@@ -11429,7 +11667,7 @@ function ceRec(o, r){ // new photo record after cleanup: keeps label/position, r
 }
 function revertRec(o){
   var n=Object.assign({}, o, {id:o.origId, bytes:o.origBytes||o.bytes, w:o.origW||o.w, h:o.origH||o.h, revertedAt:nowIso()});
-  ["origId","origBytes","origW","origH","cleanedAt","alpha"].forEach(function(k){ delete n[k]; }); return n;
+  ["origId","origBytes","origW","origH","cleanedAt","alpha","studio","studioSrc","studioAt"].forEach(function(k){ delete n[k]; }); return n;
 }
 function blobIdsOf(p){ return p.origId ? [p.id, p.origId] : [p.id]; }
 
@@ -11517,7 +11755,7 @@ ACT.ceBatchCancel = function(){ state.batchCancel=true; bgCancel(); setBusy(null
 ACT.ceBatchGo = function(){
   var m=state.modal, j=curJob(); if(!j) return; ["auto","shadow","fit"].forEach(function(k){ var el=$("cb_"+k); if(el) m[k]=el.checked; });
   closeModal();
-  var list=j.photos.slice(), done=[], n=list.length; state.batchCancel=false;
+  var list=ceBatchList(j), done=[], n=list.length; state.batchCancel=false;
   setBusy("Photo 1 of "+n+"…", {cancel:true, cancelAct:"ceBatchCancel", pct:0});
   var seq=Promise.resolve();
   list.forEach(function(p, i){
@@ -11540,9 +11778,10 @@ ACT.ceBatchGo = function(){
     if(err && !err.cancelled) openModal({type:"info", title:"Background removal stopped", html:esc(bgErrorText(err))+(done.length? "<br><br>"+done.length+" photo(s) finished and were kept." : "")});
   });
 };
+function ceBatchList(j){ return j.photos.filter(function(p){ return !p.studio; }); }   // v2.16.0: Studio photos are finished, leave them alone
 function ceBatchHtml(j, m){
-  var n=j.photos.length;
-  return '<h3>✂️ Remove background from all</h3><p class="sub">One background for all '+n+' photos. Runs on this phone, one photo at a time — nothing is uploaded. Originals are kept: tap <b>Undo</b>, or <b>Revert to original</b> per photo.</p>'+
+  var n=ceBatchList(j).length;
+  return '<h3>✂️ Remove background</h3><p class="sub">One background for '+(n===j.photos.length? 'all ' : '')+n+' photos'+(n===j.photos.length? '' : ' (Studio photos are left alone)')+'. Runs on this phone, one photo at a time — nothing is uploaded. Originals are kept: tap <b>Undo</b>, or <b>Revert to original</b> per photo.</p>'+
     '<span class="fl">Background</span><div class="chipwrap" style="margin-bottom:10px">'+[["white","White"],["gray","Light gray"],["studio","Studio"],["navy","Navy"],["transparent","None (transparent)"]].map(function(b){ return '<button class="chip'+(m.bg===b[0]?' sel':'')+'" data-act="ceBatchBg" data-v="'+b[0]+'">'+b[1]+'</button>'; }).join("")+'</div>'+
     '<label class="ce-tog"><input type="checkbox" id="cb_auto"'+(m.auto?' checked':'')+'> ✨ Auto enhance</label><label class="ce-tog"><input type="checkbox" id="cb_shadow"'+(m.shadow?' checked':'')+'> Soft shadow</label><label class="ce-tog"><input type="checkbox" id="cb_fit"'+(m.fit?' checked':'')+'> Center &amp; fit each part</label>'+
     '<p class="faint">Takes a few seconds per photo on a phone. First use downloads ~'+BG.mb+' MB.</p>'+
@@ -12055,7 +12294,7 @@ function psReadFolder(m,folder){
   });}
   page("",[]).then(function(rows){
     if(!psCurrent(m)||m.request!==req)return;
-    var j=curJob(),seen=new Set(),counts=new Map(),existing=new Set(j.photos.map(function(p){return p.suggestSource;}));
+    var j=curJob(),seen=new Set(),counts=new Map(),existing=new Set(j.photos.map(function(p){return p.suggestSource;}).concat(j.photos.map(function(p){return p.studioSrc?"drive:"+p.studioSrc:"";})));
     rows.forEach(function(p){var key=psFileKey(p.name);counts.set(key,(counts.get(key)||0)+1);});
     function remembered(p){var key="drive:"+p.id,nm=psFileKey(p.name);return m.labels.has(key)?m.labels.get(key):(counts.get(nm)===1?m.names.get(nm):"");}
     m.drive=rows.filter(function(p){
@@ -12147,6 +12386,7 @@ ACT.psAdd=async function(){
       var id=uid();await putPhoto(id,r.blob);
       var label=r.cat==="mold"?(r.label||"Mold view"):r.cat==="part"?(r.label||"Finished part"):(r.cat==="unc"?"":opt.label);
       var p={id:id,label:label,addedAt:nowIso(),bytes:r.blob.size,w:r.w,h:r.h,suggestSource:r.key};
+      if(r.did&&gkSrc(r.name)){p.studio=true;p.studioSrc=r.did;}
       if(SP_IDS[r.cat]){p.cat=r.cat;if(SP_IDS[r.cat].custom)p.catLabel=opt.label;}
       fresh.push(p);
     }
@@ -12875,10 +13115,10 @@ function insOnInput(t){
 function insAddPhotos(files){
   var x=curIns(); if(!x || !files.length) return;
   var list=Array.prototype.slice.call(files), n=0;
-  setBusy("Compressing "+list.length+" photo"+(list.length>1?"s":"")+"…");
-  list.reduce(function(p, f){ return p.then(function(){ return compressPhoto(f).then(function(r){ var id=uid(); return putPhoto(id, r.blob).then(function(){ x.photos.push({id:id, label:"", addedAt:nowIso(), bytes:r.blob.size, w:r.w, h:r.h}); n++; }); }); }); }, Promise.resolve())
-  .then(function(){ setBusy(null); x.updatedAt=nowIso(); saveInserts(); askPersist(); render(); showToast(n+" photo"+(n===1?"":"s")+" added to the insert"); })
-  .catch(function(e){ setBusy(null); if(n){ x.updatedAt=nowIso(); saveInserts(); } render(); showToast("Photo failed: "+((e && e.message)||e), {err:true}); });
+  addEach(list, function(r, id){ x.photos.push({id:id, label:"", addedAt:nowIso(), bytes:r.blob.size, w:r.w, h:r.h}); n++; }).then(function(res){
+    if(n){ x.updatedAt=nowIso(); saveInserts(); askPersist(); }
+    render(); if(!addEachToast(res, n)) showToast(n+" photo"+(n===1?"":"s")+" added to the insert");
+  });
 }
 function insViewerHtml(m){
   var x=curIns(), p=x && x.photos[m.i]; if(!p) return null;
