@@ -30,6 +30,8 @@ jobs:
         run: node tools/check-drive-backup.cjs
       - name: Inserts (own list, photo gallery, insert sheet PDF, backup and restore)
         run: node tools/check-inserts.cjs
+      - name: Several photos at once, Get Grok photos, bad picture and rotate fixes (Drive is mocked)
+        run: node tools/check-photo-batch.cjs
       - name: Crew Log on a weak signal, offline entries, photo tidy (Firebase is replaced by a stand-in)
         run: node tools/check-crew-log.cjs
       - name: Spec Photos on a weak signal, upload resume (the Apps Script is replaced by a stand-in)
