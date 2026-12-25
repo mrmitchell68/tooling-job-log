@@ -130,7 +130,8 @@ service cloud.firestore {
     // ---------- v2.19.0 logins, one set per app ----------
     // logins/{uid}: accounts are <username>@spec.login.uniquelyurs.com or <username>@tooling.login.uniquelyurs.com. A new person can only ask
     // for that one app (always 'pending', nothing switched on), read their own record and stamp when they were last here ('seen').
-    // Only the owner can list, approve, block or delete. The Spec Photo Upload script reads the same record before it saves a photo.
+    // Only the owner can list them, approve, block or delete. The Spec Photo Upload script reads the same record before it saves a photo.
+    function askedOk(v) { return v is list && v.size() <= 2 && v.hasOnly(['spec', 'tooling']); }
     function loginFor(app) { return request.auth.token.email.matches('[a-z0-9._-]+@' + app + '[.]login[.]uniquelyurs[.]com'); }
     match /logins/{uid} {
       allow get: if isOwner() || (signedIn() && request.auth.uid == uid);
@@ -150,6 +151,7 @@ service cloud.firestore {
           && request.resource.data.status in ['pending', 'approved', 'blocked']
           && request.resource.data.spec is bool
           && request.resource.data.tooling is bool
+          && askedOk(request.resource.data.asked)
           && request.resource.data.decidedAt == request.time)
         || (signedIn() && request.auth.uid == uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seen'])
