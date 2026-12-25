@@ -127,6 +127,36 @@ service cloud.firestore {
       allow delete: if signedIn() && request.auth.uid == uid;
     }
 
+    // ---------- v2.18.0 logins (Spec Photos and the main Job Log) ----------
+    // logins/{uid}: a signed-in person can ask for access (always 'pending', no app switched on) and read only their own record.
+    // Only the owner can list them, approve, block or delete. The Spec Photo Upload script reads the same record before it saves a photo.
+    function askedOk(v) { return v is list && v.size() <= 2 && v.hasOnly(['spec', 'tooling']); }
+    match /logins/{uid} {
+      allow get: if isOwner() || (signedIn() && request.auth.uid == uid);
+      allow list: if isOwner();
+      allow create: if hasEmail() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'name', 'status', 'spec', 'tooling', 'asked', 'at'])
+        && request.resource.data.uid == uid
+        && request.resource.data.email == request.auth.token.email
+        && str(request.resource.data.name, 1, 80)
+        && request.resource.data.status == 'pending'
+        && request.resource.data.spec == false
+        && request.resource.data.tooling == false
+        && askedOk(request.resource.data.asked)
+        && request.resource.data.at == request.time;
+      allow update: if (isOwner()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'spec', 'tooling', 'asked', 'decidedAt'])
+          && request.resource.data.status in ['pending', 'approved', 'blocked']
+          && request.resource.data.spec is bool
+          && request.resource.data.tooling is bool
+          && askedOk(request.resource.data.asked)
+          && request.resource.data.decidedAt == request.time)
+        || (signedIn() && request.auth.uid == uid && resource.data.status != 'blocked'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['asked'])
+          && askedOk(request.resource.data.asked));
+      allow delete: if isOwner();
+    }
+
     // ---------- v2.11.0 push alerts ----------
     match /ownerPush/{uid} {
       allow read, delete: if isOwner() && request.auth.uid == uid;

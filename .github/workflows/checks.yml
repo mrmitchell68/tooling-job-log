@@ -36,6 +36,8 @@ jobs:
         run: node tools/check-crew-log.cjs
       - name: Spec Photos on a weak signal, upload resume (the Apps Script is replaced by a stand-in)
         run: node tools/check-spec-cam.cjs
+      - name: Login and owner approval (Firebase is replaced by a stand-in)
+        run: node tools/check-login.cjs
       - name: Smart Mold Scan · Check sheet rows
         run: node tools/check-sheet-rows.cjs
       - name: Drive photo previews (Drive is mocked)

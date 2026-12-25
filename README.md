@@ -20,6 +20,13 @@ tests/                 Playwright end-to-end tests (test.py, test_refsheet.py, t
 All URLs are relative, so it runs from any path: `https://<user>.github.io/<repo>/`, a subfolder, or localhost.
 
 
+## What's new in 2.18.0 — Logins the owner approves
+
+- On its own web address the app opens with a login (`login.js`, the same file as in Spec Photos). People create a login with a username or email; it stays closed until the owner taps **👤 → Approve**, per app. **Block** closes it again.
+- Needs the `logins` block of `firestore.rules` published in Firebase. The GitHub address and the crew pages work as before.
+- The login decides who can open the app. Jobs are still stored on each person's own device.
+- New check: `node tools/check-login.cjs` (needs Playwright; Firebase is replaced by a stand-in).
+
 ## What's new in 2.17.0 — Spec Photos labels, one approval
 
 - **✨ Get Grok photos** now also handles photos taken in the **Spec Photos** app that were never on the job. It looks in DCT / Spec Photos for this part's folder, finds the finished Grok version of each original by its Drive ID, and shows the two side by side with the label filled in.

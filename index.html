@@ -976,7 +976,7 @@ body:has(#mpGrid) .toast{bottom:auto;top:calc(12px + env(safe-area-inset-top,0px
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.17.0";
+var APP_VERSION = "2.18.0";
 // v2.9.9: the same code also runs the crew viewer (./crew/), view-only. CREW is set by crew/index.html before this script runs.
 var CREW = window.TJL_CREW===true;
 var ASSET = (typeof window.__TJL_ASSET_BASE==="string")? window.__TJL_ASSET_BASE : "";   // "../" in the crew viewer
@@ -5804,7 +5804,7 @@ function backupDue(){
 }
 function viewList(){
   var right = (CREW? '' : '<button class="iconbtn" data-act="go" data-hash="#/crew-inbox" aria-label="Crew inbox" title="Crew inbox">📥'+(CI.items.filter(function(x){ return !x.done; }).length? '<span class="ci-dot"></span>' : '')+'</button>')+(CREW? '' : '<button class="iconbtn" data-act="go" data-hash="#/inserts" aria-label="Inserts" title="Inserts">🔩</button>')+'<button class="iconbtn" data-act="go" data-hash="#/templates" aria-label="Templates" title="Templates">📑</button>'+
-              '<button class="iconbtn" data-act="go" data-hash="#/settings" aria-label="Backup & settings" title="Backup & settings">⚙️</button>';
+              (LOGIN_ON? '<button class="iconbtn" data-act="loginOpen" aria-label="Logins" title="Logins">👤<span class="login-badge"'+(window.Login.waiting()? '' : ' hidden')+'>'+(window.Login.waiting()||'')+'</span></button>' : '')+'<button class="iconbtn" data-act="go" data-hash="#/settings" aria-label="Backup & settings" title="Backup & settings">⚙️</button>';
   var h = '<div class="topbar no-print"><div class="tb-row"><div class="brand"><div class="eyebrow">Shop floor · v2</div><div class="title">Tooling Job Log</div></div>'+right+'</div>';
   h += '<div class="search"><span class="mag">🔍</span><input id="searchInput" type="search" enterkeyhint="search" autocomplete="off" placeholder="Tool #, customer, part, material, machine…" value="'+esc(state.search)+'">'+(state.search?'<button class="clr" data-act="clearSearch" aria-label="Clear">✕</button>':'')+'</div>';
   var counts = {all:state.jobs.length}; STATUSES.forEach(function(s){ counts[s.k]=state.jobs.filter(function(j){ return j.status===s.k; }).length; });
@@ -14230,6 +14230,7 @@ function crewNoteHtml(j){
   h+='<p class="faint" style="margin:10px 2px 0">Everyone with access sees your note. Only Allen can acknowledge it. This doesn’t change the job sheet.</p></div></div>';
   return h;
 }
+ACT.loginOpen = function(){ window.Login.open(); };
 ACT.crewReload = function(){ location.reload(); };
 ACT.crewCheckAgain = function(){ crew.boot="checking"; render(); crewCheckRequest(); };
 ACT.crewSignIn = function(t){
@@ -14277,7 +14278,17 @@ window.__tjl = {ins:{all:insAll, pdf:insPdfBuild, backup:function(){ return buil
   photo:{readQueue:readPhotoQueue, readUploaded:readPhotoUploaded, readOk:readPhotoOk, flush:flushPhotoQueue, name:photoDriveName, prep:photoUploadBlob, info:docServerInfo, items:function(){ return photoItemsFor(state.jobs, false).map(function(it){ return {job:it.job.id, id:it.photo.id, name:it.photo.driveName||""}; }); }, terms:jobSearchTerms, find:findDocs, missing:jobMissing},
   restore:{need:restoreNeed, run:runRestore, pick:restorePickFiles, stem:restoreStem, partOf:restorePartOf, fileId:driveFileId, getFile:getDriveFile, pages:restorePagesOf, last:function(){ return state.restoreLast||null; }},
   ce:function(){ return CE; }, ceTestMask:function(o){ ceTestMask=o||null; }, getPhoto:getPhoto, abk:{run:abkRun, due:abkDue, wantsTap:abkWantsTap, kick:abkKick, blobIds:abkBlobIds, st:function(){ return ABK; }}, store:{st:function(){ return JS; }, flush:jobsFlush, raw:jobsRaw, kvGet:kvGet}, sniffFile:sniffFileType, classifyFile:classifyFile, takeImageFiles:takeImageFiles}; // test hooks (ceTestMask: fake segmentation when no model is available)
-if(jobsBootSync()) init(); else jobsBootAsync().then(init, jobsFatal);   // v2.10.0: jobs may live in the larger store
+function bootApp(){ if(jobsBootSync()) init(); else jobsBootAsync().then(init, jobsFatal); }
+/* v2.18.0: on the web address people sign in, and the owner approves each login (login.js). The old GitHub address stays open so jobs
+   saved there can never be locked away, and the crew viewer keeps its own sign-in. */
+var LOGIN_ON = !CREW && (window.__TJL_LOGIN===true || !/(^|\.)github\.io$|^localhost$|^127\.0\.0\.1$|^$/.test(location.hostname));
+function loginBoot(){
+  var s=document.createElement("script"); s.src=ASSET+"login.js";
+  s.onload=function(){ window.Login.start("tooling").then(bootApp); };
+  s.onerror=function(){ document.body.innerHTML='<p style="font:16px system-ui;padding:30vh 24px 0;text-align:center">Couldn’t load the login. Check the signal and try again.<br><br><button onclick="location.reload()" style="font:inherit;padding:12px 20px">Try again</button></p>'; };
+  document.head.appendChild(s);
+}
+if(LOGIN_ON) loginBoot(); else bootApp();   // v2.10.0: jobs may live in the larger store
 })();
 </script>
 </body>
