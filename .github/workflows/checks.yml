@@ -38,6 +38,8 @@ jobs:
         run: node tools/check-spec-cam.cjs
       - name: Login and owner approval (Firebase is replaced by a stand-in)
         run: node tools/check-login.cjs
+      - name: Shared job list, history and undo (Firestore is replaced by a stand-in)
+        run: node tools/check-team.cjs
       - name: Smart Mold Scan · Check sheet rows
         run: node tools/check-sheet-rows.cjs
       - name: Drive photo previews (Drive is mocked)

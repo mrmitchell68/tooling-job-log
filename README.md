@@ -20,6 +20,15 @@ tests/                 Playwright end-to-end tests (test.py, test_refsheet.py, t
 All URLs are relative, so it runs from any path: `https://<user>.github.io/<repo>/`, a subfolder, or localhost.
 
 
+## What's new in 2.19.0 — One shared job list, separate logins, administrator controls
+
+- **Separate logins per app** (`login.js`, same file as in Spec Photos). A username belongs to one app only (`<name>@tooling.login…` / `<name>@spec.login…`), with its own password and approval. Earlier shared logins no longer work.
+- **👤 Administrator** (the owner): approve, block, set a new password, delete a login, and see when someone was last here. Deleting an account and setting a password go through the "Spec Photo Upload" Apps Script (`deleteLogin`, `setPassword`).
+- **One job list for everybody with an approved login** (`team.js`), on the web address only. Changes show on the other devices within about 20 seconds and are kept on the device without a signal. Two people in the same job both keep their changes.
+- **👤 → Changes**: who changed what and when, with **Undo**. An undo takes back only that change; later changes by others stay.
+- Jobs and their pictures are shared. Inserts, templates and settings stay on each device.
+- Needs the `logins`, `shared`, `changes` and `pics` blocks of `firestore.rules` published. New check: `node tools/check-team.cjs`.
+
 ## What's new in 2.18.1 — Pictures on the web address
 
 - **Fixed:** every picture was broken on the Railway address. Its built-in web server blocks `blob:` pictures; the new `Caddyfile` allows them. The pictures were stored all along, so nothing has to be restored again.

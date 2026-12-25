@@ -976,7 +976,7 @@ body:has(#mpGrid) .toast{bottom:auto;top:calc(12px + env(safe-area-inset-top,0px
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.18.1";
+var APP_VERSION = "2.19.0";
 // v2.9.9: the same code also runs the crew viewer (./crew/), view-only. CREW is set by crew/index.html before this script runs.
 var CREW = window.TJL_CREW===true;
 var ASSET = (typeof window.__TJL_ASSET_BASE==="string")? window.__TJL_ASSET_BASE : "";   // "../" in the crew viewer
@@ -1191,7 +1191,7 @@ function jobsFatal(e){
   el.innerHTML='<div class="card" style="margin:24px 12px"><div class="card-bd"><h2 style="margin-top:0">Couldn’t open your saved jobs</h2><p>'+esc((e && e.message) || "This phone’s storage did not answer.")+'</p><p><b>Nothing was erased.</b> Close the app completely and open it again. If this keeps happening, restart the phone before trying anything else.</p><button class="btn primary block" id="jobsRetryBtn">Try again</button></div></div>';
   var b=document.getElementById("jobsRetryBtn"); if(b) b.onclick=function(){ location.reload(); };
 }
-function saveJobs(){ if(CREW) return; jobsWrite(); crewDirty(); abkKickSoon(); }
+function saveJobs(){ if(CREW) return; jobsWrite(); crewDirty(); abkKickSoon(); if(window.Team) window.Team.dirty(); }   // v2.19.0: Team = the shared job list (team.js)
 var saveJobsSoon = debounce(saveJobs, 250);
 function saveTemplates(){ if(CREW) return; lsSet(K.tpl, state.templates); }
 function saveMeta(){ if(CREW) return true; return lsSet(K.meta, state.meta); }
@@ -1211,7 +1211,8 @@ function db(){
 }
 function idb(mode, fn){ return db().then(function(d){ return new Promise(function(res, rej){ var tx=d.transaction("photos", mode); var st=tx.objectStore("photos"); var out=fn(st); tx.oncomplete=function(){ res(out && out.result!==undefined ? out.result : undefined); }; tx.onerror=function(){ rej(tx.error); }; }); }); }
 function putPhoto(id, blob){ return idb("readwrite", function(st){ st.put(blob, id); }); }
-function getPhoto(id){ return db().then(function(d){ return new Promise(function(res){ var r=d.transaction("photos","readonly").objectStore("photos").get(id); r.onsuccess=function(){ res(r.result||null); }; r.onerror=function(){ res(null); }; }); }); }
+function getPhoto(id){ return getPhotoHere(id).then(function(b){ return b || !window.Team ? b : window.Team.photo(id); }); }   // v2.19.0: a picture another person added is fetched once, then kept here
+function getPhotoHere(id){ return db().then(function(d){ return new Promise(function(res){ var r=d.transaction("photos","readonly").objectStore("photos").get(id); r.onsuccess=function(){ res(r.result||null); }; r.onerror=function(){ res(null); }; }); }); }
 function delPhoto(id){ revokeUrl(id); return idb("readwrite", function(st){ st.delete(id); }).catch(function(){}); }
 var urlCache = {};
 function photoUrl(id){
@@ -8132,11 +8133,11 @@ ACT.clearPending = function(){ var j=curJob(); var old=j.pendingChanges; j.pendi
 ACT.deleteJob = function(){
   var j=curJob(); if(!j) return; var idx=state.jobs.indexOf(j);
   if(state.pendingDelete) finalizeDelete();
-  state.jobs.splice(idx,1); saveJobs(); state.pendingDelete={job:j, idx:idx};
+  state.jobs.splice(idx,1); state.pendingDelete={job:j, idx:idx}; if(window.Team) window.Team.removed(j.id); saveJobs();
   state.modal=null; go("#/");
   showToast("Deleted "+jobTitle(j), {act:function(){ var pd=state.pendingDelete; if(!pd) return; state.jobs.splice(Math.min(pd.idx,state.jobs.length),0,pd.job); state.pendingDelete=null; saveJobs(); render(); }, ms:8000, onExpire:finalizeDelete});
 };
-function finalizeDelete(){ var pd=state.pendingDelete; if(!pd) return; state.pendingDelete=null; (pd.job.photos||[]).forEach(function(p){ blobIdsOf(p).forEach(function(id){ if(!photoReferenced(id)) delPhoto(id); }); }); (pd.job.scanFiles||[]).forEach(function(s){ delPhoto(s.id); }); slThumbIds(pd.job).concat(dwBlobIds(pd.job)).forEach(function(id){ if(!photoReferenced(id)) delPhoto(id); }); }
+function finalizeDelete(){ var pd=state.pendingDelete; if(!pd) return; state.pendingDelete=null; if(window.Team) window.Team.dirty(); (pd.job.photos||[]).forEach(function(p){ blobIdsOf(p).forEach(function(id){ if(!photoReferenced(id)) delPhoto(id); }); }); (pd.job.scanFiles||[]).forEach(function(s){ delPhoto(s.id); }); slThumbIds(pd.job).concat(dwBlobIds(pd.job)).forEach(function(id){ if(!photoReferenced(id)) delPhoto(id); }); }
 ACT.toastAct = function(){ var t=state.toast; state.toast=null; clearTimeout(toastTimer); renderToast(); if(t && t.act) t.act(); };
 ACT.toastAct2 = function(){ var t=state.toast; state.toast=null; clearTimeout(toastTimer); renderToast(); if(t && t.act2) t.act2(); };
 ACT.duplicate = function(){ var j=curJob(); duplicateJob(j).then(function(c){ c.toolNumber=j.toolNumber; c.partName=j.partName+(j.partName?" (copy)":""); state.jobs.unshift(c); saveJobs(); state.modal=null; go("#/job/"+c.id); showToast("Duplicated — checklist and run log cleared"); }); };
@@ -13459,6 +13460,7 @@ function init(){
   window.addEventListener("online", function(){ abkKick(); });
   setTimeout(abkKick, 5000);
   registerSW();
+  if(window.Team) window.Team.start(teamHost());   // v2.19.0
   setTimeout(ownerBoot, 1200);   // v2.9.9 crew sharing: only if Allen turned it on
   if(canPickFolder()) loadAlbumHandle();
   setTimeout(function(){ flushDocQueue(false); flushPhotoQueue(false); }, 3000);
@@ -14273,6 +14275,7 @@ function crewInit(){
 }
 
 window.__tessW=function(){ return tessWorker(); }; window.__yzPrep=function(i){ return yzPrep(i); };
+window.__tjlState=function(){ return state; };
 window.__tjl = {ins:{all:insAll, pdf:insPdfBuild, backup:function(){ return buildBackup(state.jobs, true); }, merge:mergeBackup, ref:photoReferenced, blobIds:abkBlobIds}, msTest:{reviewModel:msReviewModel, sheetCheck:msSheetRowsCheck, open:function(M){ openModal({type:"review", ms:M, items:[], docs:[], summary:""}); }}, crew:{st:function(){ return crew.st; }, state:function(){ return crew; }, sync:function(f){ return crewSync(f); }, payload:function(j){ return crewPayload(j); }, fb:function(){ return FB; }, readJob:crewReadJob, placeholder:crewPlaceholderJob}, state:state, normalizeJob:normalizeJob, newJob:newJob, pfield:function(j,k){ return pfield(j,k); }, secByRole:function(j,r){ return secByRole(j,r); }, saveJobs:function(){ saveJobs(); }, render:function(){ render(); }, googleClientId:GOOGLE_CLIENT_ID, ms:{screenRead:function(i,p){return mscrRead(i,p);}, reviewModel:function(r,j){ return msReviewModel(r,j); }, sectionItems:function(j,M,it){ return msSectionItems(j,M,it); }, newJob:function(o){ return newJob(o); }, bestField:function(j,k){ return bestField(j,k); }, reviewHtml:function(M){ return msReviewHtml(M); }, screenLooks:function(i){return mscrLooksLikeScreen(i);}, boxes:function(i){ var m=mscrMask(mscrLocate(i),MSCR_W); return {img:m.c.toDataURL('image/jpeg',0.85),W:m.W,H:m.H,yellow:m.yellow,dark:m.dark,boxes:mscrBoxes(m).map(function(b){return [Math.round(b.cx),Math.round(b.cy),Math.round(b.w),Math.round(b.h)];})}; }, yzRead:function(i,p){return yzRead(i,p);}, aiToResult:function(o){return aiToResult(o,null);}, aiSystem:function(){return aiSystem();}, aiSchema:function(){return aiSchema();}, aiReady:function(){return aiReady();}, yzReadPP:function(i,p){return yzReadPP(i,p);}, yzReadBest:function(i,p){return yzReadBest(i,p);}, yzMerge:function(a,b){return yzMerge(a,b);}, ppOcr:function(c){return ppOcr(c);}, yzLooks:function(i){return yzLooksLikeScreen(i);}, yzRectify:function(i){return yzRectify(i);}, yzPrep:function(i){return yzPrep(i);}, tess:function(){return tessWorker();}, yzDefs:YZ_DEFS, rbGeo:function(i){ return rbReadGeo(i); }, rbParse:function(l){ return rbParseLines(l); }, scan:msScanImage, extract:msExtract, orient:orientForOcr, normalize:msNormalize, defs:MS_DEFS, rowText:msRowText, isForm:msIsForm}, phone:{storeAlbumHandle:storeAlbumHandle, albumName:albumName, readPhoneSaved:readPhoneSaved},
   doc:{url:DOC_SCRIPT_URL, readQueue:readDocQueue, readUploaded:readDocUploaded, readSent:readDocSent, baseName:docBaseName, renameable:function(){ return renameableDocs().map(function(d){ return {sent:d.sentName, name:d.docName}; }); }, flush:flushDocQueue, docsForCtx:docsForCtx, buildDocPdf:buildDocPdf, buildDocParts:buildDocParts, exists:docExists, uploadAll:uploadAllDocs, limits:function(){ return {page:DOC_PAGE_MAX, part:DOC_PART_BYTES, asis:DOC_PDF_ASIS, side:DOC_MAX_SIDE}; }}, parseLines:parseLines, buildReview:buildReview, render:render, scan:{buildSynIndex:buildSynIndex, labelUnitHint:labelUnitHint, parseNumber:parseNumber, defForLabel:defForLabel, reconcileFields:reconcileFields},
   photo:{readQueue:readPhotoQueue, readUploaded:readPhotoUploaded, readOk:readPhotoOk, flush:flushPhotoQueue, name:photoDriveName, prep:photoUploadBlob, info:docServerInfo, items:function(){ return photoItemsFor(state.jobs, false).map(function(it){ return {job:it.job.id, id:it.photo.id, name:it.photo.driveName||""}; }); }, terms:jobSearchTerms, find:findDocs, missing:jobMissing},
@@ -14282,9 +14285,25 @@ function bootApp(){ if(jobsBootSync()) init(); else jobsBootAsync().then(init, j
 /* v2.18.0: on the web address people sign in, and the owner approves each login (login.js). The old GitHub address stays open so jobs
    saved there can never be locked away, and the crew viewer keeps its own sign-in. */
 var LOGIN_ON = !CREW && (window.__TJL_LOGIN===true || !/(^|\.)github\.io$|^localhost$|^127\.0\.0\.1$|^$/.test(location.hostname));
+/* v2.19.0: what the shared job list (team.js) may use of this app. */
+function teamHost(){ return {
+  jobs:function(){ return state.jobs; }, get:getJob, normalize:normalizeJob, title:jobTitle, write:jobsWrite, flush:jobsFlush, kvGet:kvGet, kvPut:kvPut,
+  add:function(j){ state.jobs.unshift(j); }, drop:function(id){ state.jobs=state.jobs.filter(function(j){ return j.id!==id; }); },
+  deleting:function(id){ return !!(state.pendingDelete && state.pendingDelete.job.id===id); },
+  dropExamples:function(){ var n=state.jobs.length; state.jobs=state.jobs.filter(function(j){ return !j.example || j._touched; }); return n!==state.jobs.length; },
+  // someone is typing in this job, or a window is open on it: changes from others wait until that is done
+  busy:function(id){ var a=document.activeElement, c=curJob(); return !!(c && c.id===id && (state.modal || state.busy || $("ceRoot").children.length || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)))); },
+  render:function(){ var a=document.activeElement; if(state.modal || state.busy || $("ceRoot").children.length || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return false; var y=window.scrollY; render(); window.scrollTo(0, y); return true; },
+  blobIds:function(j){ var ids=[]; (j.photos||[]).forEach(function(p){ if(p) ids=ids.concat(blobIdsOf(p)); }); (j.scanFiles||[]).forEach(function(s){ if(s) ids.push(s.id); }); return ids.concat(slThumbIds(j), dwBlobIds(j)).filter(Boolean); },
+  photoHere:getPhotoHere, putPhoto:putPhoto, metered:abkMetered, toast:showToast, label:function(id){ return MS_P[id]? MS_P[id].label : ""; }
+}; }
+function teamBoot(){
+  var s=document.createElement("script"); s.src=ASSET+"team.js"; s.onload=bootApp; s.onerror=bootApp;   // without it the app still works with the jobs on this device
+  document.head.appendChild(s);
+}
 function loginBoot(){
   var s=document.createElement("script"); s.src=ASSET+"login.js";
-  s.onload=function(){ window.Login.start("tooling").then(bootApp); };
+  s.onload=function(){ window.Login.start("tooling").then(teamBoot); };
   s.onerror=function(){ document.body.innerHTML='<p style="font:16px system-ui;padding:30vh 24px 0;text-align:center">Couldn’t load the login. Check the signal and try again.<br><br><button onclick="location.reload()" style="font:inherit;padding:12px 20px">Try again</button></p>'; };
   document.head.appendChild(s);
 }

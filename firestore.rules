@@ -127,10 +127,11 @@ service cloud.firestore {
       allow delete: if signedIn() && request.auth.uid == uid;
     }
 
-    // ---------- v2.18.0 logins (Spec Photos and the main Job Log) ----------
-    // logins/{uid}: a signed-in person can ask for access (always 'pending', no app switched on) and read only their own record.
-    // Only the owner can list them, approve, block or delete. The Spec Photo Upload script reads the same record before it saves a photo.
-    function askedOk(v) { return v is list && v.size() <= 2 && v.hasOnly(['spec', 'tooling']); }
+    // ---------- v2.19.0 logins, one set per app ----------
+    // logins/{uid}: accounts are <username>@spec.login.uniquelyurs.com or <username>@tooling.login.uniquelyurs.com. A new person can only ask
+    // for that one app (always 'pending', nothing switched on), read their own record and stamp when they were last here ('seen').
+    // Only the owner can list, approve, block or delete. The Spec Photo Upload script reads the same record before it saves a photo.
+    function loginFor(app) { return request.auth.token.email.matches('[a-z0-9._-]+@' + app + '[.]login[.]uniquelyurs[.]com'); }
     match /logins/{uid} {
       allow get: if isOwner() || (signedIn() && request.auth.uid == uid);
       allow list: if isOwner();
@@ -142,19 +143,79 @@ service cloud.firestore {
         && request.resource.data.status == 'pending'
         && request.resource.data.spec == false
         && request.resource.data.tooling == false
-        && askedOk(request.resource.data.asked)
+        && ((loginFor('spec') && request.resource.data.asked == ['spec']) || (loginFor('tooling') && request.resource.data.asked == ['tooling']))
         && request.resource.data.at == request.time;
       allow update: if (isOwner()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'spec', 'tooling', 'asked', 'decidedAt'])
           && request.resource.data.status in ['pending', 'approved', 'blocked']
           && request.resource.data.spec is bool
           && request.resource.data.tooling is bool
-          && askedOk(request.resource.data.asked)
           && request.resource.data.decidedAt == request.time)
-        || (signedIn() && request.auth.uid == uid && resource.data.status != 'blocked'
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['asked'])
-          && askedOk(request.resource.data.asked));
+        || (signedIn() && request.auth.uid == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seen'])
+          && request.resource.data.seen == request.time);
       allow delete: if isOwner();
+    }
+
+    // ---------- v2.19.0 one shared job list (team.js) ----------
+    // shared/{jobId}: the job everybody with an approved Job Log login works on. Every write must come with a record in changes/ (same
+    // write, next number), stamped with who did it and holding the job exactly as it was before. Nobody can change or erase those records,
+    // and nobody can delete a job for good: a deleted job is only marked, so the owner can undo it.
+    // pics/{id}: the pictures, in parts because a record is limited to 1 MB. They are never changed; only the owner can delete one.
+    function loginPath() { return /databases/$(database)/documents/logins/$(request.auth.uid); }
+    function isTeam() { return isOwner() || (signedIn() && exists(loginPath()) && get(loginPath()).data.status == 'approved' && get(loginPath()).data.tooling == true); }
+    function sharedPath(id) { return /databases/$(database)/documents/shared/$(id); }
+    function changePath(id) { return /databases/$(database)/documents/changes/$(id); }
+    match /shared/{jobId} {
+      allow read: if isTeam();
+      allow create, update: if isTeam()
+        && jobId.matches('[A-Za-z0-9_-]{1,80}')
+        && request.resource.data.keys().hasOnly(['rev', 'last', 'at', 'uid', 'title', 'data', 'deleted'])
+        && request.resource.data.rev == (resource == null ? 1 : resource.data.rev + 1)
+        && request.resource.data.last == jobId + '_' + string(request.resource.data.rev)
+        && request.resource.data.at == request.time
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.deleted is bool
+        && str(request.resource.data.title, 0, 200)
+        && str(request.resource.data.data, 2, 950000)
+        && existsAfter(changePath(request.resource.data.last));
+      allow delete: if false;
+    }
+    match /changes/{id} {
+      allow read: if isOwner();
+      allow create: if isTeam()
+        && request.resource.data.keys().hasOnly(['jobId', 'rev', 'at', 'uid', 'by', 'action', 'title', 'what', 'before', 'undoOf'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.at == request.time
+        && (isOwner() || request.resource.data.by == get(loginPath()).data.name)
+        && request.resource.data.action in ['add', 'edit', 'delete', 'undo']
+        && str(request.resource.data.title, 0, 200)
+        && str(request.resource.data.what, 0, 2000)
+        && getAfter(sharedPath(request.resource.data.jobId)).data.last == id
+        && getAfter(sharedPath(request.resource.data.jobId)).data.rev == request.resource.data.rev
+        && request.resource.data.before == (request.resource.data.rev == 1 ? '' : get(sharedPath(request.resource.data.jobId)).data.data);
+      allow update, delete: if false;
+    }
+    match /pics/{id} {
+      allow read: if isTeam();
+      allow create: if isTeam()
+        && id.matches('[A-Za-z0-9_-]{1,80}')
+        && request.resource.data.keys().hasOnly(['n', 'type', 'size', 'uid', 'at'])
+        && request.resource.data.n is int && request.resource.data.n > 0 && request.resource.data.n <= 40
+        && str(request.resource.data.type, 0, 80)
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.at == request.time;
+      allow update: if false;
+      allow delete: if isOwner();
+      match /parts/{i} {
+        allow read: if isTeam();
+        allow create: if isTeam()
+          && request.resource.data.keys().hasOnly(['d', 'uid'])
+          && request.resource.data.d is bytes
+          && request.resource.data.uid == request.auth.uid;
+        allow update: if false;
+        allow delete: if isOwner();
+      }
     }
 
     // ---------- v2.11.0 push alerts ----------
