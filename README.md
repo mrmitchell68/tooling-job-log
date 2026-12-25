@@ -20,6 +20,10 @@ tests/                 Playwright end-to-end tests (test.py, test_refsheet.py, t
 All URLs are relative, so it runs from any path: `https://<user>.github.io/<repo>/`, a subfolder, or localhost.
 
 
+## What's new in 2.18.1 — Pictures on the web address
+
+- **Fixed:** every picture was broken on the Railway address. Its built-in web server blocks `blob:` pictures; the new `Caddyfile` allows them. The pictures were stored all along, so nothing has to be restored again.
+
 ## What's new in 2.18.0 — Logins the owner approves
 
 - On its own web address the app opens with a login (`login.js`, the same file as in Spec Photos). People create a login with a username or email; it stays closed until the owner taps **👤 → Approve**, per app. **Block** closes it again.
