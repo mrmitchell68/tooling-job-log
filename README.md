@@ -20,6 +20,16 @@ tests/                 Playwright end-to-end tests (test.py, test_refsheet.py, t
 All URLs are relative, so it runs from any path: `https://<user>.github.io/<repo>/`, a subfolder, or localhost.
 
 
+## What's new in 2.20.0 — Still needed: a checklist on every job
+
+- Every job opens with a **Still needed** card: how much is done, when the job last changed, when the last photo was added, and what is missing in Job information, Machine settings, Packaging & instructions, Mold photos, Finished part photos and Setup photos. It fills itself in from what is on the job.
+- Tap a missing detail to jump to its empty box. Tap a missing photo to take or pick it; it gets the right label (and Setup photos section) by itself, and **NEXT** goes to the next missing photo.
+- **⋯** next to an item: **I already have it** or **Not needed for this job** (with Undo). These marks are saved on the job (`needMarks`) and shared with the job list.
+- Machine settings count as done from 20 filled values; fewer shows as started.
+- Job list: each job shows what it still needs, a **📋 Not finished** filter, and a **Longest untouched** sort.
+- **Edit list** sets what every job needs, including your own photo names. This list is kept on each device.
+- New check: `node tools/check-still-needed.cjs`.
+
 ## What's new in 2.19.0 — One shared job list, separate logins, administrator controls
 
 - **Separate logins per app** (`login.js`, same file as in Spec Photos). A username belongs to one app only (`<name>@tooling.login…` / `<name>@spec.login…`), with its own password and approval. Earlier shared logins no longer work.
