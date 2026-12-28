@@ -43,7 +43,7 @@
   }
 
   /* ---------- what changed, in words (for the administrator's list) ---------- */
-  var NAMES = { toolNumber: 'Tool number', partName: 'Part name', customer: 'Customer', press: 'Machine number', machineType: 'Machine type', status: 'Status', photos: 'Photo', drawings: 'Drawing', runLog: 'Run log', notes: 'Notes', scanFiles: 'Scan', favorite: 'Star', text: 'Text', done: 'Done', desc: 'Item', qty: 'Quantity', label: 'Label' };
+  var NAMES = { toolNumber: 'Tool number', partName: 'Part name', customer: 'Customer', press: 'Machine number', machineType: 'Machine type', status: 'Status', photos: 'Photo', drawings: 'Drawing', runLog: 'Run log', notes: 'Notes', scanFiles: 'Scan', favorite: 'Star', needMarks: 'Checklist', text: 'Text', done: 'Done', desc: 'Item', qty: 'Quantity', label: 'Label' };
   function nice(k) { return NAMES[k] || H.label(k) || String(k).replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, function (c) { return c.toUpperCase(); }); }
   function named(v) { return obj(v) ? String(v.label || v.name || v.text || v.desc || v.title || v.date || '').slice(0, 60) : ''; }
   function show(v) { if (v === undefined || v === null || v === '') return 'empty'; if (v === true) return 'yes'; if (v === false) return 'no'; if (Array.isArray(v)) return v.every(function (x) { return !obj(x) && !Array.isArray(x); }) ? show(v.join(' ').trim()) : v.length + ' items'; if (obj(v)) return named(v) || '…'; v = String(v).replace(/\s+/g, ' '); return v.length > 60 ? v.slice(0, 60) + '…' : v; }
