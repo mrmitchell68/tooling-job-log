@@ -884,6 +884,15 @@ body.crew-mode .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))
 .arr-cell .stg{left:auto;right:4px}
 .nd-when{margin:6px 0 8px!important}
 .nd-g{display:flex;width:100%;align-items:center;gap:10px;min-height:52px;padding:6px 2px;border:0;border-top:1px solid var(--border);background:none;text-align:left;color:var(--text)}
+.nd-dx{display:flex;width:100%;align-items:center;gap:10px;min-height:54px;padding:8px 12px;margin:0 0 8px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface-2);text-align:left;color:var(--text)}
+.nd-dx.on{background:var(--good-dim);border-color:transparent}.nd-dx.on b{color:var(--good)}
+.dx-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px;max-height:48vh;overflow:auto;padding:3px}
+.dx-grid .mp-cell{position:relative}
+.dx-im{width:100%;padding:0;border:0;background:var(--primary-dim)}
+.dx-wait{display:flex;align-items:center;justify-content:center;aspect-ratio:1;font-size:13px;color:var(--text-dim);padding:8px}
+.dx-sel{margin-top:5px;min-height:42px;font-size:14px;padding:0 8px;width:100%}
+.dx-zoom{position:absolute;right:5px;top:5px;width:38px;height:38px;border:0;border-radius:50%;background:rgba(255,255,255,.88);font-size:16px}
+.dx-foot{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;margin-top:6px;min-height:24px}.dx-foot .linkbtn{min-height:40px;padding:4px 0}
 .nd-ck{flex:0 0 28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;background:var(--warn-dim);color:var(--warn)}
 .nd-g.ok .nd-ck{background:var(--good-dim);color:var(--good)}
 .nd-tx{flex:1;min-width:0}.nd-tx b{display:block;font-size:15.5px}.nd-tx small{display:block;font-size:13px;color:var(--text-dim);line-height:1.3}
@@ -996,7 +1005,7 @@ body:has(#mpGrid) .toast{bottom:auto;top:calc(12px + env(safe-area-inset-top,0px
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.20.0";
+var APP_VERSION = "2.21.0";
 // v2.9.9: the same code also runs the crew viewer (./crew/), view-only. CREW is set by crew/index.html before this script runs.
 var CREW = window.TJL_CREW===true;
 var ASSET = (typeof window.__TJL_ASSET_BASE==="string")? window.__TJL_ASSET_BASE : "";   // "../" in the crew viewer
@@ -5719,7 +5728,7 @@ function onRoute(){
   if(state.route.view==="arrange" && (r.view!=="arrange" || r.id!==state.route.id)) arrLeave();
   if(!CREW) insLeave(state.route, r);   // v2.13.0
   if(r.view==="inserts") state.insBack=null;
-  psClose(state.modal); gkClose(state.modal); state.route = r; state.modal=null; state.editSec={};
+  psClose(state.modal); gkClose(state.modal); dxClose(state.modal); state.route = r; state.modal=null; state.editSec={};
   if(r.id && !getJob(r.id) && (!CREW || crew.jobsLoaded)){ state.route={view:"list"}; history.replaceState(null,"","#/"); }
   if(r.view==="tplms" && !state.templates.some(function(t){ return t.id===r.tid; })){ state.route={view:"templates"}; history.replaceState(null,"","#/templates"); }
   if(r.openNew){ state.route={view:"list"}; history.replaceState(null,"","#/"); state.modal={type:"newJob"}; }
@@ -5745,7 +5754,7 @@ function render(){
   $("app").querySelectorAll("textarea[data-auto]").forEach(autosize);
   hydratePhotos($("app"));
   if(v==="arrange") arrBind();
-  if(v==="detail" && !CREW && curJob()) fillMissingBox(curJob());
+  if(v==="detail" && !CREW && curJob()){ fillMissingBox(curJob()); setTimeout(dxQuiet, 400); }
   if(v==="print"){ fitSheet(); if(document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ if(state.route.view==="print") fitSheet(); }); }
   renderOverlay();
 }
@@ -6752,6 +6761,9 @@ function renderModal(){
       '<div class="actions"><button class="btn ghost" data-act="photoLabelSkip">'+(m.arr?'Cancel':'Skip')+'</button><button class="btn primary" data-act="photoLabelGo">Save</button></div>';
   } else if(m.type==="need"){   // v2.20.0
     h = j? needSheetHtml(j, m) : null; if(h==null){ state.modal=null; return renderModal(); }
+  } else if(m.type==="drivePhotos"){   // v2.21.0
+    if(!psCurrent(m)){ dxClose(m); state.modal=null; return renderModal(); }
+    h = dxHtml(j, m);
   } else if(m.type==="needList"){
     h = needListHtml();
   } else if(m.type==="photoMulti"){   // v2.16.0
@@ -6850,7 +6862,7 @@ function operators(){ var o={}; if(state.meta.operator) o[state.meta.operator]=1
 function openModal(m){ state.modal=m; renderModal(); }
 function closeModal(){
   if(state.driveBusy){ showToast("Wait for the Drive save to finish"); return; }
-  var prev=state.modal; psClose(prev); gkClose(prev); state.modal=null; renderModal();
+  var prev=state.modal; psClose(prev); gkClose(prev); dxClose(prev); state.modal=null; renderModal();
   if(prev && prev.type==="review" && prev.slThumbP){ prev.slThumbP.then(function(ids){ ids.forEach(delPhoto); }); prev.slThumbP=null; }
   if(prev && prev.type==="slRobot" && !prev.saved && prev.thumb) delPhoto(prev.thumb);
   if(prev && prev.type==="review" && prev.scanFiles && prev.scanFiles.length){
@@ -8341,7 +8353,7 @@ ACT.mpDone = function(){ closeModal(); var y=window.scrollY; render(); window.sc
 /* ---------- v2.16.0 Get Grok photos: the user's own Grok agent edits the originals in DCT / Photos and saves "<part> - Studio [<Drive id of the original>].jpg".
    This finds those files (read-only Drive), pairs each with the photo on this job by that id, shows them side by side and swaps the chosen ones in.
    The swap keeps label, section and position, and keeps the original (origId). Nothing is ever written to Drive or sent to Grok from here. ---------- */
-function gkSrc(name){ var m=/-\s*Studio\s*\[([A-Za-z0-9_-]{10,})\]/i.exec(name||""); return m? m[1] : ""; }
+function gkSrc(name){ var m=/-\s*(?:Studio|Setup)\s*\[([A-Za-z0-9_-]{10,})\]/i.exec(name||""); return m? m[1] : ""; }
 function gkFiles(tok, q, pages){
   var out=[], base="/drive/v3/files?fields="+encodeURIComponent("nextPageToken,files(id,name,parents,createdTime,size)")+"&pageSize=1000&supportsAllDrives=true&includeItemsFromAllDrives=true&q="+encodeURIComponent("trashed=false and mimeType contains 'image/' and "+q);
   function page(t, n){ return drvApi(tok, base+(t? "&pageToken="+encodeURIComponent(t) : "")).then(function(r){ out=out.concat(r.files||[]); return r.nextPageToken && n<pages? page(r.nextPageToken, n+1) : out; }); }
@@ -8542,14 +8554,14 @@ function needWhen(j){
 }
 function needCardInner(j){
   var r=needOf(j), open=state.needOpen||"", h='<div class="sec-hd"><h2>'+(r.left? "Still needed" : "Complete")+'</h2><span class="meta">'+r.done+' of '+r.total+'</span><button class="smallbtn" data-act="needEdit">Edit list</button></div><div class="card-bd">';
-  h+='<div class="prog" role="progressbar" aria-label="Job completeness" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+r.pct+'"><i style="width:'+r.pct+'%"></i></div><p class="faint nd-when">'+needWhen(j)+'</p>';
+  h+='<div class="prog" role="progressbar" aria-label="Job completeness" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+r.pct+'"><i style="width:'+r.pct+'%"></i></div><p class="faint nd-when">'+needWhen(j)+'</p>'+dxLineHtml(j);
   if(!r.left && j.status!=="done") h+='<button class="btn good block" style="margin-bottom:8px" data-act="setStatus" data-v="done">✓ Mark this job Done</button>';
   NEED_GROUPS.forEach(function(g){
     var L=r.items.filter(function(x){ return x.n.g===g[0]; }); if(!L.length) return;
     var need=L.filter(function(x){ return x.st==="need"; }), cnt=L.filter(function(x){ return x.st!=="na"; }).length, on=open===g[0];
     var sub=need.length? need.slice(0,3).map(function(x){ return x.n.label.replace(/ \(([AB]) - .*\)/," ($1 side)").replace(/^Finished part - /,""); }).join(", ")+(need.length>3? " + "+(need.length-3)+" more" : "") : cnt? "Complete" : "Not needed for this job";
     h+='<button class="nd-g'+(need.length?'':' ok')+'" data-act="needTog" data-g="'+g[0]+'" aria-expanded="'+on+'"><span class="nd-ck">'+(need.length? need.length : "✓")+'</span><span class="nd-tx"><b>'+g[1]+' '+g[2]+'</b><small>'+esc(sub)+'</small></span><span class="nd-n">'+(cnt-need.length)+'/'+cnt+'</span><span class="sp-go">'+(on?"▾":"›")+'</span></button>';
-    if(on) h+='<div class="nd-list">'+L.map(function(x){ var note=x.st==="na"? "Not needed" : x.st==="done"&&!x.hit? "Marked by you" : x.st==="need"? needNote(j,x.n) : ""; return '<div class="nd-i '+x.st+'"><button class="nd-go" data-act="needGo" data-id="'+esc(x.n.id)+'"><span class="nd-b">'+(x.st==="done"?"✓":x.st==="na"?"–":"")+'</span><span>'+esc(x.n.label)+(note? ' <small>'+esc(note)+'</small>' : '')+'</span>'+(x.st==="need"? '<em>'+(needIsPhoto(x.n)?"📷 Add":"Fill in")+'</em>' : '')+'</button>'+(x.hit? '' : '<button class="nd-more" data-act="needMore" data-id="'+esc(x.n.id)+'" aria-label="More for '+esc(x.n.label)+'">⋯</button>')+'</div>'; }).join("")+'</div>';
+    if(on) h+='<div class="nd-list">'+L.map(function(x){ var note=x.st==="na"? "Not needed" : x.st==="done"&&!x.hit? "Marked by you" : x.st==="need"? needNote(j,x.n) : ""; return '<div class="nd-i '+x.st+'"><button class="nd-go" data-act="needGo" data-id="'+esc(x.n.id)+'"><span class="nd-b">'+(x.st==="done"?"✓":x.st==="na"?"–":"")+'</span><span>'+esc(x.n.label)+(note? ' <small>'+esc(note)+'</small>' : '')+'</span>'+(x.st==="need"? '<em>'+(dxFills(j,x.n)? "📁 In Drive" : needIsPhoto(x.n)? "📷 Add" : "Fill in")+'</em>' : '')+'</button>'+(x.hit? '' : '<button class="nd-more" data-act="needMore" data-id="'+esc(x.n.id)+'" aria-label="More for '+esc(x.n.label)+'">⋯</button>')+'</div>'; }).join("")+'</div>';
   });
   return h+'</div>';
 }
@@ -8557,12 +8569,13 @@ function needCardHtml(j){ return CREW||j.example? "" : '<section class="card no-
 var needT=0;
 function needSoon(){ if(CREW || needT) return; needT=setTimeout(needRefresh, 60); }   // after any save: the card follows without redrawing the page you are typing in
 function needRefresh(){ needT=0; var el=$("needCard"), j=curJob(); if(!el || !j) return; var h=needCardInner(j); if(el._h!==h){ el.innerHTML=h; el._h=h; } }
-function needLine(j){ if(CREW || j.example) return ""; var r=needOf(j); return r.left? '<div class="sub nd-line"><b>'+r.done+'/'+r.total+'</b> · Needs '+esc(needShort(r))+'</div>' : '<div class="sub nd-line ok">✓ Everything is here</div>'; }
+function needLine(j){ if(CREW || j.example) return ""; var r=needOf(j); return r.left? '<div class="sub nd-line"><b>'+r.done+'/'+r.total+'</b> · Needs '+esc(needShort(r))+'</div>'+dxListLine(j) : '<div class="sub nd-line ok">✓ Everything is here</div>'; }
+function dxListLine(j){ var r=dxReady(j), n=r? r.rows.length+r.swap : 0; return n? '<div class="sub nd-line ok">📁 '+n+' in Drive</div>' : ""; }
 function needJobs(){ return state.jobs.filter(function(j){ return !j.example && needOf(j).left>0; }); }
 function needNext(j, after){ var r=needOf(j).items.filter(function(x){ return x.st==="need" && needIsPhoto(x.n); }), g=after && after.g; return (r.filter(function(x){ return x.n.g===g; })[0] || r[0] || {}).n || null; }
 function needSheetHtml(j, m){
   var n=needById(m.id); if(!n) return null; var mk=(j.needMarks||{})[n.id]||"", h='<h3>'+esc(n.label)+'</h3>';
-  if(needIsPhoto(n) && !m.more) h+='<p class="sub">'+(needHit(j,n)? 'Already on the job. You can add another.' : 'The photo gets this '+(n.cat?'section and ':'')+'label by itself.')+'</p><button class="btn primary block tall" data-act="needAdd" data-m="cam">📷 Take photo</button><div class="btnrow" style="margin-top:8px"><button class="btn ghost" data-act="needAdd" data-m="lib">🖼️ Gallery</button><button class="btn ghost" data-act="needAdd" data-m="files">📁 Drive / Files</button></div>';
+  if(needIsPhoto(n) && !m.more) h+='<p class="sub">'+(needHit(j,n)? 'Already on the job. You can add another.' : 'The photo gets this '+(n.cat?'section and ':'')+'label by itself.')+'</p><button class="btn primary block tall" data-act="needAdd" data-m="cam">📷 Take photo</button><button class="btn ghost block" style="margin-top:8px" data-act="dxOpen" data-id="'+esc(n.id)+'">'+(function(r){ return r && r.rows.length? '📁 Choose from '+r.rows.length+' in Drive for this part' : '📁 Look in Drive for this part'; })(dxReady(j))+'</button><div class="btnrow" style="margin-top:8px"><button class="btn ghost" data-act="needAdd" data-m="lib">🖼️ Gallery</button><button class="btn ghost" data-act="needAdd" data-m="files">Files</button></div>';
   if(!needHit(j,n)) h+='<div class="nd-marks"><button class="btn block '+(mk==="have"?'good':'ghost')+'" data-act="needMark" data-v="have">✓ I already have it</button><button class="btn block '+(mk==="na"?'good':'ghost')+'" data-act="needMark" data-v="na">Not needed for this job</button>'+(mk? '<button class="btn block ghost" data-act="needMark" data-v="">Put it back on the list</button>' : '')+'</div>';
   return h+'<div class="actions"><button class="btn ghost" data-act="closeModal">Close</button></div>';
 }
@@ -8600,6 +8613,166 @@ ACT.needOwnAdd = function(){ var i=$("needOwn"), v=i? i.value.replace(/\s+/g," "
 ACT.needOwnDel = function(t){ var id=t.getAttribute("data-id"), c=needCfg(); c.add=c.add.filter(function(l){ return needOwn(l).id!==id; }); needSaveCfg(c); needRedraw(); };
 ACT.needListDone = function(){ closeModal(); needRefresh(); };
 function needToggle(id, on){ var n=needById(id), c=needCfg(); if(!n) return; c.on=c.on.filter(function(x){ return x!==id; }); c.off=c.off.filter(function(x){ return x!==id; }); if(n.opt && on) c.on.push(id); if(!n.opt && !on) c.off.push(id); needSaveCfg(c); needRefresh(); }
+
+/* ---------- v2.21.0 photos ready in Drive. One check reads the names in DCT / Photos and DCT / Spec Photos for every job (read-only) and keeps the list on this phone,
+   so each job can say how many photos are waiting even without a signal. Copies of a photo that is already on the job are recognised by the picture itself.
+   DX = {at, folders:[{id,name,r}], files:[{i:id,n:name,p:folder,t:created,s:bytes}], labels:{fileId:label from Spec Photos}, have:{jobId:{fileId:1}}}. Kept in kv, never on the job. ---------- */
+var DX = {at:0, folders:[], files:[], labels:{}, have:{}}, dxMemo = {}, dxBusy = null, DX_FRESH = 10*60000;
+function dxSave(){ dxMemo={}; kvPut("driveIndex", DX).catch(function(){}); }
+function dxStart(){ if(CREW) return; kvGet("driveIndex").then(function(v){ if(v && Array.isArray(v.files) && !DX.at){ DX=Object.assign({at:0, folders:[], files:[], labels:{}, have:{}}, v); dxMemo={}; dxShow(); } }).catch(function(){}); }
+function dxShow(){ needRefresh(); if(state.route.view==="list" && !state.modal){ var el=$("jobList"); if(el){ el.innerHTML=jobListHtml(filteredJobs()); hydratePhotos(el); } } }
+function dxCheck(tok){   // names only: no picture is downloaded here
+  if(dxBusy) return dxBusy;
+  var fq="trashed=false and mimeType='application/vnd.google-apps.folder' and ", first=null, note=function(e){ first=first||e; return null; };
+  dxBusy=Promise.all([psDriveRoot(tok).catch(note), drvRoot(tok).catch(note)]).then(function(R){
+    if(!R[0] && !R[1]) throw first||new Error("Couldn’t find the DCT photo folders in this Google account.");
+    return Promise.all(R.map(function(r, i){ return r? drvList(tok, fq+drvQ(r.id)+" in parents").then(function(L){ return L.map(function(f){ return {id:f.id, name:f.name, r:i? "spec" : "photos"}; }); }) : []; }));
+  }).then(function(G){
+    var folders=G[0].concat(G[1]), parts=[], files=[]; for(var i=0;i<folders.length;i+=25) parts.push(folders.slice(i,i+25));
+    function next(){ var P=parts.shift(); if(!P) return Promise.resolve(); return gkFiles(tok, "("+P.map(function(f){ return drvQ(f.id)+" in parents"; }).join(" or ")+")", 5).then(function(L){ L.forEach(function(f){ if(!(+f.size>18*1024*1024)) files.push({i:f.id, n:f.name, p:(f.parents||[])[0]||"", t:f.createdTime||"", s:+f.size||0}); }); return next(); }); }
+    return Promise.all([next(), next(), next()]).then(function(){ DX.at=Date.now(); DX.folders=folders; DX.files=files; dxSave(); });
+  }).finally(function(){ dxBusy=null; });
+  return dxBusy;
+}
+// What is waiting for this job: old = earlier uploads made by this app from the job's own photos (not counted, unless the job has none); rows = photos not on it yet (a Grok version stands for its original), swap = Grok versions of photos that are on it
+function dxReady(j){
+  if(!DX.at || CREW || j.example) return null;
+  var have=DX.have[j.id]||{}, sig=DX.at+"|"+psKey(j)+"|"+Object.keys(have).length+"|"+(j.photos||[]).map(function(p){ return p.id; }).join(), c=dxMemo[j.id]; if(c && c.sig===sig) return c.r;
+  var on={}, names={}, sizes={}, seen={}, byId={}, ok={}, stu={}, rows=[], old=[], swap=0, prior=psPrior(j), bare=!(j.photos||[]).length;
+  (j.photos||[]).forEach(function(p){ var s=/^drive:(.+)/.exec(p.suggestSource||""); if(s) on[s[1]]=1; if(p.studioSrc) on[p.studioSrc]=1; if(p.drive && p.drive.id) on[p.drive.id]=1; if(p.driveName) names[psFileKey(p.driveName)]=1; [p.bytes, p.origBytes].forEach(function(b){ if(b>9999) sizes[b]=1; }); });
+  ["photos","spec"].forEach(function(r){ psFolders(DX.folders.filter(function(f){ return f.r===r; }), j, prior).rows.forEach(function(f){ ok[f.id]=f.r; }); });
+  DX.files.forEach(function(f){ byId[f.i]=f; if(on[f.i]){ var fo=DX.folders.find(function(x){ return x.id===f.p; }); if(fo) ok[fo.id]=fo.r; } });   // the folder its photos came from counts too
+  DX.files.forEach(function(f){ if(ok[f.p] && (names[psFileKey(f.n)] || sizes[f.s])) on[f.i]=1;   // the app uploads exact copies, so the same byte count in the same folder is the same photo
+    var s=gkSrc(f.n); if(s && (!stu[s] || f.t>stu[s].t)) stu[s]=f; });
+  DX.files.forEach(function(f){
+    var s=gkSrc(f.n), src=s && byId[s], g=!s && stu[f.i];
+    if(s){ if(on[s] && ok[(src||f).p] && stu[s]===f && !on[f.i] && !have[f.i]) swap++; if(src && ok[src.p] || stu[s]!==f) return; }   // counted with its original, or an older version
+    if(!ok[f.p] || on[f.i] || have[f.i] || (g && (on[g.i] || have[g.i]))) return;
+    if(f.s>9999 && !g){ if(seen[f.s]) return; seen[f.s]=1; }   // the same file in both folders
+    (!g && !s && !bare && /\d{4}-\d\d-\d\d photo \d+\.jpe?g$/i.test(f.n)? old : rows).push({did:g? g.i : f.i, name:g? g.n : f.n, src:g? f.i : s? s : "", key:f.i, spec:ok[f.p]==="spec", t:f.t});
+  });
+  [rows, old].forEach(function(L){ L.sort(function(a,b){ return (b.src?1:0)-(a.src?1:0) || (b.spec?1:0)-(a.spec?1:0) || String(byId[a.key].n).localeCompare(byId[b.key].n, undefined, {numeric:true}); }); });
+  var r={rows:rows, old:old, swap:swap, hidden:Object.keys(have).length}; dxMemo[j.id]={sig:sig, r:r}; return r;
+}
+function dxFills(j, n){ var r=dxReady(j); return !!r && needIsPhoto(n) && r.rows.some(function(x){ var l=DX.labels[x.key]; return l && needHit({photos:[dxPhoto(l)], sections:[]}, n); }); }
+function dxPhoto(label){ var n=NEEDS.find(function(x){ return x.label===label; }), c=n && n.cat? n.cat : (spBuiltinFor(label)||{}).id; return c && c!=="other"? {label:label, cat:c} : {label:label}; }
+function dxLineHtml(j){   // inside the Still needed card
+  var r=dxReady(j), h=""; if(!r) return '<button class="nd-dx" data-act="dxOpen"><span class="nd-tx"><b>📁 Check Drive for photos</b><small>See which photos for this part are already in Google Drive</small></span><span class="sp-go">›</span></button>';
+  var n=r.rows.length, when="Checked "+esc(ago(new Date(DX.at).toISOString()));
+  h='<button class="nd-dx'+(n?' on':'')+'" data-act="dxOpen"><span class="nd-tx"><b>📁 '+(n? n+" photo"+(n===1?"":"s")+" in Drive to add" : "No new photos in Drive")+'</b><small>'+when+(n? ". Tap to choose" : ". Tap to check again")+'</small></span><span class="sp-go">›</span></button>';
+  if(r.swap) h+='<button class="nd-dx on" data-act="gkOpen"><span class="nd-tx"><b>✨ '+r.swap+' Grok photo'+(r.swap===1?"":"s")+' ready</b><small>Finished versions of photos on this job</small></span><span class="sp-go">›</span></button>';
+  return h;
+}
+// quiet refresh while Google is already signed in, and the Spec Photos labels of what is waiting for this job (first 4 KB of each file)
+function dxQuiet(){
+  var j=curJob(), tok; if(CREW || !j || j.example || state.route.view!=="detail" || navigator.onLine===false || dxBusy || !(tok=psTok())) return;
+  (Date.now()-DX.at>DX_FRESH? dxCheck(tok).then(dxShow) : Promise.resolve()).then(function(){ return dxLabels(j, tok); }).catch(function(){});
+}
+function dxLabels(j, tok){
+  var r=dxReady(j), q=r? r.rows.filter(function(x){ return x.spec && x.t>="2026-12-22" && DX.labels[x.key]===undefined; }).slice(0,40) : [], got=q.length;
+  function next(){ var x=q.shift(); if(!x) return Promise.resolve(); return fetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(x.key)+"?alt=media&supportsAllDrives=true", {headers:{Authorization:"Bearer "+tok, Range:"bytes=0-4095"}}).then(function(res){ if(!res.ok) throw Error("x"); return res.blob(); }).then(gkReadLabel).then(function(l){ DX.labels[x.key]=l||""; return next(); }); }
+  return Promise.all([next(), next(), next()]).then(function(){ if(got){ dxSave(); needRefresh(); } });
+}
+/* the same picture? 24 x 24 grey values, brightness evened out. A re-saved copy hardly differs, another shot does somewhere */
+function dxHash(blob){
+  return loadImage(blob).then(function(im){ var c=document.createElement("canvas"), k=c.getContext("2d", {willReadFrequently:true}), N=24, w=im.naturalWidth, h=im.naturalHeight; c.width=c.height=N*4; k.imageSmoothingQuality="high"; k.drawImage(im,0,0,N*4,N*4);
+    var d=k.getImageData(0,0,N*4,N*4).data, a=new Float32Array(N*N), m=0, v=0, i; for(i=0;i<d.length/4;i++) a[Math.floor((i/(N*4)|0)/4)*N+Math.floor((i%(N*4))/4)]+=(d[i*4]*0.3+d[i*4+1]*0.59+d[i*4+2]*0.11)/16;
+    for(i=0;i<a.length;i++) m+=a[i]/a.length; for(i=0;i<a.length;i++) v+=(a[i]-m)*(a[i]-m)/a.length; v=Math.sqrt(v)||1; for(i=0;i<a.length;i++) a[i]=(a[i]-m)/v; a.ratio=w/h; a.im=im; return a; });
+}
+function dxSame(a, b){ if(!a || !b || Math.abs(a.ratio/b.ratio-1)>0.03) return false; var s=0, B=new Float32Array(64), i; for(i=0;i<a.length;i++){ s+=a[i]*b[i]; B[Math.floor((i/24|0)/3)*8+Math.floor((i%24)/3)]+=Math.abs(a[i]-b[i])/9; } return s/a.length>0.985 && Math.max.apply(null, B)<0.25; }   // real photos: copies stay under 0.04 in every patch, the closest look-alikes (top and bottom of one bar) reach 0.65
+function dxJobHashes(j){
+  var ids=[], out=[]; (j.photos||[]).forEach(function(p){ ids.push(p.id); if(p.origId) ids.push(p.origId); });
+  function next(){ var id=ids.shift(); if(!id) return Promise.resolve(out); return getPhoto(id).then(function(b){ return b? dxHash(b).then(function(h){ h.im=null; out.push(h); }) : null; }).catch(function(){}).then(next); }
+  return next();
+}
+function dxRows(L){ return L.map(function(x){ return Object.assign({label:DX.labels[x.key]||"", use:false}, x); }); }
+function dxOldBtn(m, j){ var n=m.old? 0 : (dxReady(j)||{old:[]}).old.length; return n? '<button class="linkbtn" data-act="dxOld">Show '+n+' earlier upload'+(n===1?"":"s")+' from this app</button>' : ''; }
+function dxHave(j, ids){ var h=DX.have[j.id]=DX.have[j.id]||{}; ids.forEach(function(i){ if(i) h[i]=1; }); }
+function dxLive(m){ return m.rows.slice(0, m.limit).filter(function(r){ return !r.dup; }); }
+function dxPicked(m){ return m.rows.filter(function(r){ return r.use && !r.dup; }); }
+function dxConnect(m, force){
+  var go=function(tok){ if(!psCurrent(m)) return; m.token=tok; m.reading=true; renderModal();
+    (force || Date.now()-DX.at>DX_FRESH? dxCheck(tok) : Promise.resolve()).then(function(){ if(!psCurrent(m)) return; var j=curJob(), r=dxReady(j);
+      m.reading=false; m.looked=true; m.rows=dxRows(r.rows); renderModal(); needRefresh(); dxLoad(m); }).catch(bad); },
+    bad=function(e){ if(psCurrent(m)){ m.reading=false; m.error=(e && e.message)||"Couldn’t read Google Drive."; renderModal(); } };
+  m.error=""; var tok=psTok(); if(tok) return go(tok);
+  m.reading=true; renderModal(); requestDriveToken(PS_READ).then(go).catch(bad);
+}
+function dxLoad(m){
+  var j=curJob(), q=m.rows.slice(0, m.limit).filter(function(r){ return !r.started; }); q.forEach(function(r){ r.started=true; });
+  m.hashes=m.hashes||dxJobHashes(j);
+  function one(r){
+    return (r.src? psBlob({did:r.src}, m).catch(function(){ return null; }) : Promise.resolve(null)).then(function(o){ return psBlob({did:r.did}, m).then(function(b){ return gkReadLabel(o||b).then(function(l){
+      r.raw=b; r.oraw=o; if(l){ DX.labels[r.key]=l; if(!r.touched) r.label=l; }
+      return Promise.all([dxHash(b), o? dxHash(o) : null, gkThumb(b), m.hashes]).then(function(a){
+        r.hs=[a[0], a[1]].filter(Boolean); r.hs.forEach(function(h){ h.im=null; }); if(psCurrent(m)) r.url=URL.createObjectURL(a[2]);
+        if(a[3].some(function(h){ return r.hs.some(function(x){ return dxSame(x,h); }); })){ r.dup="job"; dxHave(j, [r.key, r.did]); return; }
+        var twin=m.rows.find(function(x){ return x!==r && x.hs && !x.dup && x.hs.some(function(h){ return r.hs.some(function(y){ return dxSame(h,y); }); }); });
+        if(twin){ var keep=m.rows.indexOf(twin)<m.rows.indexOf(r)? twin : r, drop=keep===twin? r : twin; if(!keep.label && drop.label) keep.label=drop.label; if(drop.touched){ keep.touched=true; keep.use=keep.use||drop.use; } drop.dup="twin"; drop.use=false; dxHave(j, [drop.key]); }   // the same photo sits in both folders: show it once
+      }); }); }); }).catch(function(e){ r.err=(e && e.message)||"Couldn’t load"; r.use=false; }).then(function(){ r.ready=true; });
+  }
+  function next(){ var r=q.shift(); if(!r || !psCurrent(m)) return Promise.resolve(); return one(r).then(function(){ if(!psCurrent(m)) return; dxAuto(m, j); dxRedraw(m); return next(); }); }
+  Promise.all([next(), next(), next()]).then(function(){ dxSave(); if(psCurrent(m)){ dxRedraw(m); needRefresh(); } });
+}
+function dxAuto(m, j){   // check the labeled ones that fill a gap, one per gap
+  var gaps=needOf(j).items.filter(function(x){ return x.st==="need" && needIsPhoto(x.n); });
+  m.rows.forEach(function(r){ if(!r.ready || !r.hs || r.dup || r.touched || r.use || r.err || !r.label) return;
+    if(gaps.some(function(x){ return needHit({photos:[dxPhoto(r.label)], sections:[]}, x.n); }) && !m.rows.some(function(x){ return x!==r && x.use && x.label===r.label; })) r.use=true; });
+}
+function dxRedraw(m){ if(!psCurrent(m) || m.zoom) return; var g=$("dxGrid"), y=g? g.scrollTop : 0, a=document.activeElement; if(a && a.hasAttribute && a.hasAttribute("data-dx")) return; renderModal(); g=$("dxGrid"); if(g) g.scrollTop=y; }   // never while a label list is open
+function dxOptions(j, r){
+  var miss=needOf(j).items.filter(function(x){ return x.st==="need" && needIsPhoto(x.n); }).map(function(x){ return x.n.label; }), rest=needAll().filter(needIsPhoto).map(function(n){ return n.label; }).concat(PHOTO_PRESETS).filter(function(l, i, A){ return miss.indexOf(l)<0 && A.indexOf(l)===i; });
+  if(r.label && miss.indexOf(r.label)<0 && rest.indexOf(r.label)<0) rest.unshift(r.label);
+  var o=function(l){ return '<option'+(l===r.label?' selected':'')+' value="'+esc(l)+'">'+esc(l)+'</option>'; };
+  return '<option value="">Choose a label…</option>'+(miss.length? '<optgroup label="Still needed">'+miss.map(o).join("")+'</optgroup>' : '')+'<optgroup label="Other labels">'+rest.map(o).join("")+'</optgroup>';
+}
+function dxGoText(m){ var n=dxPicked(m).length; return n? "Add "+n+" photo"+(n===1?"":"s") : "None chosen"; }
+function dxHtml(j, m){
+  var h='<h3>Photos in Drive</h3>', close='<button class="btn ghost" data-act="closeModal">Close</button>';
+  if(m.zoom) return '<h3>'+esc(m.zoom.label||"No label yet")+'</h3><div class="gk-big"><img src="'+esc(m.zoom.full)+'" alt="Photo from Drive"></div><div class="actions"><button class="btn primary" data-act="dxZoomBack">Back</button></div>';
+  if(m.reading) return h+'<p class="sub" role="status">Looking in your Drive folders…</p><div class="actions">'+close+'</div>';
+  if(m.error || !m.looked) return h+(m.error? '<p class="sub" role="alert">'+esc(m.error)+'</p>' : '')+'<div class="actions">'+close+'<button class="btn primary" data-act="dxAgain">Try again</button></div>';
+  var L=dxLive(m), dj=m.rows.filter(function(r){ return r.dup; }).length, hid=Object.keys(DX.have[j.id]||{}).length, un=hid? '<button class="linkbtn" data-act="dxUnhide">Show '+hid+' skipped file'+(hid===1?"":"s")+'</button>' : '';
+  if(!L.length && m.rows.length<=m.limit) return h+'<p class="sub">'+(m.rows.length || hid? '✓ Everything in Drive for this part is already on the job or was skipped.' : 'No photos for this part in DCT / Photos or DCT / Spec Photos. The folder needs the same part name or number as the job.')+'</p>'+'<div class="dx-foot">'+dxOldBtn(m, j)+un+'</div><div class="actions">'+close+'<button class="btn primary" data-act="dxAgain">Check again</button></div>';
+  h+='<p class="sub">'+(m.want? 'Tap the photo for <b>'+esc(m.want)+'</b>.' : 'Tap the photos you want and give each one a label. Labeled ones that fill a gap are already checked.')+'</p>'+(dj? '<p class="faint" style="margin:0 0 6px">'+dj+' already on this job or doubled, left out.</p>' : '');
+  h+='<div class="dx-grid" id="dxGrid">'+L.map(function(r){ var i=m.rows.indexOf(r); return '<div class="mp-cell'+(r.use?' on':'')+'"><button class="mp-im dx-im" data-act="dxTap" data-i="'+i+'" aria-pressed="'+r.use+'" aria-label="'+esc(r.label||"Photo from Drive")+'">'+(r.url? '<img src="'+esc(r.url)+'" alt="">' : '<span class="dx-wait">'+esc(r.err||"Loading…")+'</span>')+(r.src? '<span class="stg on">Studio</span>' : '')+'<span class="mp-ck">✓</span></button>'+(r.url? '<button class="dx-zoom" data-act="dxZoom" data-i="'+i+'" aria-label="Enlarge">🔍</button>' : '')+'<select class="inp dx-sel" data-dx="'+i+'" aria-label="Label">'+dxOptions(j, r)+'</select></div>'; }).join("")+'</div>';
+  if(m.rows.length>m.limit) h+='<button class="btn ghost block" style="margin-top:8px" data-act="dxMore">Show '+Math.min(24, m.rows.length-m.limit)+' more</button>';
+  return h+'<div class="dx-foot" id="dxFoot">'+dxFoot(m, j)+'</div><div class="actions">'+close+'<button class="btn primary" id="dxGo" data-act="dxGo">'+dxGoText(m)+'</button></div>';
+}
+function dxFoot(m, j){
+  var hid=Object.keys(DX.have[j.id]||{}).length, wait=m.rows.slice(0,m.limit).filter(function(r){ return !r.ready; }).length, rest=dxLive(m).filter(function(r){ return r.ready && !r.use; }).length;
+  return (wait? '<span class="faint">Loading '+wait+' more…</span>' : rest? '<button class="linkbtn" data-act="dxSkip">Don’t show the '+rest+' unchecked again</button>' : '')+(hid? '<button class="linkbtn" data-act="dxUnhide">Show '+hid+' skipped file'+(hid===1?"":"s")+'</button>' : '')+dxOldBtn(m, j);
+}
+function dxClose(m){ if(m && m.type==="drivePhotos") (m.rows||[]).forEach(function(r){ ["url","full"].forEach(function(k){ if(r[k]){ URL.revokeObjectURL(r[k]); r[k]=""; } }); r.raw=r.oraw=r.hs=null; }); }
+function dxPaint(m){ document.querySelectorAll("#dxGrid .mp-cell").forEach(function(el){ var b=el.querySelector(".dx-im"), r=m.rows[+b.getAttribute("data-i")], s=el.querySelector("select"); el.classList.toggle("on", !!r.use); b.setAttribute("aria-pressed", String(!!r.use)); if(s && s.value!==(r.label||"")) s.value=r.label||""; }); if($("dxGo")) $("dxGo").textContent=dxGoText(m); if($("dxFoot")) $("dxFoot").innerHTML=dxFoot(m, curJob()); }
+function dxSetLabel(i, v){ var m=state.modal, r=m && m.type==="drivePhotos" && m.rows[i]; if(!r) return; r.label=v; r.touched=true; if(v) r.use=true; dxPaint(m); }
+ACT.dxOpen = function(t){
+  var j=curJob(); if(CREW || !j || j.example) return; if(navigator.onLine===false){ showToast("No signal. Try again when you’re online.", {err:true}); return; }
+  if(!psId(j) && !psName(j.partName)){ showToast("Enter a part name or part number first."); return; }
+  var id=t && t.getAttribute("data-id"), n=id && needById(id), m={type:"drivePhotos", jobId:j.id, rows:[], limit:24, want:n? n.label : ""}, r=dxReady(j); needOpenSheet(m); dxConnect(m, r && !r.rows.length);
+};
+ACT.dxAgain = function(){ var m=state.modal; if(psCurrent(m) && !m.reading){ dxClose(m); m.rows=[]; m.old=false; m.hashes=null; dxConnect(m, true); } };
+ACT.dxTap = function(t){ var m=state.modal, r=m.rows[+t.getAttribute("data-i")]; if(!r || !r.ready || r.err) return; r.use=!r.use; r.touched=true; if(r.use && !r.label && m.want && !m.rows.some(function(x){ return x.use && x.label===m.want; })) r.label=m.want; dxPaint(m); };
+ACT.dxOld = function(){ var m=state.modal; m.old=true; m.rows=m.rows.slice(0,m.limit).concat(dxRows(dxReady(curJob()).old), m.rows.slice(m.limit)); if(m.rows.length>m.limit) m.limit+=24; dxRedraw(m); dxLoad(m); };
+ACT.dxMore = function(){ var m=state.modal; m.limit+=24; dxRedraw(m); dxLoad(m); };
+ACT.dxZoom = function(t){ var m=state.modal, g=$("dxGrid"), r=m.rows[+t.getAttribute("data-i")]; if(!r || !r.raw) return; m.y=g? g.scrollTop : 0; r.full=URL.createObjectURL(r.raw); m.zoom=r; renderModal(); };
+ACT.dxZoomBack = function(){ var m=state.modal, r=m.zoom; m.zoom=null; if(r && r.full){ URL.revokeObjectURL(r.full); r.full=""; } renderModal(); var g=$("dxGrid"); if(g) g.scrollTop=m.y||0; };
+ACT.dxSkip = function(){ var m=state.modal, j=curJob(), L=dxLive(m).filter(function(r){ return r.ready && !r.use; }); dxHave(j, L.map(function(r){ return r.key; })); L.forEach(function(r){ r.dup="skip"; }); dxSave(); dxRedraw(m); needRefresh(); };
+ACT.dxUnhide = function(){ var m=state.modal, j=curJob(); delete DX.have[j.id]; dxSave(); dxClose(m); m.rows=dxRows(dxReady(j).rows); m.old=false; m.limit=24; m.hashes=Promise.resolve([]); renderModal(); needRefresh(); dxLoad(m); };   // shows everything, copies too
+ACT.dxGo = function(){
+  var m=state.modal, j=curJob(); if(!psCurrent(m) || m.saving) return; var L=dxPicked(m); if(!L.length){ showToast("Tap at least one photo"); return; }
+  m.saving=true; var ready=[], bad=0, seq=Promise.resolve();
+  L.forEach(function(r, i){ seq=seq.then(function(){ setBusy("Adding photo "+(i+1)+" of "+L.length+"…", {pct:Math.round(i*100/L.length)}); var x={id:uid(), oid:""};
+    return compressPhoto(r.raw).then(function(c){ r.blob=c.blob; r.w=c.w; r.h=c.h; return putPhoto(x.id, c.blob); }).then(function(){ if(!r.src || !r.oraw) return; return compressPhoto(r.oraw).then(function(c){ var oid=uid(); return putPhoto(oid, c.blob).then(function(){ r.orig=c; x.oid=oid; }); }); }).then(function(){ x.r=r; ready.push(x); }, function(){ bad++; }); }); });
+  seq.then(function(){
+    setBusy(null); m.saving=false; var ids=[]; ready.forEach(function(x){ ids.push(x.id); if(x.oid) ids.push(x.oid); });
+    if(!psCurrent(m) || !ready.length){ mpFree(ids); if(psCurrent(m)) showToast("Couldn’t save the photos. Check the space on this phone.", {err:true}); return; }
+    var recs=ready.map(function(x){ var r=x.r, p=r.src? gkNew(r, x) : {id:x.id, label:r.label||"", addedAt:nowIso(), bytes:r.blob.size, w:r.w, h:r.h, suggestSource:"drive:"+r.did, driveName:r.name}, c=dxPhoto(r.label||"").cat; if(c) p.cat=c; return p; });
+    closeModal();
+    mpApply(j, ready.length+" photo"+(ready.length===1?"":"s")+" added from Drive"+(bad? ". "+bad+" couldn’t be saved" : ""), function(){ recs.forEach(function(p, i){ j.photos.push(p); markPhotoUploaded(p.id, p.driveName); if(ready[i].oid) markPhotoUploaded(ready[i].oid, p.driveName); }); }, ids);   // already in Drive, so not sent again
+    askPersist();
+  });
+};
 
 /* ---------- arrange photos (full screen, saved order within PDF groups) ---------- */
 var VIEW_ORDER = PHOTO_PRESETS.slice(0,11); // template view order: mold A, B, sides, top, bottom, insert, profile, finished top/bottom/front edge
@@ -12823,6 +12996,7 @@ document.addEventListener("change", function(e){
   if((t.name==="slRun" || t.name==="slRobRun" || t.name==="rbRun") && state.modal){ state.modal.slNew=t.value==="new"; return; }
   if(t.hasAttribute && t.hasAttribute("data-slnote")){ var sr=j && slFind(j, t.getAttribute("data-slnote")); if(sr){ sr.note=String(t.value||"").trim().slice(0,500); touch(j); saveJobs(); } return; }
   if(t.hasAttribute && t.hasAttribute("data-pdfname")){ if(!j) return; saveJobs(); pdfNameRefresh(j, printLayout(), true); return; }
+  if(t.hasAttribute && t.hasAttribute("data-dx")){ dxSetLabel(+t.getAttribute("data-dx"), t.value); t.blur(); return; }
   if(t.hasAttribute && t.hasAttribute("data-need")){ needToggle(t.getAttribute("data-need"), t.checked); return; }
   if(t.id==="sortSel"){ state.sort=t.value; $("jobList").innerHTML=jobListHtml(filteredJobs()); hydratePhotos($("jobList")); return; }
   if(t.hasAttribute && t.hasAttribute("data-rbchk")){ rbReviewCheck(t); return; }
@@ -13602,6 +13776,7 @@ function init(){
   window.addEventListener("online", function(){ abkKick(); });
   setTimeout(abkKick, 5000);
   registerSW();
+  dxStart();   // v2.21.0
   if(window.Team) window.Team.start(teamHost());   // v2.19.0
   setTimeout(ownerBoot, 1200);   // v2.9.9 crew sharing: only if Allen turned it on
   if(canPickFolder()) loadAlbumHandle();
@@ -14418,7 +14593,7 @@ function crewInit(){
 
 window.__tessW=function(){ return tessWorker(); }; window.__yzPrep=function(i){ return yzPrep(i); };
 window.__tjlState=function(){ return state; };
-window.__tjl = {need:{of:needOf}, ins:{all:insAll, pdf:insPdfBuild, backup:function(){ return buildBackup(state.jobs, true); }, merge:mergeBackup, ref:photoReferenced, blobIds:abkBlobIds}, msTest:{reviewModel:msReviewModel, sheetCheck:msSheetRowsCheck, open:function(M){ openModal({type:"review", ms:M, items:[], docs:[], summary:""}); }}, crew:{st:function(){ return crew.st; }, state:function(){ return crew; }, sync:function(f){ return crewSync(f); }, payload:function(j){ return crewPayload(j); }, fb:function(){ return FB; }, readJob:crewReadJob, placeholder:crewPlaceholderJob}, state:state, normalizeJob:normalizeJob, newJob:newJob, pfield:function(j,k){ return pfield(j,k); }, secByRole:function(j,r){ return secByRole(j,r); }, saveJobs:function(){ saveJobs(); }, render:function(){ render(); }, googleClientId:GOOGLE_CLIENT_ID, ms:{screenRead:function(i,p){return mscrRead(i,p);}, reviewModel:function(r,j){ return msReviewModel(r,j); }, sectionItems:function(j,M,it){ return msSectionItems(j,M,it); }, newJob:function(o){ return newJob(o); }, bestField:function(j,k){ return bestField(j,k); }, reviewHtml:function(M){ return msReviewHtml(M); }, screenLooks:function(i){return mscrLooksLikeScreen(i);}, boxes:function(i){ var m=mscrMask(mscrLocate(i),MSCR_W); return {img:m.c.toDataURL('image/jpeg',0.85),W:m.W,H:m.H,yellow:m.yellow,dark:m.dark,boxes:mscrBoxes(m).map(function(b){return [Math.round(b.cx),Math.round(b.cy),Math.round(b.w),Math.round(b.h)];})}; }, yzRead:function(i,p){return yzRead(i,p);}, aiToResult:function(o){return aiToResult(o,null);}, aiSystem:function(){return aiSystem();}, aiSchema:function(){return aiSchema();}, aiReady:function(){return aiReady();}, yzReadPP:function(i,p){return yzReadPP(i,p);}, yzReadBest:function(i,p){return yzReadBest(i,p);}, yzMerge:function(a,b){return yzMerge(a,b);}, ppOcr:function(c){return ppOcr(c);}, yzLooks:function(i){return yzLooksLikeScreen(i);}, yzRectify:function(i){return yzRectify(i);}, yzPrep:function(i){return yzPrep(i);}, tess:function(){return tessWorker();}, yzDefs:YZ_DEFS, rbGeo:function(i){ return rbReadGeo(i); }, rbParse:function(l){ return rbParseLines(l); }, scan:msScanImage, extract:msExtract, orient:orientForOcr, normalize:msNormalize, defs:MS_DEFS, rowText:msRowText, isForm:msIsForm}, phone:{storeAlbumHandle:storeAlbumHandle, albumName:albumName, readPhoneSaved:readPhoneSaved},
+window.__tjl = {need:{of:needOf}, dx:{ready:dxReady, get:function(){ return DX; }, set:function(v){ DX=Object.assign({at:0,folders:[],files:[],labels:{},have:{}}, v); dxMemo={}; }, hash:dxHash, same:dxSame}, ins:{all:insAll, pdf:insPdfBuild, backup:function(){ return buildBackup(state.jobs, true); }, merge:mergeBackup, ref:photoReferenced, blobIds:abkBlobIds}, msTest:{reviewModel:msReviewModel, sheetCheck:msSheetRowsCheck, open:function(M){ openModal({type:"review", ms:M, items:[], docs:[], summary:""}); }}, crew:{st:function(){ return crew.st; }, state:function(){ return crew; }, sync:function(f){ return crewSync(f); }, payload:function(j){ return crewPayload(j); }, fb:function(){ return FB; }, readJob:crewReadJob, placeholder:crewPlaceholderJob}, state:state, normalizeJob:normalizeJob, newJob:newJob, pfield:function(j,k){ return pfield(j,k); }, secByRole:function(j,r){ return secByRole(j,r); }, saveJobs:function(){ saveJobs(); }, render:function(){ render(); }, googleClientId:GOOGLE_CLIENT_ID, ms:{screenRead:function(i,p){return mscrRead(i,p);}, reviewModel:function(r,j){ return msReviewModel(r,j); }, sectionItems:function(j,M,it){ return msSectionItems(j,M,it); }, newJob:function(o){ return newJob(o); }, bestField:function(j,k){ return bestField(j,k); }, reviewHtml:function(M){ return msReviewHtml(M); }, screenLooks:function(i){return mscrLooksLikeScreen(i);}, boxes:function(i){ var m=mscrMask(mscrLocate(i),MSCR_W); return {img:m.c.toDataURL('image/jpeg',0.85),W:m.W,H:m.H,yellow:m.yellow,dark:m.dark,boxes:mscrBoxes(m).map(function(b){return [Math.round(b.cx),Math.round(b.cy),Math.round(b.w),Math.round(b.h)];})}; }, yzRead:function(i,p){return yzRead(i,p);}, aiToResult:function(o){return aiToResult(o,null);}, aiSystem:function(){return aiSystem();}, aiSchema:function(){return aiSchema();}, aiReady:function(){return aiReady();}, yzReadPP:function(i,p){return yzReadPP(i,p);}, yzReadBest:function(i,p){return yzReadBest(i,p);}, yzMerge:function(a,b){return yzMerge(a,b);}, ppOcr:function(c){return ppOcr(c);}, yzLooks:function(i){return yzLooksLikeScreen(i);}, yzRectify:function(i){return yzRectify(i);}, yzPrep:function(i){return yzPrep(i);}, tess:function(){return tessWorker();}, yzDefs:YZ_DEFS, rbGeo:function(i){ return rbReadGeo(i); }, rbParse:function(l){ return rbParseLines(l); }, scan:msScanImage, extract:msExtract, orient:orientForOcr, normalize:msNormalize, defs:MS_DEFS, rowText:msRowText, isForm:msIsForm}, phone:{storeAlbumHandle:storeAlbumHandle, albumName:albumName, readPhoneSaved:readPhoneSaved},
   doc:{url:DOC_SCRIPT_URL, readQueue:readDocQueue, readUploaded:readDocUploaded, readSent:readDocSent, baseName:docBaseName, renameable:function(){ return renameableDocs().map(function(d){ return {sent:d.sentName, name:d.docName}; }); }, flush:flushDocQueue, docsForCtx:docsForCtx, buildDocPdf:buildDocPdf, buildDocParts:buildDocParts, exists:docExists, uploadAll:uploadAllDocs, limits:function(){ return {page:DOC_PAGE_MAX, part:DOC_PART_BYTES, asis:DOC_PDF_ASIS, side:DOC_MAX_SIDE}; }}, parseLines:parseLines, buildReview:buildReview, render:render, scan:{buildSynIndex:buildSynIndex, labelUnitHint:labelUnitHint, parseNumber:parseNumber, defForLabel:defForLabel, reconcileFields:reconcileFields},
   photo:{readQueue:readPhotoQueue, readUploaded:readPhotoUploaded, readOk:readPhotoOk, flush:flushPhotoQueue, name:photoDriveName, prep:photoUploadBlob, info:docServerInfo, items:function(){ return photoItemsFor(state.jobs, false).map(function(it){ return {job:it.job.id, id:it.photo.id, name:it.photo.driveName||""}; }); }, terms:jobSearchTerms, find:findDocs, missing:jobMissing},
   restore:{need:restoreNeed, run:runRestore, pick:restorePickFiles, stem:restoreStem, partOf:restorePartOf, fileId:driveFileId, getFile:getDriveFile, pages:restorePagesOf, last:function(){ return state.restoreLast||null; }},
