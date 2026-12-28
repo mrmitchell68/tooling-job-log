@@ -34,6 +34,8 @@ jobs:
         run: node tools/check-photo-batch.cjs
       - name: Still needed checklist
         run: node tools/check-still-needed.cjs
+      - name: Photos ready in Drive
+        run: node tools/check-drive-ready.cjs
       - name: Crew Log on a weak signal, offline entries, photo tidy (Firebase is replaced by a stand-in)
         run: node tools/check-crew-log.cjs
       - name: Spec Photos on a weak signal, upload resume (the Apps Script is replaced by a stand-in)

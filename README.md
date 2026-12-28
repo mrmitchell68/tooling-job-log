@@ -20,6 +20,15 @@ tests/                 Playwright end-to-end tests (test.py, test_refsheet.py, t
 All URLs are relative, so it runs from any path: `https://<user>.github.io/<repo>/`, a subfolder, or localhost.
 
 
+## What's new in 2.21.0 — Photos ready in Drive
+
+- The **Still needed** card shows how many photos for the part are already in DCT / Photos and DCT / Spec Photos but not on the job, and the job list shows it too. One check covers every job; the file names are kept on the device, so the count also shows without a signal. It refreshes by itself while Google is signed in, otherwise tap **Check Drive for photos**.
+- Tap it to choose: Grok versions first (original kept behind them), Spec Photos labels filled in, labeled ones that fill a gap already checked. **Add** puts them on the job, with Undo. They are not sent to Drive again.
+- A missing photo's sheet has **Choose from Drive** as well; the photo you tap gets that label.
+- Copies of a photo already on the job, and the same photo in both folders, are recognised by the picture and left out. **Don't show the unchecked again** hides files you don't want; **Show skipped** brings them back.
+- The app's own earlier uploads of a job's photos (`Part 2026-10-13 photo 2.jpg`) are not counted while the job has photos; **Show earlier uploads** lists them.
+- Drive is only read. The list and the hidden files stay on this device.
+
 ## What's new in 2.20.0 — Still needed: a checklist on every job
 
 - Every job opens with a **Still needed** card: how much is done, when the job last changed, when the last photo was added, and what is missing in Job information, Machine settings, Packaging & instructions, Mold photos, Finished part photos and Setup photos. It fills itself in from what is on the job.
