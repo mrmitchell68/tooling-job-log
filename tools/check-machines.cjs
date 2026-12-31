@@ -54,7 +54,7 @@ await pg.evaluate(i=>{const a=window.__tjl,j=a.state.jobs.find(j=>j.id===i);j.ph
 assert.equal(await pg.locator('#photosCard .ph').count(),2,'its own hoses and the shared mold photo');assert.match(await pg.textContent('#photosCard'),/2 setup photos belong to the other machines/);assert.match(await pg.textContent('#spCard .meta'),/TMC 2 · 1 of/);await shot('m9','#spCard');
 const own=await pg.evaluate(i=>window.__tjl.state.jobs.find(j=>j.id===i).photos[1].id,jid);
 // the section page has the machines too; move the photo to every machine
-await pg.locator('#spCard .sp-row',{hasText:'Water hoses'}).click();await pg.waitForSelector('.photogrid');assert.equal(await pg.locator('.photogrid .ph').count(),1);await shot('m10');await pg.locator('.photogrid .ph').click();await pg.click('#spMoveBtn');await pg.selectOption('#spMach','all');await shot('m11');await pg.click('[data-act="spMoveGo"]');
+await pg.locator('#spCard .sp-row',{hasText:'Water hoses'}).click();await pg.waitForFunction(()=>!document.querySelector('#photosCard')&&document.querySelector('.photogrid'));assert.equal(await pg.locator('.photogrid .ph').count(),1);await shot('m10');await pg.locator('.photogrid .ph').click();await pg.click('#spMoveBtn');await pg.selectOption('#spMach','all');await shot('m11');await pg.click('[data-act="spMoveGo"]');
 await pg.locator('.mm-b',{hasText:'TMC 4'}).click();assert.equal(await pg.locator('.photogrid .ph').count(),2);await pg.click('[data-act="toastAct"]');j=await J();assert.equal(j.photos.find(p=>p.id===own).mach,j.mach[0].id);
 await pg.evaluate(id=>{location.hash='#/job/'+id;},jid);await pg.waitForSelector('#machBox');
 // print screen: pick the machine there
