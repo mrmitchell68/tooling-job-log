@@ -42,7 +42,21 @@ const P=await pg.evaluate(i=>{const a=window.__tjl,raw=a.state.jobs.find(j=>j.id
 await pg.click('[data-act="setStatus"][data-v="setup"]');j=await J();assert.equal(j.photos[0].mach,j.mach[1].id);assert.equal(j.photos[1].mach,undefined);
 const print=id=>pg.evaluate(([i,id])=>{const a=window.__tjl,v=a.mm.view(a.state.jobs.find(j=>j.id===i),id),p=a.mm.printJob(v);return {ph:p.photos.map(x=>x.id),mm:p._mm,n:(a.mm.print(p)||{groups:[]}).groups.reduce((s,g)=>s+g.rows.length,0)};},[jid,id]);
 assert.deepEqual(await print('main'),{ph:['ph2'],mm:'TMC 4',n:25});assert.deepEqual(await print(j.mach[1].id),{ph:['ph1','ph2'],mm:'Yizumi 9',n:0});
+// ---- each machine has its own set of setup photos; mold photos are shared ----
+const jpg=Buffer.from(await pg.evaluate(()=>{const k=document.createElement('canvas');k.width=800;k.height=600;const g=k.getContext('2d');g.fillStyle='#456';g.fillRect(0,0,800,600);return k.toDataURL('image/jpeg').split(',')[1];}),'base64'),img={name:'a.jpg',mimeType:'image/jpeg',buffer:jpg};
 await pg.evaluate(i=>{const j=window.__tjl.state.jobs.find(j=>j.id===i);j.photos=[];},jid);
+const mach=async n=>{await pg.locator('#machBox .mm-b',{hasText:n}).click();},need=async()=>pg.evaluate(i=>window.__tjl.need.of(window.__tjl.state.jobs.find(j=>j.id===i)).items.find(x=>x.n.id==='hoses').st,jid);
+const add=async()=>{const [fc]=await Promise.all([pg.waitForEvent('filechooser'),pg.click('.sheet [data-act="needAdd"][data-m="lib"]')]);const n=(await J()).photos.length;await fc.setFiles(img);await pg.waitForFunction(([i,n])=>window.__tjl.state.jobs.find(j=>j.id===i).photos.length>n,[jid,n]);await pg.waitForFunction(()=>!document.querySelector('.sheet'));};
+await pg.evaluate(()=>{window.scrollTo(0,0);});await pg.waitForTimeout(100);await mach('TMC 4');await pg.click('[data-act="needTog"][data-g="setup"]');assert.match(await pg.locator('.nd-i:has([data-id="hoses"])').textContent(),/Missing for TMC 4, TMC 2, Yizumi 9/);
+for(const m of ['TMC 4','TMC 2','Yizumi 9']){assert.equal(await need(),'need');await pg.click('[data-act="needGo"][data-id="hoses"]');assert.match(await pg.textContent('.sheet h3'),new RegExp('Water hoses.*'+m));await add();}
+assert.equal(await need(),'done');j=await J();assert.deepEqual(j.photos.map(p=>[p.cat,p.mach]),[['waterHoses','main'],['waterHoses',j.mach[0].id],['waterHoses',j.mach[1].id]]);
+await pg.evaluate(i=>{const a=window.__tjl,j=a.state.jobs.find(j=>j.id===i);j.photos.push(Object.assign({},j.photos[0],{id:'top',label:'Mold top view'}));delete j.photos[3].cat;delete j.photos[3].mach;},jid);await mach('TMC 2');
+assert.equal(await pg.locator('#photosCard .ph').count(),2,'its own hoses and the shared mold photo');assert.match(await pg.textContent('#photosCard'),/2 setup photos belong to the other machines/);assert.match(await pg.textContent('#spCard .meta'),/TMC 2 · 1 of/);await shot('m9','#spCard');
+const own=await pg.evaluate(i=>window.__tjl.state.jobs.find(j=>j.id===i).photos[1].id,jid);
+// the section page has the machines too; move the photo to every machine
+await pg.locator('#spCard .sp-row',{hasText:'Water hoses'}).click();await pg.waitForSelector('.photogrid');assert.equal(await pg.locator('.photogrid .ph').count(),1);await shot('m10');await pg.locator('.photogrid .ph').click();await pg.click('#spMoveBtn');await pg.selectOption('#spMach','all');await shot('m11');await pg.click('[data-act="spMoveGo"]');
+await pg.locator('.mm-b',{hasText:'TMC 4'}).click();assert.equal(await pg.locator('.photogrid .ph').count(),2);await pg.click('[data-act="toastAct"]');j=await J();assert.equal(j.photos.find(p=>p.id===own).mach,j.mach[0].id);
+await pg.evaluate(id=>{location.hash='#/job/'+id;},jid);await pg.waitForSelector('#machBox');
 // print screen: pick the machine there
 await pg.evaluate(id=>{location.hash='#/job/'+id+'/print';},jid);await pg.waitForSelector('#printArea');await pg.locator('.mm-b',{hasText:'TMC 2'}).click();await pg.waitForFunction(()=>/TMC 2/.test(document.querySelector('#printArea').textContent)&&/999/.test(document.querySelector('#printArea').textContent));assert.match(await pg.inputValue('#pdfNameInp'),/TMC 2/);await shot('m6');
 // ---- job list: every machine is on the card, and a machine's list opens that machine ----
@@ -54,7 +68,7 @@ let r=await crew('TMC','2','500');assert.equal(r.w.id,j.mach[0].id);assert(r.pla
 r=await crew('TMC','8','321');assert.equal(r.w.no,'8');j=await J();assert.equal(j.mach.length,3);assert.equal(j.mach[2].name,'TMC 8');assert.equal(v(j.mach[2],first),'321');assert.equal(j.mach[2].settingsLog.length,1);assert.equal(v(j,first),'101');assert.equal(j.press,'4');
 // ---- removing the first machine moves the next one up; undo puts all back ----
 await pg.evaluate(()=>{location.hash='#/';});await pg.waitForSelector('#jobList');await pg.evaluate(id=>{location.hash='#/job/'+id;},jid);await pg.waitForSelector('#machBox');await pg.locator('#machBox .mm-b',{hasText:'TMC 4'}).click();const was=await J();
-await pg.click('[data-act="mmDel"]');await pg.click('[data-act="confirmOk"]');j=await J();assert.equal(j.press,'2');assert.equal(v(j,first),'999');assert.equal(j.mach.length,2);await pg.click('[data-act="toastAct"]');j=await J();delete j.updatedAt;delete was.updatedAt;assert.deepEqual(j,was);
+await pg.click('[data-act="mmDel"]');await pg.click('[data-act="confirmOk"]');j=await J();assert.equal(j.press,'2');assert.equal(v(j,first),'999');assert.equal(j.mach.length,2);assert.deepEqual(j.photos.map(p=>p.mach),['main',j.mach[0].id,undefined],'its own photos went, the next machine kept its own');await pg.click('[data-act="toastAct"]');j=await J();delete j.updatedAt;delete was.updatedAt;assert.deepEqual(j,was);
 // ---- kept after a restart; a backup of the job holds every machine ----
 await pg.evaluate(()=>window.__tjl.store.flush());await pg.reload();await pg.waitForFunction(()=>!!window.__tjl&&window.__tjl.state.jobs.length);j=await J();assert.deepEqual(j.mach.map(m=>m.name),['TMC 2','Yizumi 9','TMC 8']);assert.equal(v(j.mach[0],first),'999');
 // ---- two people, two machines of the same job, at the same time: both changes stay ----
