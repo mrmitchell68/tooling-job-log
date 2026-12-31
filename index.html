@@ -165,6 +165,12 @@ textarea.inp{resize:vertical;min-height:90px;line-height:1.4}
 .schips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .schip{border:1px solid var(--border);background:var(--surface);border-radius:999px;min-height:36px;padding:0 12px;font-size:13.5px;font-weight:700;color:var(--text-dim);display:inline-flex;align-items:center;gap:5px}
 .schip.on{background:var(--primary-dim);border-color:var(--primary);color:var(--primary)}
+.ds{position:fixed;inset:0;z-index:60;background:var(--bg);display:flex;flex-direction:column}
+.ds-hd{display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top,0px)) 12px 8px}.ds-hd b{flex:1;text-align:center;font-size:17px}.ds-hd .ds-sure{width:auto;padding:0 14px;border-radius:999px;background:var(--danger);color:#fff;font-weight:800;font-size:15px}
+.ds-stage{flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;touch-action:none;background:#1b222b;user-select:none;-webkit-user-select:none}
+#dsLoupe{position:absolute;top:8px;width:110px;height:110px;border-radius:50%;border:3px solid #fff}
+.ds-ft{padding:8px 14px calc(12px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:8px}.ds-tip{margin:0;text-align:center;font-weight:600}.ds .seg2 button{min-height:44px;font-size:15px}
+.ds-pages{display:flex;gap:6px;align-items:center;overflow-x:auto}.ds-del{margin-left:auto;white-space:nowrap}
 .mm-bar{margin:0 0 12px}
 .mm-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .mm-b{border:1px solid var(--border);border-radius:12px;background:var(--surface);min-height:56px;padding:8px 10px;text-align:left;color:var(--text)}
@@ -1015,7 +1021,7 @@ body:has(#mpGrid) .toast{bottom:auto;top:calc(12px + env(safe-area-inset-top,0px
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.22.0";
+var APP_VERSION = "2.23.0";
 // v2.9.9: the same code also runs the crew viewer (./crew/), view-only. CREW is set by crew/index.html before this script runs.
 var CREW = window.TJL_CREW===true;
 var ASSET = (typeof window.__TJL_ASSET_BASE==="string")? window.__TJL_ASSET_BASE : "";   // "../" in the crew viewer
@@ -7173,13 +7179,14 @@ function dwNormalize(j){
     var o={id:d.id, name:String(d.name||"Mold drawing").replace(/\s+/g," ").trim().slice(0,120)||"Mold drawing", kind:d.kind==="image"? "image" : "pdf", pages:pages, addedAt:typeof d.addedAt==="string"? d.addedAt : ""};
     if(typeof d.thumb==="string" && d.thumb) o.thumb=d.thumb;
     if(typeof d.notes==="string" && d.notes.trim()) o.notes=d.notes.slice(0,2000);
+    if(d.scan) o.scan=true;
     if(+d.bytes>0) o.bytes=Math.round(+d.bytes);
     if(+d.srcPages>pages.length) o.srcPages=Math.round(+d.srcPages);
     out.push(o);
   });
   if(out.length) j.drawings=out; else delete j.drawings;
 }
-function dwKindText(d){ return d.kind==="image"? "Photo" : "PDF · "+d.pages.length+" page"+(d.pages.length>1?"s":""); }
+function dwKindText(d){ if(d.scan) return "Scan · "+d.pages.length+" page"+(d.pages.length>1?"s":""); return d.kind==="image"? "Photo" : "PDF · "+d.pages.length+" page"+(d.pages.length>1?"s":""); }
 // the printed body of one drawing page (shared by the reference, traveler and process layouts)
 function dwBodyHtml(j, d, k){
   var n=d.pages.length, p=d.pages[k], notes=printText(d.notes);
@@ -7223,7 +7230,7 @@ function dwSecHtml(j){
   if(L.length){
     h+='<div class="dw-strip">'+L.map(function(d){ return '<button class="dw-sthumb" data-act="go" data-hash="#/job/'+esc(j.id)+'/drawings" aria-label="'+esc(d.name)+'"><img data-pid="'+esc(d.thumb||d.pages[0].id)+'" alt=""><span>'+esc(d.name)+'</span></button>'; }).join("")+'</div>';
     h+='<p class="faint" style="margin:8px 0 0">Prints as '+n+' portrait page'+(n>1?'s':'')+' right after the reference page, and in Share PDF.</p>';
-  } else h+='<p class="faint" style="margin:0">Attach the mold drawing (PDF or photo). It prints right after the reference page, with room for setup notes.</p><button class="btn ghost block" style="margin-top:8px" data-act="dwAdd">＋ Add drawing</button>';
+  } else h+='<p class="faint" style="margin:0">Attach the mold drawing (PDF or photo). It prints right after the reference page, with room for setup notes.</p><button class="btn primary block tall" style="margin-top:8px" data-act="dwScan">📷 Scan drawing</button><button class="btn ghost block" style="margin-top:8px" data-act="dwAdd">＋ Add PDF or photo</button>';
   return h+'</div></section>';
 }
 function dwCardHtml(j, d){
@@ -7238,9 +7245,9 @@ function viewDrawings(){
   var L=dwList(j), n=dwPagesN(j);
   var h=topbar(backBtn("#/job/"+j.id, j.toolNumber||"Job"), "Mold drawings", [j.partName, j.toolNumber? "Tool "+j.toolNumber : ""].filter(Boolean).join(" · ") || "Job", "");
   h+='<div class="dw-help" id="dwHelp"><span>📐</span><span>Drawings print <b>right after the reference page</b>, upright on a portrait sheet, with a title block and room for setup notes. They go into <b>Share PDF</b> too.</span></div>';
-  if(!L.length) h+='<div class="card" id="dwEmpty"><div class="card-bd"><b style="font-size:17px">No drawings yet</b><div class="faint" style="margin-top:4px">Add the mold drawing as a PDF (from Drive, Files or Acrobat) or take a photo of the paper print.</div></div></div>';
+  if(!L.length) h+='<div class="card" id="dwEmpty"><div class="card-bd"><b style="font-size:17px">No drawings yet</b><div class="faint" style="margin-top:4px">Scan the paper print, or add the drawing as a PDF or photo from Drive, Files or Acrobat.</div></div></div>';
   L.forEach(function(d){ h+=dwCardHtml(j, d); });
-  h+='<button class="btn primary block tall" style="margin-top:14px" data-act="dwAdd" id="dwAddBtn">＋ Add drawing (PDF or photo)</button>';
+  h+='<button class="btn primary block tall" style="margin-top:14px" data-act="dwScan" id="dwScanBtn">📷 Scan drawing</button><p class="faint" style="margin:6px 2px 0">For a paper print: finds the edges, straightens it and whitens the paper.</p><button class="btn ghost block tall" style="margin-top:10px" data-act="dwAdd" id="dwAddBtn">＋ Add PDF or photo</button>';
   h+='<p class="faint" style="margin:10px 2px 0">PDFs up to 20 MB and 15 pages; each page prints on its own sheet. Uses your phone’s usual picker — Files, Drive, Photos or the camera.</p>';
   if(L.length) h+='<p class="hint" id="dwPrintsAs">Prints as <b>'+n+' portrait page'+(n>1?'s':'')+'</b> right after the reference page.</p><button class="btn ghost block" style="margin-top:6px" data-act="go" data-hash="#/job/'+esc(j.id)+'/print">🖨️ Print / share</button>';
   return h;
@@ -7333,6 +7340,137 @@ function dwRemove(j, id){
   touch(j); saveJobs(); ids.forEach(function(x){ if(!photoReferenced(x)) delPhoto(x); });
   render(); showToast("Drawing removed");
 }
+/* ---------- v2.23.0 scan a paper mold drawing: the document scan's camera, then find the four corners, straighten the sheet, clean the paper white,
+   add more pages, save as one drawing. All on the phone; nothing is sent. DS = the scan that is open: {job, pages:[{blob, q:[4 corners 0..1], found, look}], cur, src, view}. ---------- */
+var DS=null;
+function dsErr(e){ showToast((e && e.message)||"That didn’t work. Try again.", {err:true, ms:6500}); }
+function dsCam(){
+  var D=DS; if(!D) return; dsHide();
+  loadProScan().then(function(){ if(DS!==D) return; var j=getJob(D.job);
+    window.TJLProScan.open({defaultType:"drawing", lockType:true, startCamera:true, singleCapture:true, context:j? jobTitle(j) : "",
+      onDone:function(files){ if(DS===D) dsAdd(files); }, onCancel:function(){ if(DS!==D) return; D.replace=null; if(D.pages.length) dsOpen(D.cur); else dsClose(); } });
+  }).catch(function(){ if(DS!==D) return; showToast("The camera isn’t available here. Use Add PDF or photo.", {err:true, ms:6500}); if(D.pages.length) dsOpen(D.cur); else dsClose(); });
+}
+function dsAdd(files){   // one shot, or several pictures from the gallery
+  var D=DS, L=Array.prototype.slice.call(files||[]), room=DW.maxPages-D.pages.length+(D.replace!=null?1:0), over=L.length>room, bad=0, first=-1; L=L.slice(0, room);
+  setBusy("Finding the drawing…");
+  L.reduce(function(p, f){ return p.then(function(){ return loadImage(f).then(function(im){
+    var w=im.naturalWidth, h=im.naturalHeight, s=Math.min(1, DW.side/Math.max(w,h), Math.sqrt(DW.maxPx/(w*h))), c=mkCanvas(w*s, h*s); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+    var q=dsFind(c); return canvasJpeg(c, 0.95).then(function(b){ c.width=c.height=1; var pg={blob:b, q:q||dsWhole(), found:!!q, look:"clean"}; if(D.replace!=null){ D.pages[D.replace]=pg; if(first<0) first=D.replace; D.replace=null; } else { D.pages.push(pg); if(first<0) first=D.pages.length-1; } }); }).catch(function(){ bad++; }); }); }, Promise.resolve())
+  .then(function(){ setBusy(null); if(DS!==D) return; D.replace=null; if(over || bad) showToast(over? "One drawing can have "+DW.maxPages+" pages." : "Couldn’t open "+bad+" picture"+(bad>1?"s":"")+".", {err:true}); if(D.pages.length) dsOpen(first<0? D.cur : first); else dsClose(); });
+}
+function dsWhole(){ return [{x:.04,y:.04},{x:.96,y:.04},{x:.96,y:.96},{x:.04,y:.96}]; }
+// The sheet is the biggest bright area; its corners are the points furthest out along the two diagonals
+function dsFind(src){
+  var s=300/Math.max(src.width, src.height), w=Math.round(src.width*s), h=Math.round(src.height*s), c=mkCanvas(w, h), g=c.getContext("2d", {willReadFrequently:true}); g.imageSmoothingQuality="high"; g.filter="blur(2px)"; g.drawImage(src, 0, 0, w, h);
+  var d=g.getImageData(0,0,w,h).data, n=w*h, L=new Uint8Array(n), hist=new Float64Array(256), i, sum=0, T=new Uint8Array(n), x9, y9, k9, ring=0, rn=0; for(i=0;i<n;i++){ var r=d[i*4], G=d[i*4+1], b=d[i*4+2]; L[i]=Math.max(0, Math.min(255, Math.min(r,G,b)*0.6+(r*0.3+G*0.59+b*0.11)*0.4)); }   // colored tables count as darker than paper
+  for(y9=0;y9<h;y9++) for(x9=0;x9<w;x9++){ var mx=0; for(k9=Math.max(0,x9-3);k9<=Math.min(w-1,x9+3);k9++) mx=Math.max(mx, L[y9*w+k9]); T[y9*w+x9]=mx; } for(y9=0;y9<h;y9++) for(x9=0;x9<w;x9++){ var my=0; for(k9=Math.max(0,y9-3);k9<=Math.min(h-1,y9+3);k9++) my=Math.max(my, T[k9*w+x9]); L[y9*w+x9]=my; hist[my]++; }   // thin lines disappear, so a printed border is not taken for the edge of the sheet
+  for(i=0;i<256;i++) sum+=i*hist[i]; var wb=0, sb=0, best=-1, th=128; for(i=0;i<256;i++){ wb+=hist[i]; if(!wb || wb===n) continue; sb+=i*hist[i]; var m1=sb/wb, m2=(sum-sb)/(n-wb), v=wb*(n-wb)*(m1-m2)*(m1-m2); if(v>best){ best=v; th=i; } }
+  c.width=c.height=1; for(i=0;i<n;i++){ x9=i%w; y9=(i/w)|0; if(x9<3||y9<3||x9>=w-3||y9>=h-3){ rn++; if(L[i]>200) ring++; } }
+  var full=[{x:0,y:0},{x:1,y:0},{x:1,y:1},{x:0,y:1}]; if(ring>rn*0.9) return full;   // the picture is the page already
+  var pick=null, look=dsEdges(src), seen={}; [0,12,24,36,-12,-24].forEach(function(dt){ var q=dsBlob(L, w, h, th+dt); if(!q) return; var key=q.map(function(p){ return p.x.toFixed(2)+p.y.toFixed(2); }).join(); if(seen[key]) return; seen[key]=1; var r=look(q); if(r && (!pick || r.score>pick.score)) pick=r; });
+  look(null); return pick && pick.q;
+}
+// the biggest area brighter than th, as four corners
+function dsBlob(L, w, h, th){
+  var n=w*h, i, lab=new Int32Array(n), st=new Int32Array(n), top=null, id=0; for(i=0;i<n;i++){ if(lab[i] || L[i]<=th) continue; var sp=0, a=0, E=[null,null,null,null]; id++; st[sp++]=i; lab[i]=id;
+    while(sp){ var k=st[--sp], x=k%w, y=(k/w)|0, u=x+y, z=x-y; a++; if(!E[0]||u<E[0].v) E[0]={v:u,x:x,y:y}; if(!E[1]||z>E[1].v) E[1]={v:z,x:x,y:y}; if(!E[2]||u>E[2].v) E[2]={v:u,x:x,y:y}; if(!E[3]||z<E[3].v) E[3]={v:z,x:x,y:y};
+      if(x>0 && !lab[k-1] && L[k-1]>th){ lab[k-1]=id; st[sp++]=k-1; } if(x<w-1 && !lab[k+1] && L[k+1]>th){ lab[k+1]=id; st[sp++]=k+1; } if(y>0 && !lab[k-w] && L[k-w]>th){ lab[k-w]=id; st[sp++]=k-w; } if(y<h-1 && !lab[k+w] && L[k+w]>th){ lab[k+w]=id; st[sp++]=k+w; } }
+    if(!top || a>top.a) top={a:a, E:E}; }
+  if(!top || top.a<n*0.15) return null;
+  var q=top.E.map(function(p){ return {x:(p.x+.5)/w, y:(p.y+.5)/h}; }), area=0; q.forEach(function(p, i){ var o=q[(i+1)%4]; area+=p.x*o.y-o.x*p.y; }); area=Math.abs(area/2)*n;
+  return dsConvex(q) && top.a/area>=0.8 && top.a/area<=1.12 && area<n*0.985? q : null;   // else not a sheet with four corners
+}
+// Second look at 1000 px: along each side find where paper turns into table, fit a straight line through those points, and cross the four lines.
+// All four sides must show a real edge; otherwise the corners are left to the person.
+function dsEdges(src){
+  var s=Math.min(1, 1000/Math.max(src.width, src.height)), w=Math.round(src.width*s), h=Math.round(src.height*s), c=mkCanvas(w, h), g=c.getContext("2d", {willReadFrequently:true}); g.imageSmoothingQuality="high"; g.filter="blur(1px)"; g.drawImage(src, 0, 0, w, h);
+  var d=g.getImageData(0,0,w,h).data, at=function(x, y){ x=Math.round(x); y=Math.round(y); if(x<0||y<0||x>=w||y>=h) return -1; var i=(y*w+x)*4; return d[i]*0.3+d[i+1]*0.4+d[i+2]*0.3; }, R=Math.round(Math.max(w,h)*0.028);
+  return function(q){ if(!q){ d=null; return null; } var sup=1, P=q.map(function(p){ return {x:p.x*w, y:p.y*h}; }), lines=[];
+  for(var e=0;e<4;e++){ var a=P[e], b=P[(e+1)%4], L=Math.hypot(b.x-a.x, b.y-a.y), tx=(b.x-a.x)/L, ty=(b.y-a.y)/L, nx=ty, ny=-tx, pts=[];   // n points away from the sheet
+    for(var k=0;k<60;k++){ var t=L*(0.06+0.88*k/59), bx=a.x+tx*t, by=a.y+ty*t, best=9, off=null, V=[]; for(var o=-R;o<=R;o++){ var i1=at(bx+nx*(o-2), by+ny*(o-2)), i2=at(bx+nx*(o-5), by+ny*(o-5)), o1=at(bx+nx*(o+2), by+ny*(o+2)), o2=at(bx+nx*(o+5), by+ny*(o+5)); if(i1<0||i2<0||o1<0||o2<0) continue; var v=Math.min(i1,i2)-Math.max(o1,o2); V.push([o,v]); if(v>best) best=v; } for(var z=V.length-1;z>=0;z--) if(best>9 && V[z][1]>best*0.4){ var pk=z; while(pk>0 && V[pk-1][1]>=V[pk][1]) pk--; off=V[pk][0]; break; } if(off!=null) pts.push({t:t, o:off}); }   // both sides must hold for a few pixels, and the outermost change wins, so a drawn line is not taken for the edge
+    var m=0, c0=0; for(var r=0;r<4;r++){ var n=pts.length, st=0, so=0, tt=0, to=0; pts.forEach(function(p){ st+=p.t; so+=p.o; tt+=p.t*p.t; to+=p.t*p.o; }); m=(n*to-st*so)/((n*tt-st*st)||1); c0=(so-m*st)/n; var res=pts.map(function(p){ return Math.abs(p.o-m*p.t-c0); }).sort(function(x,y){ return x-y; }), lim=Math.max(1.5, res[res.length>>1]*2.2), keep=pts.filter(function(p){ return Math.abs(p.o-m*p.t-c0)<=lim; }); if(keep.length<15 || keep.length===n) break; pts=keep; }
+    sup=Math.min(sup, pts.length/60); if(sup<0.45) return null;
+    var A={x:a.x+nx*c0, y:a.y+ny*c0}, B={x:b.x+nx*(m*L+c0), y:b.y+ny*(m*L+c0)}; lines.push([A.x, A.y, B.x-A.x, B.y-A.y]); }
+  var out=[0,1,2,3].map(function(i){ var u=lines[(i+3)%4], v=lines[i], D=u[2]*v[3]-u[3]*v[2]; if(Math.abs(D)<1e-6) return q[i]; var t=((v[0]-u[0])*v[3]-(v[1]-u[1])*v[2])/D; return {x:Math.max(0, Math.min(1, (u[0]+u[2]*t)/w)), y:Math.max(0, Math.min(1, (u[1]+u[3]*t)/h))}; });
+  return dsConvex(out) && out.every(function(p, i){ return Math.hypot(p.x-q[i].x, p.y-q[i].y)<0.06; })? {q:out, score:sup} : null; };
+}
+function dsConvex(q){ return q.every(function(p, i){ var a=q[(i+1)%4], b=q[(i+2)%4]; return (a.x-p.x)*(b.y-a.y)-(a.y-p.y)*(b.x-a.x)>0.002; }); }
+// Straightens the four-cornered part of src. max = longest side of the result
+function dsWarp(src, q, look, max){
+  var sw=src.width, sh=src.height, P=q.map(function(p){ return {x:p.x*sw, y:p.y*sh}; }), len=function(a,b){ return Math.hypot(a.x-b.x, a.y-b.y); };
+  var W=(len(P[0],P[1])+len(P[3],P[2]))/2, H=(len(P[0],P[3])+len(P[1],P[2]))/2, k=Math.min(1, max/Math.max(W,H)); W=Math.max(8, Math.round(W*k)); H=Math.max(8, Math.round(H*k));
+  if(k<0.6){ var t=mkCanvas(sw*k*1.4, sh*k*1.4), tg=t.getContext("2d"); tg.imageSmoothingQuality="high"; tg.drawImage(src, 0, 0, t.width, t.height); src=t; P=q.map(function(p){ return {x:p.x*t.width, y:p.y*t.height}; }); sw=t.width; sh=t.height; }
+  var dx1=P[1].x-P[2].x, dx2=P[3].x-P[2].x, sx=P[0].x-P[1].x+P[2].x-P[3].x, dy1=P[1].y-P[2].y, dy2=P[3].y-P[2].y, sy=P[0].y-P[1].y+P[2].y-P[3].y, den=dx1*dy2-dx2*dy1, g=(sx*dy2-dx2*sy)/den, h=(dx1*sy-sx*dy1)/den;
+  var a=P[1].x-P[0].x+g*P[1].x, b=P[3].x-P[0].x+h*P[3].x, d=P[1].y-P[0].y+g*P[1].y, e=P[3].y-P[0].y+h*P[3].y, S=src.getContext("2d", {willReadFrequently:true}).getImageData(0,0,sw,sh).data, c=mkCanvas(W, H), cg=c.getContext("2d"), O=cg.createImageData(W, H), o=O.data, i=0;
+  for(var y=0;y<H;y++){ var v=(y+.5)/H; for(var x=0;x<W;x++, i+=4){ var u=(x+.5)/W, z=g*u+h*v+1, X=(a*u+b*v+P[0].x)/z-.5, Y=(d*u+e*v+P[0].y)/z-.5; if(X<0) X=0; else if(X>sw-1.001) X=sw-1.001; if(Y<0) Y=0; else if(Y>sh-1.001) Y=sh-1.001;
+    var x0=X|0, y0=Y|0, fx=X-x0, fy=Y-y0, n=(y0*sw+x0)*4, m=n+sw*4, A=(1-fx)*(1-fy), B=fx*(1-fy), C=(1-fx)*fy, D=fx*fy; o[i]=S[n]*A+S[n+4]*B+S[m]*C+S[m+4]*D; o[i+1]=S[n+1]*A+S[n+5]*B+S[m+1]*C+S[m+5]*D; o[i+2]=S[n+2]*A+S[n+6]*B+S[m+2]*C+S[m+6]*D; o[i+3]=255; } }
+  if(look==="clean") dsClean(o, W, H); cg.putImageData(O, 0, 0); return c;
+}
+// White paper, dark lines: every spot is measured against the paper around it, so shadows and yellow light go away
+function dsClean(o, W, H){
+  var cell=Math.max(8, Math.round(Math.max(W,H)/36)), cw=Math.ceil(W/cell)+1, ch=Math.ceil(H/cell)+1, bg=new Float32Array(cw*ch*3), hist=new Uint32Array(256), x, y, k, cx, cy;
+  for(cy=0;cy<ch;cy++) for(cx=0;cx<cw;cx++) for(k=0;k<3;k++){ hist.fill(0); var n=0, x0=Math.max(0, cx*cell-cell), x1=Math.min(W, cx*cell+cell), y0=Math.max(0, cy*cell-cell), y1=Math.min(H, cy*cell+cell), st=Math.max(1, cell>>4);
+    for(y=y0;y<y1;y+=st) for(x=x0;x<x1;x+=st){ hist[o[(y*W+x)*4+k]]++; n++; } var need=n*0.15, v=255; while(v>0 && (need-=hist[v])>0) v--; bg[(cy*cw+cx)*3+k]=v; }
+  var all=Array.prototype.slice.call(bg).sort(function(a,b){ return a-b; }), floor=Math.max(40, all[all.length>>1]*0.45); for(x=0;x<bg.length;x++) if(bg[x]<floor) bg[x]=floor;   // a big dark block stays dark
+  for(y=0;y<H;y++){ cy=(y/cell)|0; var fy=y/cell-cy; for(x=0;x<W;x++){ cx=(x/cell)|0; var fx=x/cell-cx, p=(cy*cw+cx)*3, q=p+cw*3, i=(y*W+x)*4; for(k=0;k<3;k++){ var b=(bg[p+k]*(1-fx)+bg[p+3+k]*fx)*(1-fy)+(bg[q+k]*(1-fx)+bg[q+3+k]*fx)*fy, t=(o[i+k]/b-0.30)/0.60; o[i+k]=t<=0? 0 : t>=1? 255 : 255*t; } } }
+}
+/* the screen */
+function dsHide(){ var r=$("dsRoot"); if(r) r.remove(); document.body.style.overflow=""; }
+function dsClose(){ dsHide(); if(DS && DS.src) DS.src.width=DS.src.height=1; DS=null; }
+function dsOpen(i){ var D=DS; D.cur=Math.max(0, Math.min(i, D.pages.length-1)); D.view="adjust"; return loadImage(D.pages[D.cur].blob).then(function(im){ if(DS!==D) return; if(D.src) D.src.width=D.src.height=1; var c=mkCanvas(im.naturalWidth, im.naturalHeight); c.getContext("2d").drawImage(im,0,0); D.src=c; dsDraw(); }).catch(dsErr); }
+function dsTurn(){ var D=DS, p=D.pages[D.cur], s=D.src, c=mkCanvas(s.height, s.width), g=c.getContext("2d"); g.translate(c.width, 0); g.rotate(Math.PI/2); g.drawImage(s, 0, 0); var q=p.q.map(function(a){ return {x:1-a.y, y:a.x}; }); p.q=[q[3],q[0],q[1],q[2]]; s.width=s.height=1; D.src=c; return canvasJpeg(c, 0.95).then(function(b){ p.blob=b; }).then(dsDraw); }
+function dsDraw(){
+  var D=DS; if(!D) return; dsHide(); document.body.style.overflow="hidden"; var p=D.pages[D.cur], n=D.pages.length, res=D.view==="result", r=document.createElement("div"); r.id="dsRoot"; r.className="ds"; r.setAttribute("role","dialog"); r.setAttribute("aria-label","Scan drawing");
+  var b=function(act, t, cls, x){ return '<button class="btn '+(cls||"ghost")+'" data-ds="'+act+'"'+(x||"")+'>'+t+'</button>'; };
+  r.innerHTML='<div class="ds-hd"><button class="iconbtn" data-ds="close" aria-label="Close">✕</button><b>Scan drawing'+(n>1? ' · page '+(D.cur+1)+' of '+n : '')+'</b><button class="iconbtn" data-ds="turn" aria-label="Turn a quarter">↻</button></div>'+
+    '<div class="ds-stage" id="dsStage"><canvas id="dsC"></canvas>'+(res? '' : '<canvas id="dsLoupe" width="220" height="220" hidden></canvas>')+'</div>'+
+    '<div class="ds-ft"><p class="ds-tip" role="status">'+(res? 'This is how it will print.' : p.found? 'Edges found. Drag a corner if one is off.' : 'Drag the four corners to the edges of the drawing.')+'</p>'+
+    '<div class="seg2"><button data-ds="adjust" class="'+(res?'':'on')+'" aria-pressed="'+!res+'">Corners</button><button data-ds="result" class="'+(res?'on':'')+'" aria-pressed="'+res+'">Result</button></div>'+
+    (res? '<div class="seg2 ds-look"><button data-ds="clean" class="'+(p.look==="clean"?'on':'')+'" aria-pressed="'+(p.look==="clean")+'">Clean white</button><button data-ds="photo" class="'+(p.look==="photo"?'on':'')+'" aria-pressed="'+(p.look==="photo")+'">As photographed</button></div>' : '')+
+    (n>1? '<div class="ds-pages">'+D.pages.map(function(_, i){ return '<button data-ds="page" data-i="'+i+'" class="chip'+(i===D.cur?' sel':'')+'">'+(i+1)+'</button>'; }).join("")+b("del","Remove page","ghost ds-del")+'</div>' : '')+
+    '<div class="btnrow">'+b("retake","Retake")+(n<DW.maxPages? b("more","＋ Add page") : "")+'</div>'+b("save", "Save drawing"+(n>1? " ("+n+" pages)" : ""), "primary block tall")+'</div>';
+  document.body.appendChild(r); r.addEventListener("click", dsClick); dsPaint(); if(!res) dsDrag();
+}
+function dsPaint(){
+  var D=DS, p=D.pages[D.cur], c=$("dsC"), st=$("dsStage"); if(!c) return; var dpr=Math.min(2, window.devicePixelRatio||1), mw=st.clientWidth-28, mh=st.clientHeight-28, res=D.view==="result";
+  var img=res? (D.res || (D.res=dsWarp(D.src, p.q, p.look, 1400))) : D.src, s=Math.min(mw/img.width, mh/img.height); D.w=img.width*s; D.h=img.height*s; c.style.width=D.w+"px"; c.style.height=D.h+"px"; c.width=D.w*dpr; c.height=D.h*dpr;
+  var g=c.getContext("2d"); g.imageSmoothingQuality="high"; g.drawImage(img, 0, 0, c.width, c.height); if(res) return;
+  var Q=p.q.map(function(a){ return {x:a.x*c.width, y:a.y*c.height}; }); g.fillStyle="rgba(8,14,22,.45)"; g.beginPath(); g.rect(0,0,c.width,c.height); Q.slice().reverse().forEach(function(a,i){ i? g.lineTo(a.x,a.y) : g.moveTo(a.x,a.y); }); g.closePath(); g.fill("evenodd");
+  g.lineWidth=3*dpr; g.strokeStyle=dsConvex(p.q)? "#2fb463" : "#e24b4a"; g.beginPath(); Q.forEach(function(a,i){ i? g.lineTo(a.x,a.y) : g.moveTo(a.x,a.y); }); g.closePath(); g.stroke(); Q.forEach(function(a){ g.beginPath(); g.arc(a.x,a.y,11*dpr,0,7); g.fillStyle="#fff"; g.fill(); g.stroke(); });
+}
+function dsDrag(){
+  var D=DS, p=D.pages[D.cur], st=$("dsStage"), c=$("dsC"), lp=$("dsLoupe"), at=-1, off=null;
+  var pos=function(e){ var r=c.getBoundingClientRect(); return {x:(e.clientX-r.left)/r.width, y:(e.clientY-r.top)/r.height}; };
+  st.onpointerdown=function(e){ var m=pos(e), best=1e9; p.q.forEach(function(a, i){ var d=Math.hypot((a.x-m.x)*D.w, (a.y-m.y)*D.h); if(d<best){ best=d; at=i; } }); if(best>70){ at=-1; return; } off={x:p.q[at].x-m.x, y:p.q[at].y-m.y}; st.setPointerCapture(e.pointerId); loupe(); e.preventDefault(); };
+  st.onpointermove=function(e){ if(at<0) return; var m=pos(e); p.q[at]={x:Math.max(0, Math.min(1, m.x+off.x)), y:Math.max(0, Math.min(1, m.y+off.y))}; D.res=null; dsPaint(); loupe(); };
+  st.onpointerup=st.onpointercancel=function(){ at=-1; lp.hidden=true; };
+  function loupe(){ var a=p.q[at], g=lp.getContext("2d"), z=D.src.width/D.w*55/2.2; lp.hidden=false; lp.style.left=a.x<.5? "auto" : "8px"; lp.style.right=a.x<.5? "8px" : "auto"; g.fillStyle="#111"; g.fillRect(0,0,220,220); g.drawImage(D.src, a.x*D.src.width-z, a.y*D.src.height-z, z*2, z*2, 0, 0, 220, 220); g.strokeStyle="#2fb463"; g.lineWidth=3; g.beginPath(); g.moveTo(110,80); g.lineTo(110,140); g.moveTo(80,110); g.lineTo(140,110); g.stroke(); }   // the finger hides the corner, so show it large on the other side
+}
+function dsClick(e){
+  var t=e.target.closest("[data-ds]"), D=DS; if(!t || !D || D.saving) return; var a=t.getAttribute("data-ds"), p=D.pages[D.cur];
+  if(a==="adjust"){ D.view=a; dsDraw(); }
+  else if(a==="result" || a==="clean" || a==="photo"){ if(!dsConvex(p.q)){ showToast("The corners are crossed. Drag them back to the four edges."); return; } if(a!=="result") p.look=a; D.res=null; D.view="result"; dsDraw(); }
+  else if(a==="turn"){ D.res=null; dsTurn().catch(dsErr); }
+  else if(a==="page"){ D.res=null; dsOpen(+t.getAttribute("data-i")); }
+  else if(a==="del"){ D.res=null; D.pages.splice(D.cur,1); dsOpen(D.cur); }
+  else if(a==="more"){ D.res=null; D.replace=null; dsCam(); }
+  else if(a==="retake"){ D.res=null; D.replace=D.cur; dsCam(); }
+  else if(a==="close"){ if(D.sure || !D.pages.length){ dsClose(); return; } D.sure=true; t.textContent="Discard?"; t.classList.add("ds-sure"); setTimeout(function(){ if(DS===D){ D.sure=false; if(t.isConnected){ t.textContent="✕"; t.classList.remove("ds-sure"); } } }, 4000); }
+  else if(a==="save") dsSave();
+}
+function dsSave(){
+  var D=DS, stored=[], pages=[], thumb="", bad=D.pages.findIndex(function(p){ return !dsConvex(p.q); }); if(bad>=0){ showToast("Fix the corners on page "+(bad+1)+" first."); dsOpen(bad); return; }
+  D.saving=true;
+  D.pages.reduce(function(P, p, i){ return P.then(function(){ setBusy("Saving page "+(i+1)+" of "+D.pages.length+"…", {pct:Math.round(i*100/D.pages.length)}); return loadImage(p.blob); }).then(function(im){ var c=mkCanvas(im.naturalWidth, im.naturalHeight); c.getContext("2d").drawImage(im,0,0); var o=dsWarp(c, p.q, p.look, DW.side); c.width=c.height=1; return dwStoreCanvas(o, i===0, stored); }).then(function(r){ pages.push(r.page); if(r.thumb) thumb=r.thumb; }); }, Promise.resolve())
+  .then(function(){ var j=getJob(D.job); setBusy(null); if(!j){ stored.forEach(delPhoto); dsClose(); return; }
+    var L=dwList(j), base="Mold drawing", nm=base, k=2; while(L.some(function(d){ return d.name===nm; })) nm=base+" "+(k++);
+    var d={id:uid(), name:nm, kind:"image", scan:true, pages:pages, thumb:thumb, addedAt:nowIso()}; j.drawings=L.concat([d]); touch(j); saveJobs(); askPersist(); dsClose();
+    var hash="#/job/"+j.id+"/drawings"; if(location.hash!==hash) go(hash); else render(); showToast("Drawing scanned"+(pages.length>1? " · "+pages.length+" pages" : "")+". Tap Rename to give it a name.", {ms:6000});
+  }).catch(function(e){ setBusy(null); D.saving=false; stored.forEach(delPhoto); dsErr({message:"Couldn’t save the drawing. "+((e && e.message)||"Check the space on this phone.")}); });
+}
+window.addEventListener("hashchange", function(){ if(DS && !DS.saving){ if(window.TJLProScan && document.querySelector(".tps")) return; dsClose(); } });
+ACT.dwScan = function(){ var j=curJob(); if(!j || CREW || dwBusy) return; DS={job:j.id, pages:[], cur:0, view:"adjust", replace:null}; dsCam(); };
 ACT.dwAdd=function(){ if(dwBusy) return; closeModal(); $("inDrawing").click(); };
 ACT.dwRename=function(t){ var j=curJob(), d=j && dwFind(j, t.getAttribute("data-id")); if(d) openModal({type:"dwRename", id:d.id}); };
 ACT.dwRenameGo=function(){
@@ -14761,7 +14899,7 @@ function crewInit(){
 
 window.__tessW=function(){ return tessWorker(); }; window.__yzPrep=function(i){ return yzPrep(i); };
 window.__tjlState=function(){ return state; };
-window.__tjl = {mm:{all:machAll, view:machView, pick:machPick, add:machNew, unchecked:machUnchecked, crew:machForCrew, plan:ciPlan, apply:ciApply, print:msPrintData, printJob:printJob, cur:curJob, thumbs:slThumbIds}, need:{of:needOf}, dx:{ready:dxReady, get:function(){ return DX; }, set:function(v){ DX=Object.assign({at:0,folders:[],files:[],labels:{},have:{}}, v); dxMemo={}; }, hash:dxHash, same:dxSame}, ins:{all:insAll, pdf:insPdfBuild, backup:function(){ return buildBackup(state.jobs, true); }, merge:mergeBackup, ref:photoReferenced, blobIds:abkBlobIds}, msTest:{reviewModel:msReviewModel, sheetCheck:msSheetRowsCheck, open:function(M){ openModal({type:"review", ms:M, items:[], docs:[], summary:""}); }}, crew:{st:function(){ return crew.st; }, state:function(){ return crew; }, sync:function(f){ return crewSync(f); }, payload:function(j){ return crewPayload(j); }, fb:function(){ return FB; }, readJob:crewReadJob, placeholder:crewPlaceholderJob}, state:state, normalizeJob:normalizeJob, newJob:newJob, pfield:function(j,k){ return pfield(j,k); }, secByRole:function(j,r){ return secByRole(j,r); }, saveJobs:function(){ saveJobs(); }, render:function(){ render(); }, googleClientId:GOOGLE_CLIENT_ID, ms:{screenRead:function(i,p){return mscrRead(i,p);}, reviewModel:function(r,j){ return msReviewModel(r,j); }, sectionItems:function(j,M,it){ return msSectionItems(j,M,it); }, newJob:function(o){ return newJob(o); }, bestField:function(j,k){ return bestField(j,k); }, reviewHtml:function(M){ return msReviewHtml(M); }, screenLooks:function(i){return mscrLooksLikeScreen(i);}, boxes:function(i){ var m=mscrMask(mscrLocate(i),MSCR_W); return {img:m.c.toDataURL('image/jpeg',0.85),W:m.W,H:m.H,yellow:m.yellow,dark:m.dark,boxes:mscrBoxes(m).map(function(b){return [Math.round(b.cx),Math.round(b.cy),Math.round(b.w),Math.round(b.h)];})}; }, yzRead:function(i,p){return yzRead(i,p);}, aiToResult:function(o){return aiToResult(o,null);}, aiSystem:function(){return aiSystem();}, aiSchema:function(){return aiSchema();}, aiReady:function(){return aiReady();}, yzReadPP:function(i,p){return yzReadPP(i,p);}, yzReadBest:function(i,p){return yzReadBest(i,p);}, yzMerge:function(a,b){return yzMerge(a,b);}, ppOcr:function(c){return ppOcr(c);}, yzLooks:function(i){return yzLooksLikeScreen(i);}, yzRectify:function(i){return yzRectify(i);}, yzPrep:function(i){return yzPrep(i);}, tess:function(){return tessWorker();}, yzDefs:YZ_DEFS, rbGeo:function(i){ return rbReadGeo(i); }, rbParse:function(l){ return rbParseLines(l); }, scan:msScanImage, extract:msExtract, orient:orientForOcr, normalize:msNormalize, defs:MS_DEFS, rowText:msRowText, isForm:msIsForm}, phone:{storeAlbumHandle:storeAlbumHandle, albumName:albumName, readPhoneSaved:readPhoneSaved},
+window.__tjl = {ds:function(){ return DS; }, mm:{all:machAll, view:machView, pick:machPick, add:machNew, unchecked:machUnchecked, crew:machForCrew, plan:ciPlan, apply:ciApply, print:msPrintData, printJob:printJob, cur:curJob, thumbs:slThumbIds}, need:{of:needOf}, dx:{ready:dxReady, get:function(){ return DX; }, set:function(v){ DX=Object.assign({at:0,folders:[],files:[],labels:{},have:{}}, v); dxMemo={}; }, hash:dxHash, same:dxSame}, ins:{all:insAll, pdf:insPdfBuild, backup:function(){ return buildBackup(state.jobs, true); }, merge:mergeBackup, ref:photoReferenced, blobIds:abkBlobIds}, msTest:{reviewModel:msReviewModel, sheetCheck:msSheetRowsCheck, open:function(M){ openModal({type:"review", ms:M, items:[], docs:[], summary:""}); }}, crew:{st:function(){ return crew.st; }, state:function(){ return crew; }, sync:function(f){ return crewSync(f); }, payload:function(j){ return crewPayload(j); }, fb:function(){ return FB; }, readJob:crewReadJob, placeholder:crewPlaceholderJob}, state:state, normalizeJob:normalizeJob, newJob:newJob, pfield:function(j,k){ return pfield(j,k); }, secByRole:function(j,r){ return secByRole(j,r); }, saveJobs:function(){ saveJobs(); }, render:function(){ render(); }, googleClientId:GOOGLE_CLIENT_ID, ms:{screenRead:function(i,p){return mscrRead(i,p);}, reviewModel:function(r,j){ return msReviewModel(r,j); }, sectionItems:function(j,M,it){ return msSectionItems(j,M,it); }, newJob:function(o){ return newJob(o); }, bestField:function(j,k){ return bestField(j,k); }, reviewHtml:function(M){ return msReviewHtml(M); }, screenLooks:function(i){return mscrLooksLikeScreen(i);}, boxes:function(i){ var m=mscrMask(mscrLocate(i),MSCR_W); return {img:m.c.toDataURL('image/jpeg',0.85),W:m.W,H:m.H,yellow:m.yellow,dark:m.dark,boxes:mscrBoxes(m).map(function(b){return [Math.round(b.cx),Math.round(b.cy),Math.round(b.w),Math.round(b.h)];})}; }, yzRead:function(i,p){return yzRead(i,p);}, aiToResult:function(o){return aiToResult(o,null);}, aiSystem:function(){return aiSystem();}, aiSchema:function(){return aiSchema();}, aiReady:function(){return aiReady();}, yzReadPP:function(i,p){return yzReadPP(i,p);}, yzReadBest:function(i,p){return yzReadBest(i,p);}, yzMerge:function(a,b){return yzMerge(a,b);}, ppOcr:function(c){return ppOcr(c);}, yzLooks:function(i){return yzLooksLikeScreen(i);}, yzRectify:function(i){return yzRectify(i);}, yzPrep:function(i){return yzPrep(i);}, tess:function(){return tessWorker();}, yzDefs:YZ_DEFS, rbGeo:function(i){ return rbReadGeo(i); }, rbParse:function(l){ return rbParseLines(l); }, scan:msScanImage, extract:msExtract, orient:orientForOcr, normalize:msNormalize, defs:MS_DEFS, rowText:msRowText, isForm:msIsForm}, phone:{storeAlbumHandle:storeAlbumHandle, albumName:albumName, readPhoneSaved:readPhoneSaved},
   doc:{url:DOC_SCRIPT_URL, readQueue:readDocQueue, readUploaded:readDocUploaded, readSent:readDocSent, baseName:docBaseName, renameable:function(){ return renameableDocs().map(function(d){ return {sent:d.sentName, name:d.docName}; }); }, flush:flushDocQueue, docsForCtx:docsForCtx, buildDocPdf:buildDocPdf, buildDocParts:buildDocParts, exists:docExists, uploadAll:uploadAllDocs, limits:function(){ return {page:DOC_PAGE_MAX, part:DOC_PART_BYTES, asis:DOC_PDF_ASIS, side:DOC_MAX_SIDE}; }}, parseLines:parseLines, buildReview:buildReview, render:render, scan:{buildSynIndex:buildSynIndex, labelUnitHint:labelUnitHint, parseNumber:parseNumber, defForLabel:defForLabel, reconcileFields:reconcileFields},
   photo:{readQueue:readPhotoQueue, readUploaded:readPhotoUploaded, readOk:readPhotoOk, flush:flushPhotoQueue, name:photoDriveName, prep:photoUploadBlob, info:docServerInfo, items:function(){ return photoItemsFor(state.jobs, false).map(function(it){ return {job:it.job.id, id:it.photo.id, name:it.photo.driveName||""}; }); }, terms:jobSearchTerms, find:findDocs, missing:jobMissing},
   restore:{need:restoreNeed, run:runRestore, pick:restorePickFiles, stem:restoreStem, partOf:restorePartOf, fileId:driveFileId, getFile:getDriveFile, pages:restorePagesOf, last:function(){ return state.restoreLast||null; }},
@@ -14777,8 +14915,8 @@ function teamHost(){ return {
   deleting:function(id){ return !!(state.pendingDelete && state.pendingDelete.job.id===id); },
   dropExamples:function(){ var n=state.jobs.length; state.jobs=state.jobs.filter(function(j){ return !j.example || j._touched; }); return n!==state.jobs.length; },
   // someone is typing in this job, or a window is open on it: changes from others wait until that is done
-  busy:function(id){ var a=document.activeElement, c=curJob(); return !!(c && c.id===id && (state.modal || state.busy || $("ceRoot").children.length || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)))); },
-  render:function(){ var a=document.activeElement; if(state.modal || state.busy || $("ceRoot").children.length || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return false; var y=window.scrollY; render(); window.scrollTo(0, y); return true; },
+  busy:function(id){ var a=document.activeElement, c=curJob(); return !!(DS && DS.job===id || c && c.id===id && (state.modal || state.busy || $("ceRoot").children.length || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)))); },
+  render:function(){ var a=document.activeElement; if(DS || state.modal || state.busy || $("ceRoot").children.length || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return false; var y=window.scrollY; render(); window.scrollTo(0, y); return true; },
   blobIds:function(j){ var ids=[]; (j.photos||[]).forEach(function(p){ if(p) ids=ids.concat(blobIdsOf(p)); }); (j.scanFiles||[]).forEach(function(s){ if(s) ids.push(s.id); }); return ids.concat(slThumbIds(j), dwBlobIds(j)).filter(Boolean); },
   photoHere:getPhotoHere, putPhoto:putPhoto, metered:abkMetered, toast:showToast, label:function(id){ return MS_P[id]? MS_P[id].label : ""; }
 }; }
