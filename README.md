@@ -20,6 +20,13 @@ tests/                 Playwright end-to-end tests (test.py, test_refsheet.py, t
 All URLs are relative, so it runs from any path: `https://<user>.github.io/<repo>/`, a subfolder, or localhost.
 
 
+## What's new in 2.23.0 — Scan a paper mold drawing
+
+- **📷 Scan drawing** in Mold drawings uses the same camera as the document scan. It finds the four corners of the sheet, straightens it and turns the paper white with dark lines (**Clean white**, or **As photographed**).
+- Drag a corner if it is off; a magnifier shows the spot under your finger. **Result** shows how it will print. Turn, retake, and add up to 15 pages; they are saved as one drawing.
+- Several pictures from the gallery become several pages. PDFs and plain photos are still added with **Add PDF or photo**.
+- Everything happens on the phone.
+
 ## What's new in 2.22.0 — Settings for each machine
 
 - One job can hold several machines (TMC 4, TMC 2, Yizumi 9 …). **＋ Add another machine** is under the machine number. Tap a machine to see and change its own mold settings, settings log, robot steps, notes and setup photos. Mold and part photos, part information, drawings and instructions stay shared.

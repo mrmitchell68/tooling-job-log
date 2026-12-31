@@ -19,7 +19,11 @@ var TYPES = {
             tips:["Stand straight in front of the screen.","Tilt away from the ceiling lights — a white blob means glare.","The whole panel inside the frame, including the bottom icons.","Hold still until the Sharp light turns green."] },
   pendant:{ label:"Robot pendant", noun:"robot pendant", sub:"Step list with the big step numbers", icon:"🤖", aspect:1.25,
             frame:"Keep the blue screen inside the frame with the step card in view.",
-            tips:["Keep the step card and its big step number in view.","Stand straight in front of the pendant.","Tilt away from lights so the glass doesn't shine.","One screen per photo — scroll to the next steps and shoot again."] }
+            tips:["Keep the step card and its big step number in view.","Stand straight in front of the pendant.","Tilt away from lights so the glass doesn't shine.","One screen per photo — scroll to the next steps and shoot again."] },
+  // not in ORDER: only the Job Log's Mold drawings open it (with lockType)
+  drawing:{ label:"Mold drawing", noun:"drawing", sub:"Paper print", icon:"📐", aspect:0,
+            frame:"Get the whole sheet in, all four corners showing.",
+            tips:["Lay the drawing flat on something darker than the paper.","Stand over it. A little angle is fine, it gets straightened.","Turn the phone sideways for a wide drawing."] }
 };
 var ORDER = ["sheet","tmc","yizumi","pendant"];
 
@@ -29,8 +33,8 @@ var TH = {
   minGrad: 0.8,           // below this average edge strength there is nothing to judge sharpness on
   glareScreen: { def:0.008, yizumi:0.02 },   // blown-out white blob, as a share of the screen / page… (a Yizumi panel is bright anyway, so it needs a bigger blob)
   glareBlob: { def:0.002, yizumi:0.008 },    // …and as a share of the whole photo
-  minAreaFrac: { sheet:0.30, tmc:0.07, yizumi:0.25, pendant:0.22 },   // screen box area / photo area
-  minWidthPx:  { sheet:1400, tmc:480, yizumi:800, pendant:800 },      // screen box width in real photo pixels
+  minAreaFrac: { sheet:0.30, tmc:0.07, yizumi:0.25, pendant:0.22, drawing:0.30 },   // screen box area / photo area
+  minWidthPx:  { sheet:1400, tmc:480, yizumi:800, pendant:800, drawing:1400 },      // screen box width in real photo pixels
   minLong: 900,           // a whole picture smaller than this is too small to read well
   cropMargin: 0.012       // object runs off the picture if it touches the edge within this share
 };
@@ -134,12 +138,12 @@ function analyze(src, type, opts){
       var gl=glareOf(d, w, h, reg, type);
       var bl= opts.fast? blurOf(L.img) : blurOf(L.img);
       var reasons=[], m={ type:type, w:W0, h:H0, region:reg, glare:gl, blur:bl };
-      var noun = type==="sheet"? "page" : type==="pendant"? "pendant screen" : TYPES[type].noun;
+      var noun = type==="sheet" || type==="drawing"? "page" : type==="pendant"? "pendant screen" : TYPES[type].noun;
       // 1) blur
       if(bl.grad>TH.minGrad && bl.ratio>TH.blurRatio) reasons.push({id:"blur", text:"Blurry — hold the phone steady, let it focus, then shoot again."});
       // 2) glare: a blown-out white blob. A white sheet of paper can be bright all over, so there it only counts when the page itself is not blown out.
       var glary = gl.blobOfScreen>(TH.glareScreen[type]||TH.glareScreen.def) && gl.blob>(TH.glareBlob[type]||TH.glareBlob.def);
-      if(type==="sheet") glary = glary && reg.found && gl.paperMed<232;
+      if(type==="sheet" || type==="drawing") glary = glary && reg.found && gl.paperMed<232;
       if(glary) reasons.push({id:"glare", text:"Glare — there’s a bright patch on the "+(type==="sheet"?"page":"screen")+". Tilt the phone or step to one side so the light doesn’t bounce back."});
       // 3) found / cropped off / too small
       var flat = reg.found && reg.cover>0.97;   // the picture IS the page (a saved scan or screenshot): nothing to crop
@@ -311,7 +315,7 @@ function open(opts){
     root.className="tps tps-cam"; root.innerHTML="";
     var hd=el("div","tps-hd"); var x=el("button","tps-x","✕"); x.setAttribute("aria-label","Back");
     x.onclick=function(){ if(opts.singleCapture){ close(); return; } if(S.items.length){ S.mode="review"; showReview(); } else showType(); };
-    var chip=el("button","tps-chip", esc(T.icon+" "+T.label)+" ▾"); chip.setAttribute("aria-label","Change what you are scanning"); chip.onclick=showType;
+    var chip=el("button","tps-chip", esc(T.icon+" "+T.label)+(opts.lockType? "" : " ▾")); if(!opts.lockType){ chip.setAttribute("aria-label","Change what you are scanning"); chip.onclick=showType; }
     hd.appendChild(x); hd.appendChild(el("div",null,"")).style.flex="1"; hd.appendChild(chip); root.appendChild(hd);
     var stage=el("div","tps-stage"); var vid=el("video"); vid.setAttribute("playsinline",""); vid.muted=true; vid.autoplay=true; stage.appendChild(vid);
     var shade=el("div","tps-shade","<i></i><i></i><i></i><i></i>"); shade.style.display="none"; stage.appendChild(shade);
@@ -344,7 +348,7 @@ function open(opts){
     function layout(){
       if(!vid.videoWidth){ return; }
       var sw=stage.clientWidth, sh=stage.clientHeight, vw=vid.videoWidth, vh=vid.videoHeight, sc=Math.min(sw/vw, sh/vh), dw=vw*sc, dh=vh*sc, ox=(sw-dw)/2, oy=(sh-dh)/2;
-      var fw=dw*0.92, fh=fw/T.aspect; if(fh>dh*0.86){ fh=dh*0.86; fw=fh*T.aspect; }
+      var fw=dw*0.92, fh=T.aspect? fw/T.aspect : dh*0.92; if(T.aspect && fh>dh*0.86){ fh=dh*0.86; fw=fh*T.aspect; }
       shade.style.display="block"; shade.style.width=fw+"px"; shade.style.height=fh+"px"; shade.style.left=(ox+(dw-fw)/2)+"px"; shade.style.top=(oy+(dh-fh)/2)+"px";
       cue.style.top=Math.max(64, oy+(dh-fh)/2-46)+"px"; cue.style.maxWidth="none";
       var topCue=oy+(dh-fh)/2; if(topCue<110) cue.style.top="auto", cue.style.bottom="8px";
