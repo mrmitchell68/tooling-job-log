@@ -20,6 +20,17 @@ tests/                 Playwright end-to-end tests (test.py, test_refsheet.py, t
 All URLs are relative, so it runs from any path: `https://<user>.github.io/<repo>/`, a subfolder, or localhost.
 
 
+## What's new in 2.22.0 — Settings for each machine
+
+- One job can hold several machines (TMC 4, TMC 2, Yizumi 9 …). **＋ Add another machine** is under the machine number. Tap a machine to see and change its own mold settings, settings log, robot steps, notes and setup photos. Mold and part photos, part information, drawings and instructions stay shared.
+- **Copy from TMC 4** fills a machine of the same make; copied numbers stay marked **not checked** until they are changed, ticked in Setup mode or confirmed, and the printed sheet says so. TMC and Yizumi can't be copied to each other.
+- **⇄ Compare** lines up two machines of the same make and shows what differs.
+- Scans go to the machine you have open. Crew entries go to the machine they were logged on; a machine the job doesn't have yet is offered as a new one in the crew inbox.
+- Printing, sharing and the PDF name use the machine you pick. 
+- **Setup photos** (clamps, nozzle tip, hoses, ejector rods, your own categories …) are a separate set for each machine: on the job, in the sections, on the checklist ("Missing for TMC 2") and in print. Those already on a job stay with its first machine. **Move to section** can move one to another machine or to **Every machine**. Removing a machine removes its set, with Undo.
+- The checklist, the job list, search and the machine filter know every machine. Removing a machine has Undo.
+- Data: the first machine stays in `machineType`, `press`, `machineSettings`, `settingsLog`; the others are in `job.mach`. Which machine is open is kept on the device and never shared, so two people can work on two machines of one job.
+
 ## What's new in 2.21.0 — Photos ready in Drive
 
 - The **Still needed** card shows how many photos for the part are already in DCT / Photos and DCT / Spec Photos but not on the job, and the job list shows it too. One check covers every job; the file names are kept on the device, so the count also shows without a signal. It refreshes by itself while Google is signed in, otherwise tap **Check Drive for photos**.

@@ -454,7 +454,7 @@ D.mapJob = function(id, raw){
   if(raw.partName) sheet.part_name=asStr(raw.partName); if(raw.customer) sheet.customer=asStr(raw.customer); if(raw.press) sheet.machine_no=asStr(raw.press);
   var pns=splitParts(f.part_no), mt=raw.machineType==="TMC" || raw.machineType==="Yizumi"? raw.machineType : ((D.db && D.db.ui && D.db.ui.mt || {})[id] || "");
   var photos=[];
-  asArr(raw.photos).forEach(function(p){ try{ if(p && p.id) photos.push({id:asStr(p.id), label:asStr(p.label||"Photo"),cat:asStr(p.cat),catLabel:asStr(p.catLabel)}); }catch(e){} });
+  asArr(raw.photos).forEach(function(p){ try{ if(p && p.id && (!p.mach || p.mach==="main" || p.mach==="all")) photos.push({id:asStr(p.id), label:asStr(p.label||"Photo"),cat:asStr(p.cat),catLabel:asStr(p.catLabel)}); }catch(e){} });
   var cats=[]; try{ cats=D.cleanCats(raw.photoCats); }catch(e){ console.warn("Crew log: job "+id+" categories", e); }
   return {id:id, status:"official", mainStatus:asStr(raw.status)||"active", toolNumber:asStr(raw.toolNumber), partName:asStr(raw.partName||f.description), description:asStr(f.description), partNumber:pns[0]||"", partNumbers:pns,
     customer:asStr(raw.customer), machineNumber:asStr(raw.press), machineType:mt, typeFromAllen:!!(raw.machineType==="TMC" || raw.machineType==="Yizumi"), createdBy:"allen", createdAt:tsMs(raw.createdAt),
