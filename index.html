@@ -1027,7 +1027,7 @@ body:has(#mpGrid) .toast{bottom:auto;top:calc(12px + env(safe-area-inset-top,0px
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.25.0";
+var APP_VERSION = "2.25.1";
 // v2.9.9: the same code also runs the crew viewer (./crew/), view-only. CREW is set by crew/index.html before this script runs.
 var CREW = window.TJL_CREW===true;
 var ASSET = (typeof window.__TJL_ASSET_BASE==="string")? window.__TJL_ASSET_BASE : "";   // "../" in the crew viewer
@@ -2633,7 +2633,7 @@ function msSheetRowsCheck(M){
 function msSheetRowsHtml(M){
   var pre=msBrandPrefix(M.brand);
   if(!pre || !M.rows.some(function(r){ return r.smart && r.id.indexOf(pre)===0 && (msHasVal(r) || msBadCells(r)); })) return "";
-  var c=M.sheetChecked, rr=M.rows.filter(function(r){ return r.smart && r.id.indexOf(pre)===0 && (msHasVal(r) || msBadCells(r)); }), dbl=rr.some(function(r){ return r.cells; }), nBad=rr.filter(msBadCells).length, nOk=rr.length-nBad, h='<div class="card" id="msSheetBox" style="margin:8px 0;padding:10px 12px">';
+  var c=M.sheetChecked, rr=M.rows.filter(function(r){ return r.smart && r.id.indexOf(pre)===0 && (msHasVal(r) || msBadCells(r)); }), dbl=rr.some(function(r){ return r.cells; }), nBad=rr.filter(msBadCells).length, nOk=rr.length-nBad, h=(M.brandSet? '<div class="card" id="msBrandSet" style="padding:10px 12px;margin:0 0 10px">These are <b>'+esc(M.brandSet)+'</b> screens. This job had no machine type, so saving sets it to <b>'+esc(M.brandSet)+'</b>.</div>' : '')+'<div class="card" id="msSheetBox" style="margin:8px 0;padding:10px 12px">';
   h+='<button class="btn primary block" data-act="msSheetRows" id="msSheetBtn">'+(dbl? '✓ Check all matching ('+nOk+')' : '✓ Check sheet rows')+'</button>';
   if(!c && dbl) h+='<p class="faint" style="margin:6px 0 0">Every number was read twice. <b>'+nOk+' row'+(nOk===1?'':'s')+' match</b>.'+(nBad? ' <b style="color:var(--danger)">'+nBad+' row'+(nBad===1?' has':'s have')+' a red number</b>: look at the small picture, then tap “It’s right” or type the right number.' : '')+'</p>';
   else if(!c) h+='<p class="faint" style="margin:6px 0 0">Checks every field from the '+esc(M.brand)+' sample information sheet that was read. Look the values over, then tap Apply.</p>';
@@ -4893,7 +4893,9 @@ function msScanImage(src, label, prog, smart, localOnly){
     // v2.9.2: AI reader (Settings → Screen reading) gets the photo first; a failure or "not a machine screen" → the phone reader below
     if(smart || localOnly || !isBlob || !aiReady()) return im;
     return aiReadScreen(im, prog).then(function(res){ if(res && !res.unknown){ screenRes=res; screenSeen=true; } return im; },
-      function(e){ console.warn("AI reader failed", e); showToast("AI reader not available ("+((e && e.message)||"error")+") — used the phone reader", {err:true, ms:8000}); return im; });
+      function(e){ console.warn("AI reader failed", e);
+        if(e && e.aiKind==="key"){ aiSetOn(false); showToast("The saved AI key no longer works, so the AI reader is now off. Your photos are read on this phone, free.", {ms:8000}); return im; }   // v2.25.1: say it once, don't try again for every photo
+        showToast("AI reader not available ("+((e && e.message)||"error")+") — used the phone reader", {err:true, ms:8000}); return im; });
   }).then(function(im){
     if(screenRes) return im;
     // v2.5.0: a photo of the press controller's screen (dark LCD, yellow boxes) is read box by box, not as a paper sheet
@@ -10051,6 +10053,9 @@ function finishScan(pages, summary, scanFiles){
   // each page/file is read as its own document (work instructions, BOM, item record…), then merged into one job
   var selectedBrand=msBrand(job,job.machineSettings);
   var smart=state.scanTarget && state.scanTarget.smart;
+  // v2.25.1: press screens scanned into a job with no machine type: the screens say which press it is, so its own sheet is used
+  var seen0=pages.map(function(p){ return p.ms && p.ms.screen && window.TJLMoldProfiles.brandOf(p.ms.screen.id); }).filter(Boolean), guess=!selectedBrand && seen0.length && seen0.every(function(b){ return b===seen0[0]; })? seen0[0] : "";
+  var mjob=guess? Object.assign({}, job, {machineType:guess}) : job;
   pages=pages.map(function(p){
     var detected=p.ms && p.ms.screen && window.TJLMoldProfiles.brandOf(p.ms.screen.id);
     if((detected && selectedBrand && detected!==selectedBrand) || (smart && !state.scanTarget.docs && !detected)){
@@ -10060,14 +10065,14 @@ function finishScan(pages, summary, scanFiles){
   });
   var unknownScreens = pages.filter(function(p){ return p.unknownScreen; }).map(function(p){ return p.label||"photo"; });
   var msPages = pages.filter(function(p){ return p.ms; }); pages = pages.filter(function(p){ return !p.ms && !p.unknownScreen; });
-  var msM = msPages.length? msReviewModel(msPages.map(function(p){ return p.ms; }), job) : null;
+  var msM = msPages.length? msReviewModel(msPages.map(function(p){ return p.ms; }), mjob) : null; if(msM && guess) msM.brandSet=guess;
   var docs = pages.map(function(p, pi){ var ls=p.lines.map(function(l){ return Object.assign({kind:p.kind}, l); }); var d=parseDoc(ls, job, 0.9, p.label || ("Page "+(pi+1))); d.raw=ls.map(function(l){ return l.text; }).join("\n"); return d; });
   var cnt={}; docs.forEach(function(d){ cnt[d.label]=(cnt[d.label]||0)+1; }); var seen={};
   docs.forEach(function(d, di){ if(cnt[d.label]>1){ seen[d.label]=(seen[d.label]||0)+1; d.label += " "+seen[d.label]; } });
   var parsed = mergeDocs(docs);
   var items = buildReview(job, parsed);
   if(msM){ var msHave={}; (msM.rows||[]).forEach(function(r){ if((r.vals||[]).some(function(v){ return String(v||"").trim(); })) msHave[r.id]=1; }); items = items.filter(function(it){ return !(it.msRow && msHave[it.msRow]); }); }   // v2.9.15: the Machine settings read from the photo wins over a sheet value for the same row
-  if(msM) items = msHeaderItems(job, msM).concat(msSectionItems(job, msM, items), items.filter(function(it){ return !(it.key && ["part_no","machine","date"].indexOf(it.key)>=0 && msM.header[{part_no:"partNumber",machine:"machine",date:"date"}[it.key]]); }));
+  if(msM) items = msHeaderItems(mjob, msM).concat(msSectionItems(mjob, msM, items), items.filter(function(it){ return !(it.key && ["part_no","machine","date"].indexOf(it.key)>=0 && msM.header[{part_no:"partNumber",machine:"machine",date:"date"}[it.key]]); }));
   var nConf = items.filter(function(i){ return i.conflict; }).length;
   var raw = docs.length>1 ? docs.map(function(d){ return "— "+d.label+" —\n"+d.raw; }).join("\n\n") : (docs[0]? docs[0].raw : "");
   window.__lastScan = {docs:docs.map(function(d){ return {label:d.label, kind:d.kind, raw:d.raw}; }), pages:pages.concat(msPages).map(function(p){ return {label:p.label||"", kind:p.kind, conf:p.conf, prep:p.prep||null, rot:p.rot||0, ms:!!p.ms}; }), ms:msPages.map(function(p){ return p.ms; })};
@@ -10107,6 +10112,7 @@ ACT.rvApply = function(){
   if(smart && !hasSelectedRow && !hasSelectedDoc){
     showToast("Check at least one row before applying.",{err:true}); return;
   }
+  if(m.ms && m.ms.brandSet && hasSelectedRow && !job.machineType) job.machineType=m.ms.brandSet;   // v2.25.1
   var n = applyReview(job, m.items) + msApplyReview(job, m.ms, m.items);
   var slRun = (m.ms && m.slSave!==false)? slLogReview(job, m.ms, !!m.slNew) : null, slTp=m.slThumbP; m.slThumbP=null;
   if(slTp){ if(slRun) slAttachThumbs(job.id, slRun.id, slTp); else slTp.then(function(ids){ ids.forEach(delPhoto); }); }
