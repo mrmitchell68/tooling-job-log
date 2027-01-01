@@ -40,6 +40,8 @@ jobs:
         run: node tools/check-machines.cjs
       - name: Scan a mold drawing
         run: node tools/check-drawing-scan.cjs
+      - name: Scan quality and traveler
+        run: node tools/check-scan-quality.cjs
       - name: Crew Log on a weak signal, offline entries, photo tidy (Firebase is replaced by a stand-in)
         run: node tools/check-crew-log.cjs
       - name: Spec Photos on a weak signal, upload resume (the Apps Script is replaced by a stand-in)

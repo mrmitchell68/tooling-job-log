@@ -20,6 +20,11 @@ tests/                 Playwright end-to-end tests (test.py, test_refsheet.py, t
 All URLs are relative, so it runs from any path: `https://<user>.github.io/<repo>/`, a subfolder, or localhost.
 
 
+## What's new in 2.24.0 — Darker, clearer scans and a shorter traveler
+- Scans: thin and grey print now comes out solid black on white paper (small decimal points included), and the dark edge of the table is removed. On phones that allow it, paper is taken as a full camera photo instead of a frame of the live picture.
+- Paper documents (Take photo of document, Guided scan → Paper sheet, new job from a photo) use the same screen as mold drawings: edges found, straightened, cleaned, corners by hand, several pages. The cleaned page is kept, goes to Drive, and is what the reader reads, so a wooden bench no longer confuses it.
+- Traveler: Material & process, Other specs and Carton / packaging are no longer separate boxes. Material grade and carton / packing are under Required for the job (list in two columns); clamp tonnage and other process values are at the top of Mold settings, which is now a numbered section before the drawings. Values that were under Other specs stay in the job but are not printed on the traveler. The print screen says so when a job has no mold settings.
+
 ## What's new in 2.23.0 — Scan a paper mold drawing
 
 - **📷 Scan drawing** in Mold drawings uses the same camera as the document scan. It finds the four corners of the sheet, straightens it and turns the paper white with dark lines (**Clean white**, or **As photographed**).

@@ -8,7 +8,7 @@
 
 /* ---------------- what can be scanned ---------------- */
 var TYPES = {
-  sheet:  { label:"Paper sheet", noun:"paper sheet", sub:"Process or operator sheet", icon:"📄", aspect:0.77,
+  sheet:  { still:true, label:"Paper sheet", noun:"paper sheet", sub:"Process or operator sheet", icon:"📄", aspect:0.77,
             frame:"Fit the whole page inside the frame, all four corners showing.",
             tips:["Lay the sheet flat on a dark table.","Stand straight over it so the edges look square.","Use room light — no flash, no shadow of your hand.","All four corners inside the frame."] },
   tmc:    { label:"TMC screen", noun:"TMC screen", sub:"Yellow boxes on a dark screen", icon:"🟨", aspect:1.25,
@@ -21,7 +21,7 @@ var TYPES = {
             frame:"Keep the blue screen inside the frame with the step card in view.",
             tips:["Keep the step card and its big step number in view.","Stand straight in front of the pendant.","Tilt away from lights so the glass doesn't shine.","One screen per photo — scroll to the next steps and shoot again."] },
   // not in ORDER: only the Job Log's Mold drawings open it (with lockType)
-  drawing:{ label:"Mold drawing", noun:"drawing", sub:"Paper print", icon:"📐", aspect:0,
+  drawing:{ still:true, label:"Mold drawing", noun:"drawing", sub:"Paper print", icon:"📐", aspect:0,
             frame:"Get the whole sheet in, all four corners showing.",
             tips:["Lay the drawing flat on something darker than the paper.","Stand over it. A little angle is fine, it gets straightened.","Turn the phone sideways for a wide drawing."] }
 };
@@ -373,9 +373,19 @@ function open(opts){
       // Snapshot before releasing the camera. A visibility change must not discard a frame already taken.
       var c;
       try{ c=drawTo(vid,2560); }catch(e){ shut.disabled=false; status.textContent="No photo captured. Tap the white button to try again."; return; }
-      stopCam(); S.mode="encoding";
-      var capture=++S.seq; S.encodeTok=capture;
-      var timeout=setTimeout(function(){ complete(null); },6000);
+      S.mode="encoding"; var capture=++S.seq, track=S.stream.getVideoTracks()[0], wantStill=T.still && window.ImageCapture && track && track.readyState==="live"; S.encodeTok=capture;
+      if(S.timer){ clearInterval(S.timer); S.timer=0; }
+      if(!wantStill) stopCam();
+      var timeout=setTimeout(function(){ complete(null); }, wantStill? 14000 : 6000);
+      // Paper: a real photo from the camera has far more detail than a frame of the live picture. Any trouble -> the frame is used.
+      function still(){
+        var cap=new window.ImageCapture(track), frame=c.width*c.height;
+        return Promise.race([new Promise(function(_, rej){ setTimeout(function(){ rej(new Error("slow")); }, 7000); }), Promise.resolve().then(function(){ return cap.getPhotoCapabilities(); }).catch(function(){ return {}; }).then(function(k){
+          var o={}, w=k.imageWidth, h=k.imageHeight; if((k.fillLightMode||[]).indexOf("off")>=0) o.fillLightMode="off";
+          if(w && h && w.max>0 && h.max>0){ var r=Math.min(1, 4096/Math.max(w.max, h.max)); o.imageWidth=Math.round(w.max*r); o.imageHeight=Math.round(h.max*r); }
+          return cap.takePhoto(o).catch(function(){ return cap.takePhoto(); }); })])
+        .then(function(b){ return loadBitmap(b).then(function(x){ var px=x.img.naturalWidth*x.img.naturalHeight; x.done(); if(px<frame*1.1) throw new Error("small"); return b; }); });
+      }
       function complete(blob){
         clearTimeout(timeout);
         if(S.encodeTok!==capture || S.mode!=="encoding" || !root.isConnected) return;
@@ -390,7 +400,8 @@ function open(opts){
         if(opts.singleCapture){ close(true); if(opts.onDone) opts.onDone([f],S.type); return; }
         S.focusWarn=true; add(f, "camera"); S.mode="review"; S.cur=S.items.length-1; showReview();
       }
-      try{ c.toBlob(complete, "image/jpeg", 0.93); }catch(e){ complete(null); }
+      function useFrame(){ stopCam(); try{ c.toBlob(complete, "image/jpeg", 0.95); }catch(e){ complete(null); } }
+      if(wantStill){ status.textContent="Hold still…"; still().then(function(b){ stopCam(); complete(b); }, useFrame); } else useFrame();
     };
   }
 
@@ -444,5 +455,5 @@ function open(opts){
   return { close:close, setType:function(t){ if(TYPES[t]){ S.type=t; showType(); } } };
 }
 
-window.TJLProScan = { open:open, analyze:analyze, TYPES:TYPES, ORDER:ORDER, thresholds:TH, version:"2.9.39" };
+window.TJLProScan = { open:open, analyze:analyze, TYPES:TYPES, ORDER:ORDER, thresholds:TH, version:"2.24.0" };
 })();
