@@ -995,6 +995,11 @@ body:has(#mpGrid) .toast{bottom:auto;top:calc(12px + env(safe-area-inset-top,0px
 .ms-smartinputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,72px),1fr));gap:8px;width:100%}
 .ms-smartinputs label,.ms-smartinputs .msv{width:100%;min-width:0}
 .ms-smartinputs label>span{font-size:12px;font-weight:700}
+.ms-smartinputs .mscrop{display:block;width:100%;max-width:190px;height:auto;border-radius:6px;background:#000;margin:0 0 4px}
+.msr .ins:has(.msc){display:block} .ms-smartinputs:has(.msc){grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}
+.mscok{display:block;width:100%;min-height:44px;margin-top:5px;border:1px solid var(--danger);border-radius:8px;background:var(--surface,#fff);color:var(--text,inherit);font:700 13px/1.1 inherit;font-family:inherit}
+.msc.bad .msv{border:2px solid var(--danger);background:var(--danger-dim)} .msc.bad .mscrop{outline:3px solid var(--danger)} .msc em{display:none} .msc.bad em{display:block;font:700 12px/1.2 var(--f,inherit);color:var(--danger);margin:0 0 3px}
+.newtag.ok{color:var(--ok,#1a7f37)}
 .ms-smartinputs textarea{grid-column:1/-1;width:100%}
 .ms-legacy{margin:12px 0}.ms-legacy>summary{cursor:pointer}
 </style>
@@ -1022,7 +1027,7 @@ body:has(#mpGrid) .toast{bottom:auto;top:calc(12px + env(safe-area-inset-top,0px
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.24.0";
+var APP_VERSION = "2.25.0";
 // v2.9.9: the same code also runs the crew viewer (./crew/), view-only. CREW is set by crew/index.html before this script runs.
 var CREW = window.TJL_CREW===true;
 var ASSET = (typeof window.__TJL_ASSET_BASE==="string")? window.__TJL_ASSET_BASE : "";   // "../" in the crew viewer
@@ -1802,7 +1807,7 @@ var MS_DEFS = [
   [["charge_delay","Delay time","dly"],["min_charge_press","Minimum pressure","minp"],["sb_press","Suck back pressure","sbP"],["sb_speed","Suck back speed","sbS"],["sb_pos","Suck back position","sbX"],["sb_timer","Suck back timer","sbTmr"]].forEach(([i,l,k])=>one(i,l,ch,k));
   group("tmc-temp","Temperature Settings");
   const zones=["H1","H2","H3","H4","H5","H6","Collar","Oil"];
-  one("temp_cold","Cold start protection time"); one("temp_cut","Heater cut-off temperature");
+  one("temp_cold","Cold start protection time","tmc-temp","tp:cold"); one("temp_cut","Heater cut-off temperature","tmc-temp","tp:cut");
   row("temp_set","Preset temperature",zones,"tmc-temp",zones.map(z=>"tp:"+z+".set"));
   row("temp_power","Power switch (Yes / No)",zones,null,null,true);
   row("temp_high","High alarm",zones,"tmc-temp",zones.map(z=>"tp:"+z+".high"));
@@ -1810,7 +1815,7 @@ var MS_DEFS = [
   group("tmc-inj","Injection and Cushion Monitor");
   series("inj_speed","Injection speed",7,ij,"spd",1,reversed(7));
   row("inj_pos","Injection position",["2 → 1","3 → 2","4 → 3","5 → 4","6 → 5","7 → 6"],ij,keys("pos",6,2),false,reversed(6));
-  row("inj_pressure","Injection pressure",["Left","Middle","Right"]);
+  row("inj_pressure","Injection pressure",["Left","Middle","Right"],ij,["ip3","ip2","ip1"]);
   row("cushion","Cushion",["Low limit","High limit",null],ij,["cushL","cushH","cushA"]);   // v2.11.2: the TMC sheet has Low / High only
   group("tmc-hold","Hold Pressure Stage"); one("hold_speed","Hold pressure speed",ij,"hspd");
   series("hold_press","Hold pressure",5,ij,"hP",1,reversed(5)); series("hold_timer","Hold timer",5,ij,"hT",1,reversed(5));
@@ -1820,7 +1825,7 @@ var MS_DEFS = [
   [1,2,3].forEach(n=>{
     group("tmc-core"+n,"Corepull "+n);
     [["Pressure","P"],["PT","X"],["Speed","S"],["Timer","T"]].forEach(([l,k])=>row("core"+n+k,l,["Out","In"],"tmc-core",["c"+n+"o"+k,"c"+n+"i"+k]));
-    if(n===1){ one("core1_pulse","Corepull 1 Pulse C"); one("core1_pressure","Core 1 Pressure"); }
+    if(n===1){ one("core1_pulse","Corepull 1 Pulse C","tmc-core","pulse"); one("core1_pressure","Core 1 Pressure"); }
   });
   group("tmc-clamp","Clamp & Ejector");
   [["Ejector pressure","ejP"],["Ejector speed","ejS"]].forEach(([l,k])=>row(k,l,["Left","1","2"],ej,keys(k,3)));
@@ -1897,6 +1902,9 @@ var MS_DEFS = [
         if(!text && !/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(v)) return null;
         return {v,c:q.c};
       });
+      // v2.25.0: numbers from the new TMC reader carry their own state and picture; a number it couldn't settle stays visible (red)
+      const info=keys.map((k,i)=>{ const q=k && names[i] && slots && slots[k]; if(!q || q.sure===undefined) return null; return {sure:q.sure||q.state==="blank",state:q.state,crop:q.crop||"",eight:!!q.eight}; });
+      if(info.some(x=>x && x.state!=="blank")){ const r={id,vals:cells.map(c=>c?c.v:""),conf:Math.min(1,...keys.map((k,i)=>info[i] && info[i].state!=="blank"? slots[k].c : 1)),state:"read",smart:true,cells:info}; return [r]; }
       if(!cells.some(Boolean)) return [];
       return [{id,vals:cells.map(c=>c?c.v:""),conf:Math.min(...cells.filter(Boolean).map(c=>c.c)),state:"read",smart:true}];
     });
@@ -2562,6 +2570,10 @@ function msReviewModel(results, job){
       var act=function(x){ return /^actual temperature/.test(x.ocr||""); };   // v2.8.3: a set point (TEMP. SETTING) beats a monitor actual reading
       if(val && exVal && act(ex)!==act(r)){ if(act(ex)) rows[r.id]=r; return; }
       if(ex.smart && r.smart){
+        if(ex.cells && r.cells){ var cm=ex.cells.map(function(a,i){ var b=r.cells[i]; if(!a || !b) return [a||b, a? ex.vals[i] : r.vals[i]]; if(a.state==="blank" && b.state!=="blank") return [b, r.vals[i]]; if(b.sure && !a.sure) return [b, r.vals[i]]; if(a.sure && !b.sure) return [a, ex.vals[i]];
+            return [(a.sure && ex.vals[i]!==r.vals[i])? Object.assign({},a,{sure:false}) : a, ex.vals[i]===r.vals[i]? ex.vals[i] : a.sure? "" : ex.vals[i]]; });
+          ex.vals.forEach(function(v,i){ var a=ex.cells[i], b=r.cells[i]; if(a && b && a.sure && b.sure && v && r.vals[i] && v!==r.vals[i]) (conflicts[r.id]||(conflicts[r.id]={}))[i]=true; });
+          rows[r.id]=Object.assign({},ex,{cells:cm.map(function(x){ return x[0]; }),vals:cm.map(function(x){ return x[1]; }),conf:cm.every(function(x){ return !x[0] || x[0].sure; })? Math.max(0.86,Math.min(ex.conf,r.conf)) : Math.min(ex.conf,r.conf)}); return; }
         var vals=ex.vals.map(function(v,i){
           if(v && r.vals[i] && v!==r.vals[i]){ (conflicts[r.id]||(conflicts[r.id]={}))[i]=true; return ""; }
           return conflicts[r.id] && conflicts[r.id][i]? "" : (v||r.vals[i]||"");
@@ -2582,7 +2594,7 @@ function msReviewModel(results, job){
     var prev = msRowText(cur.rows[p[0]], MS_P[p[0]]);
     list.push({id:p[0], label:MS_P[p[0]].label, sec:sec.title, staged:sec.staged, check:MS_P[p[0]].check, vals:r.vals.slice(), extra:r.extra||"", same:!!r.same, arrow:!!r.arrow,
       conf:has? r.conf : (r.state==="unread"? 0.2 : r.conf), state:r.state, crop:r.crop||"", typed:r.typed, prev:prev, ocr:r.ocr||"", mean:r.mean||"", sid:r.sid||"", stitle:r.stitle||"",
-      smart:!!r.smart, columns:MS_P[p[0]].columns, order:MS_P[p[0]].order, text:MS_P[p[0]].text, scanConflict:!!conflicts[p[0]],
+      smart:!!r.smart, cells:r.cells||null, columns:MS_P[p[0]].columns, order:MS_P[p[0]].order, text:MS_P[p[0]].text, scanConflict:!!conflicts[p[0]],
       selected: !r.smart && has && r.conf>=0.6});
     // the job already has a different value here: never pre-check — Allen decides
     var it=list[list.length-1], nowT=msRowText({vals:it.vals, extra:it.extra, same:it.same}, MS_P[p[0]]);
@@ -2604,13 +2616,14 @@ function msReviewModel(results, job){
 function msBrandPrefix(brand){ return brand==="TMC"? "tmc_" : brand==="Yizumi"? "yz_" : ""; }
 function msHasVal(r){ return (r.state==="read"||r.state==="text"||r.state==="check") && (r.vals||[]).some(function(v){ return String(v==null? "" : v).trim()!==""; }); }
 function msSheetRowsCheck(M){
-  var pre=msBrandPrefix(M && M.brand), c={on:0, differs:0, conflict:0, notes:false};
+  var pre=msBrandPrefix(M && M.brand), c={on:0, differs:0, conflict:0, red:0, notes:false};
   if(!pre) return null;
   M.rows.forEach(function(r){
     if(!r.smart || r.id.indexOf(pre)!==0) return;
     if(!msHasVal(r)){ r.selected=false; return; }
     if(r.differs){ r.selected=false; c.differs++; return; }
     if(r.scanConflict){ r.selected=false; c.conflict++; return; }
+    if(msBadCells(r)){ r.selected=false; c.red++; return; }   // v2.25.0
     r.selected=true; c.on++;
   });
   if(M.screenNotes && M.screenNotes.selected){ M.screenNotes.selected=false; c.notes=true; }   // values with no box on the sheet
@@ -2619,14 +2632,16 @@ function msSheetRowsCheck(M){
 }
 function msSheetRowsHtml(M){
   var pre=msBrandPrefix(M.brand);
-  if(!pre || !M.rows.some(function(r){ return r.smart && r.id.indexOf(pre)===0 && msHasVal(r); })) return "";
-  var c=M.sheetChecked, h='<div class="card" id="msSheetBox" style="margin:8px 0;padding:10px 12px">';
-  h+='<button class="btn primary block" data-act="msSheetRows" id="msSheetBtn">✓ Check sheet rows</button>';
-  if(!c) h+='<p class="faint" style="margin:6px 0 0">Checks every field from the '+esc(M.brand)+' sample information sheet that was read. Look the values over, then tap Apply.</p>';
+  if(!pre || !M.rows.some(function(r){ return r.smart && r.id.indexOf(pre)===0 && (msHasVal(r) || msBadCells(r)); })) return "";
+  var c=M.sheetChecked, rr=M.rows.filter(function(r){ return r.smart && r.id.indexOf(pre)===0 && (msHasVal(r) || msBadCells(r)); }), dbl=rr.some(function(r){ return r.cells; }), nBad=rr.filter(msBadCells).length, nOk=rr.length-nBad, h='<div class="card" id="msSheetBox" style="margin:8px 0;padding:10px 12px">';
+  h+='<button class="btn primary block" data-act="msSheetRows" id="msSheetBtn">'+(dbl? '✓ Check all matching ('+nOk+')' : '✓ Check sheet rows')+'</button>';
+  if(!c && dbl) h+='<p class="faint" style="margin:6px 0 0">Every number was read twice. <b>'+nOk+' row'+(nOk===1?'':'s')+' match</b>.'+(nBad? ' <b style="color:var(--danger)">'+nBad+' row'+(nBad===1?' has':'s have')+' a red number</b>: look at the small picture, then tap “It’s right” or type the right number.' : '')+'</p>';
+  else if(!c) h+='<p class="faint" style="margin:6px 0 0">Checks every field from the '+esc(M.brand)+' sample information sheet that was read. Look the values over, then tap Apply.</p>';
   else {
-    var bits=['<b>'+c.on+' sheet row'+(c.on===1?'':'s')+' checked.</b>'];
+    var bits=['<b>'+c.on+(dbl? ' matching' : ' sheet')+' row'+(c.on===1?'':'s')+' checked.</b>'];
     if(c.notes) bits.push('“Other screen values → Notes” unchecked.');
     if(c.differs) bits.push('<span style="color:var(--danger)">'+c.differs+' row'+(c.differs===1?'':'s')+' left for you: the job already has a different value.</span>');
+    if(c.red) bits.push('<span style="color:var(--danger)">'+c.red+' red row'+(c.red===1?'':'s')+' left for you: tap “It’s right” or fix the number, and the row checks itself.</span>');
     if(c.conflict) bits.push('<span style="color:var(--danger)">'+c.conflict+' row'+(c.conflict===1?'':'s')+' left for you: the photos disagree.</span>');
     h+='<p id="msSheetResult" style="margin:6px 0 0">'+bits.join(' ')+'</p>';
   }
@@ -2638,9 +2653,9 @@ function msReviewHtml(M){
   var lo=val.filter(function(i){ return !rows[i].selected; }).length;
   var h='<div class="rv-grp" id="msRvHd">'+(M.screen? 'Machine screen — '+esc(M.screen) : 'Machine settings sheet')+'</div>';
   if(M.reviewPhotos && M.reviewPhotos.length) h+='<details class="ms-legacy"><summary>Compare with the original screen photos</summary>'+M.reviewPhotos.map(function(p){return '<figure><img style="max-width:100%" src="'+p.src+'" alt="'+esc(p.title)+'"><figcaption>'+esc(p.title+" · "+p.label)+'</figcaption></figure>';}).join("")+'</details>';
-  if(M.kind==="screen") h+='<p class="faint" style="margin:6px 0" id="msRvScreen">'+M.found+' of '+M.total+' value boxes found on the screen photo · '+val.length+' setting'+(val.length===1?'':'s')+' read. Each row shows the boxes from your photo — fix any misread number, then check the row. Boxes hidden by glare or the cursor are red. <b>Unchecked rows are not saved.</b></p>';
+  if(M.kind==="screen") h+='<p class="faint" style="margin:6px 0" id="msRvScreen">'+M.found+' of '+M.total+' value boxes found on the screen photo · '+val.length+' setting'+(val.length===1?'':'s')+' read. Each number shows its piece of your photo. Red means the app isn’t sure (glare, blur or cut off). <b>Unchecked rows are not saved.</b></p>';
   else h+='<p class="faint" style="margin:6px 0">'+M.found+' of '+M.total+' printed rows found'+(M.rot? ' · photo was turned '+M.rot+'°' : '')+' · '+val.length+' row'+(val.length===1?'':'s')+' with handwriting. Each row shows the picture of that cell — fix any misread number, then check the row. <b>Unchecked rows are not saved.</b></p>';
-  if(rows.some(function(r){return r.smart;})) h+='<p class="rv-warn">Compare with the original photo and check each row you want to save. A blank scan value never clears an existing setting.</p>';
+  if(rows.some(function(r){return r.smart;})) h+='<p class="rv-warn">Only checked rows are saved. A blank scan value never clears an existing setting.</p>';
   else if(lo) h+='<p class="rv-warn" id="msRvWarn">⚠ '+lo+' row'+(lo>1?'s are':' is')+' unchecked and won’t be saved — hard to read (red) or different from what the job has. Type the right value'+(lo>1?'s':'')+' or check '+(lo>1?'them':'it')+' if correct.</p>';
   h+=msSheetRowsHtml(M);   // v2.11.2
   var last="";
@@ -2664,13 +2679,17 @@ function msReviewHtml(M){
   }
   return h;
 }
+// v2.25.0: numbers in a row that the two readers did not agree on (and nobody has corrected yet)
+function msBadCells(r){ return (r.cells||[]).filter(function(c){ return c && !c.sure && !c.fixed; }).length; }
+function msOpenRows(M){ return (M.rows||[]).filter(function(r){ return !r.selected && msHasVal(r); }).length; }
 function msReviewRowHtml(r, i){
-  var cls=msConfCls(r.conf), tag = r.state==="na"? '<span class="newtag">n/a (crossed out)</span>' : r.state==="blank"? '<span class="newtag">blank</span>' : r.state==="unread"? '<span class="newtag">couldn’t read</span>' : '';
+  var cls=r.cells? (msBadCells(r)? "lo" : "hi") : msConfCls(r.conf), tag = r.state==="na"? '<span class="newtag">n/a (crossed out)</span>' : r.state==="blank"? '<span class="newtag">blank</span>' : r.state==="unread"? '<span class="newtag">couldn’t read</span>' : '';
   if(r.same) tag+=' <span class="newtag">same for all (arrow)</span>'; else if(r.arrow) tag+=' <span class="newtag">arrow</span>';
   if(r.differs) tag+=' <span class="newtag">differs from the job</span>';
   if(r.scanConflict) tag+=' <span class="newtag">photos disagree: verify and enter the missing value</span>';
+  if(r.cells) tag+= msBadCells(r)? '' : ' <span class="newtag ok">both reads match</span>';
   var h='<div class="msr '+cls+(r.selected?'':' off')+'" data-msrrow="'+i+'" data-p="'+esc(r.id)+'"><input type="checkbox" data-msrchk="'+i+'"'+(r.selected?' checked':'')+' aria-label="Save '+esc(r.label)+'"><div class="b">';
-  h+='<div class="k">'+esc(r.label)+' '+((r.state==="read"||r.state==="text"||r.state==="check")? '<span class="conf '+cls+'">'+Math.round(r.conf*100)+'%</span>' : '')+tag+'</div>';
+  h+='<div class="k">'+esc(r.label)+' '+((r.state==="read"||r.state==="text"||r.state==="check")&& !r.cells? '<span class="conf '+cls+'">'+Math.round(r.conf*100)+'%</span>' : '')+tag+'</div>';
   if(r.mean) h+='<div class="faint" style="margin:2px 0 4px">'+esc(r.mean)+'</div>';   // v2.8.7: where this box is on the machine screen and what it means
   if(r.crop) h+='<img class="crop" src="'+r.crop+'" alt="'+esc(r.label)+' on the sheet">';
   h+='<div class="ins">';
@@ -2679,7 +2698,8 @@ function msReviewRowHtml(r, i){
     h+='<div class="ms-smartinputs">';
     msColumnIndices(r).forEach(function(k){
       var label=r.columns[k];
-      h+='<label>'+(r.columns.length>1?'<span>'+esc(label)+'</span>':'')+'<input class="msv" data-msrv="'+i+'" data-msri="'+k+'" value="'+esc(r.vals[k]||"")+'" inputmode="'+(r.text?'text':'decimal')+'" placeholder="—" aria-label="'+esc(r.label+' '+label)+'"></label>';
+      var cl=r.cells && r.cells[k], bad=cl && !cl.sure && !cl.fixed;   // v2.25.0
+      h+='<label'+(cl? ' class="msc'+(bad?' bad':'')+'"' : '')+'>'+(r.columns.length>1?'<span>'+esc(label)+'</span>':'')+(cl && cl.crop? '<img class="mscrop" src="'+cl.crop+'" alt="'+esc(r.label+' '+label)+' on the screen">' : '')+(bad? '<em>'+(cl.state==="cut"? 'off the edge' : cl.eight? '8 or 0?' : 'check this')+'</em>' : '')+'<input class="msv" data-msrv="'+i+'" data-msri="'+k+'" value="'+esc(r.vals[k]||"")+'" inputmode="'+(r.text?'text':'decimal')+'" placeholder="—" aria-label="'+esc(r.label+' '+label)+'">'+(bad && String(r.vals[k]||"").trim()? '<button type="button" class="mscok" data-act="msCellOk" data-i="'+i+'" data-k="'+k+'" aria-label="'+esc(r.label+' '+label+' '+r.vals[k])+' is right">✓ It’s right</button>' : '')+'</label>';
     });
     h+='</div>';
   }
@@ -2697,7 +2717,9 @@ function msReviewInput(t){
   if(t.hasAttribute("data-msrv")){
     var r=M.rows[+t.getAttribute("data-msrv")], k=t.getAttribute("data-msri"); if(!r) return true;
     if(k==="x") r.extra=t.value; else { k=+k; r.vals[k]=t.value; if(r.same && k===0){ r.vals[1]=r.vals[2]=t.value; var el=t.closest(".msr"); if(el) el.querySelectorAll('input[data-msri="1"],input[data-msri="2"]').forEach(function(x){ x.value=t.value; }); } else if(r.same && k>0 && t.value!==r.vals[0]) r.same=false; }
-    r.edited=true; if(!r.smart) msReviewSel(r, t, true); return true;
+    r.edited=true; if(r.cells && k!=="x" && r.cells[+k]){ r.cells[+k].fixed=!!String(t.value).trim(); var lb=t.closest("label"), left=msBadCells(r); if(lb) lb.classList.toggle("bad", !r.cells[+k].fixed && !r.cells[+k].sure);
+      if(!left){ var re=t.closest(".msr"); if(re) re.classList.remove("lo"); msReviewSel(r, t, true); } return true; }
+    if(!r.smart) msReviewSel(r, t, true); return true;
   }
   if(t.hasAttribute("data-msrnotesv")){ M.screenNotes.value=t.value; M.screenNotes.selected=!!t.value.trim(); var nb=document.querySelector('[data-msrnotes]'); if(nb) nb.checked=M.screenNotes.selected; var ne=$("msrNotes"); if(ne) ne.classList.toggle("off", !M.screenNotes.selected); return true; }
   if(t.hasAttribute("data-msrcorev")){ M.corePull.value=t.value; M.corePull.edited=true; M.corePull.selected=!!t.value.trim(); var cb=document.querySelector('[data-msrcore]'); if(cb) cb.checked=M.corePull.selected; var ce=$("msrCore"); if(ce) ce.classList.toggle("off", !M.corePull.selected); return true; }
@@ -3663,6 +3685,49 @@ function mscrRead(src, onProg){
     return out;
   });
 }
+/* ---- v2.25.0: TMC reader that lays the photo over a map of each screen (vendor/tmcread.js) ----
+   Same result shape as mscrRead; every slot also carries sure (both readers agree) and a small picture of the number. */
+var tmcP=null;
+function tmcLoad(){ if(tmcP) return tmcP;
+  tmcP=Promise.all([new Promise(function(res, rej){ if(window.TMCRead) return res(); var sc=document.createElement("script"); sc.src=ASSET+"vendor/tmcread.js?v="+APP_VERSION; sc.onload=function(){ window.TMCRead? res() : rej(new Error("screen reader didn't load")); }; sc.onerror=function(){ rej(new Error("screen reader didn't load")); }; document.head.appendChild(sc); }),
+    fetch(ASSET+"vendor/tmc-screens.json?v="+APP_VERSION).then(function(r){ if(!r.ok) throw new Error("screen maps "+r.status); return r.json(); })]).then(function(a){ return window.TMCRead.unpack(a[1]); });
+  tmcP.catch(function(){ tmcP=null; }); return tmcP; }
+var TMC_TITLE={"tmc-monitor":"TMC 250E · Machine monitor screen","tmc-temp":"TMC 250E · Temperature setting screen"}, TMC_Z=["H1","H2","H3","H4","H5","H6","Collar","Oil"], TMC_ZID=["nozzle","zone1","zone2","zone3","zone4","zone5","collar","oil_temp"];
+var TMC_SURE=0.6;   // below this either network was unsure. A number with an 8 always asks for a look: a blurry 0 can pass for an 8
+function tmcPause(){ return new Promise(function(r){ setTimeout(r, 0); }); }
+function tmcRead(src, onProg){
+  var T, K, w0=src.naturalWidth||src.width, h0=src.naturalHeight||src.height, f=Math.min(1, 1800/Math.min(w0,h0), 2400/Math.max(w0,h0)), w=Math.round(w0*f), h=Math.round(h0*f), c=mkCanvas(w,h), g=c.getContext("2d",{willReadFrequently:true});
+  g.drawImage(src,0,0,w,h);
+  if(onProg) onProg("Finding the press screen in the photo…", 5);
+  return tmcLoad().then(function(k){ K=k; T=window.TMCRead; return tmcPause(); }).then(function(){
+    var px=g.getImageData(0,0,w,h).data, b=T.find(px, w, h, K), out={kind:"screen", rows:[], header:{}, notesList:[], tmc:true};
+    if(!b || !b.id || b.fit<0.6){ out.unknown=true; out.fit=b? b.fit : 0; c.width=c.height=0; return out; }
+    if(onProg) onProg("Reading every number twice…", 45);
+    return tmcPause().then(function(){
+      var S=T.slots(K, b.id, T.flatten(b.raw, w, h, b.H)), at=K.screens[b.id].at, id=b.id, def=MSCR_DEFS.filter(function(d){ return d.id===id; })[0], title=def? def.title : TMC_TITLE[id];
+      out.fit=+b.fit.toFixed(3); out.slots={}; var n=0, tot=0, sure=0;
+      function pic(k){ var a=at[k], z=2.2, x0=a[1]*16-14, y0=a[0]*32-9, W=Math.round((a[2]*16+32)*z), H=Math.round(44*z), o=mkCanvas(W,H), q=o.getContext("2d"), D=q.createImageData(W,H), d=D.data;
+        for(var y=0;y<H;y++) for(var x=0;x<W;x++){ var p=T.at(b.H, x0+x/z, y0+y/z), i=(y*W+x)*4, X=Math.floor(p[0]), Y=Math.floor(p[1]); d[i+3]=255; if(X<0||Y<0||X>=w-1||Y>=h-1) continue; var u=p[0]-X, v=p[1]-Y, j=(Y*w+X)*4; for(var e=0;e<3;e++) d[i+e]=(px[j+e]*(1-u)+px[j+4+e]*u)*(1-v)+(px[j+w*4+e]*(1-u)+px[j+w*4+4+e]*u)*v; }
+        q.putImageData(D,0,0); return o.toDataURL("image/jpeg",0.8); }
+      Object.keys(S).forEach(function(k){ var s=S[k], ok=s.same && !s.cut && !s.gap && !s.blank && s.v && s.c>=TMC_SURE && s.v.indexOf("8")<0;
+        out.slots[k]={v:s.v, c:ok? Math.max(0.86, s.c) : Math.min(0.45, Math.max(0.2, s.c)), sure:!!ok, eight:s.v.indexOf("8")>=0 && s.same && s.c>=TMC_SURE, state:s.cut? "cut" : s.blank? "blank" : s.v? "read" : "unread", found:true, raw:s.a+"|"+s.b}; });
+      var hid={cycle:1,shots:1};
+      Object.keys(out.slots).forEach(function(k){ var s=out.slots[k]; if(hid[k] || /^act:|\.act$|^ht|^st|^psi$|^spd$/.test(k)) return; tot++; if(s.state==="read") n++; if(s.sure) sure++; if(s.state!=="blank") s.crop=pic(k); });
+      out.screen={id:id, title:title, kw:1, found:n, total:tot, fit:out.fit}; out.found=n; out.total=tot; out.sureN=sure;
+      function row(rid, ks){ var P=MS_P[rid]; if(!P) return; var ss=ks.map(function(k){ return out.slots[k]; }); if(!ss.some(Boolean)) return; var vals=ss.map(function(s){ return s && s.state==="read"? s.v : ""; }), any=vals.some(Boolean);
+        out.rows.push({id:rid, vals:P.staged? vals.concat(["","",""]).slice(0,3) : [vals[0]], extra:"", same:false, crop:(ss.filter(function(s){ return s && s.crop; })[0]||{}).crop||"", typed:true, ocr:vals.join(" | "), state:any? "read" : ss.every(function(s){ return s && s.state==="blank"; })? "blank" : "unread",
+          conf:+Math.min.apply(null, ss.map(function(s){ return s? (s.state==="blank"? 0.7 : s.c) : 0.2; })).toFixed(2), screen:true, mean:mscrMeanOf(id, rid)}); }
+      function note(label, ks){ var ss=ks.map(function(k){ return out.slots[k]; }); if(ss.some(function(s){ return s && s.v; })) out.notesList.push({label:label, text:ss.map(function(s){ return s && s.v? s.v : "?"; }).join(" / "), conf:Math.min.apply(null, ss.map(function(s){ return s? s.c : 0.2; }))}); }
+      if(def){ Object.keys(def.fields).forEach(function(rid){ row(rid, def.fields[rid]); }); (def.notes||[]).forEach(function(q){ note(q[0], q[1].filter(function(k){ return out.slots[k]; })); });
+        (def.texts||[]).forEach(function(t){ if(t[1]) row(t[1], [t[0]]); note(t[2], [t[0]]); }); }
+      else if(id==="tmc-monitor") MSCR_MON.forEach(function(d){ var k="mon:"+d[2]; if(!out.slots[k]) return; if(d[1]) row(d[1], [k]); note(d[2], [k]); });
+      else if(id==="tmc-temp"){ TMC_Z.forEach(function(z, i){ row(TMC_ZID[i], ["tp:"+z+".set"]); }); [["Preset temp","set"],["Status temp (actual)","act"],["High alarm (+)","high"],["Low alarm (−)","low"]].forEach(function(q){ note(q[0]+" H1–H6, collar, oil", TMC_Z.map(function(z){ return "tp:"+z+"."+q[1]; })); }); }
+      out.status={}; ["cycle","shots"].forEach(function(k){ var s=out.slots[k]; if(s){ out.status[k]={v:s.v, c:s.c}; delete out.slots[k]; if(s.sure) out.notesList.push({label:k==="cycle"? "Cycle time (screen)" : "Shot count", text:s.v, conf:s.c}); } });
+      out.notes=out.notesList.length? title+": "+out.notesList.map(function(q){ return q.label+" "+q.text; }).join("; ") : ""; out.noteConf=out.notesList.length? Math.min.apply(null, out.notesList.map(function(q){ return q.conf; })) : 0;
+      out.lines=[{text:title, conf:0.6}]; c.width=c.height=0; return out; }); });
+}
+// the new reader first; a screen it can't place (or a file that didn't load) goes to the older box reader
+function mscrReadBest(src, onProg){ return tmcRead(src, onProg).catch(function(e){ console.warn("tmc reader", e); return {unknown:true}; }).then(function(r){ return r.unknown? mscrRead(src, onProg) : r; }); }
 /* ---------- v2.6.0: Yizumi-HPM screen reader (light-grey Windows-style HMI, dark text in white boxes) ---------- */
 // Allen's Machine 3, Yizumi-HPM UN540 A5-N. One Tesseract pass over the whole photo gives words + positions; the screen is
 // picked by the highlighted (green) tab and the panel titles; values are read by panel → column header × row (grids) or
@@ -4840,7 +4905,7 @@ function msScanImage(src, label, prog, smart, localOnly){
       if(prog) prog("Machine screen photo (Yizumi) — reading it…");
       return yzReadBest(yim, function(t, pc){ if(prog) prog(t, pc); }).then(function(res){ if(!res.unknown) screenRes=res; return im; }, function(e){ console.warn("yizumi read failed", e); return im; }); }
     if(prog) prog("Machine screen photo — finding the value boxes…");
-    return mscrRead(im, function(t, pc){ if(prog) prog(t, pc); }).then(function(res){ if(!res.unknown){ screenRes=res; } return im; }, function(e){ console.warn("screen read failed", e); return im; });
+    return mscrReadBest(im, function(t, pc){ if(prog) prog(t, pc); }).then(function(res){ if(!res.unknown){ screenRes=res; } return im; }, function(e){ console.warn("screen read failed", e); return im; });
   }).then(function(im){
     if(screenRes || smart) return null;
     if(prog) prog("Checking which way up the page is…");
@@ -6803,7 +6868,7 @@ function renderModal(){
     var items=m.items||[], main=[], loose=[];
     items.forEach(function(r, i){ (r.loose? loose : main).push(i); });
     h = '<h3>Review scanned values</h3><p class="sub">'+esc(m.summary||"")+'</p>';
-    if((m.unknownScreens||[]).length) h += '<div class="rv-warn" id="rvUnknownScreen" style="font-size:15px">⚠ <b>Machine screen not recognized yet</b> ('+m.unknownScreens.map(esc).join(", ")+'). The app can read these screens so far: TMC 250E Clamp &amp; Ejector, Carriage / Screw charge, Injection &amp; cushion, Corepull, and the Yizumi screens. Nothing from '+(m.unknownScreens.length>1? 'these photos' : 'this photo')+' was filled in. Send the photo to Spec. Bot so it can learn this screen.</div>';
+    if((m.unknownScreens||[]).length) h += '<div class="rv-warn" id="rvUnknownScreen" style="font-size:15px">⚠ <b>Couldn’t read '+(m.unknownScreens.length>1? 'these photos' : 'this photo')+'</b> ('+m.unknownScreens.map(esc).join(", ")+'). Nothing from '+(m.unknownScreens.length>1? 'them' : 'it')+' was filled in. Take it again: whole screen in the picture, close up, phone held still, and step to the side if you see your reflection.<br><span style="font-size:13px">Screens it reads: TMC Machine Monitor, Clamp &amp; Ejector, Screw &amp; Carriage, Injection &amp; Cushion, Corepull, Temperature, and the Yizumi screens.</span></div>';
     if(rvNothing(m)) h += '<div class="rv-warn" id="rvNothing" style="font-size:15px">⚠ <b>No values were found</b> on '+(((m.docs||[]).length>1)? 'these photos' : 'this photo')+', so nothing will be saved. Try a straight-on photo with the whole screen or sheet in the frame, no glare, or use Paste text.</div>';
     if(m.ms && ((m.ms.rows||[]).length || !m.ms.robot)) h += msReviewHtml(m.ms);
     h += rbReviewHtml(m);
@@ -6828,7 +6893,7 @@ function renderModal(){
     if(m.raw) h += '<details><summary class="linkbtn" style="display:flex;align-items:center">Show scanned text</summary><pre class="raw">'+esc(m.raw)+'</pre></details>';
     h += datalists();
     if((m.scanFiles||[]).length) h += phoneBoxHtml(m.scanFiles) + driveBoxHtml();
-    h += '<div class="actions"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn primary" data-act="rvApply">'+(state.scanTarget && state.scanTarget.newJob? 'Create job' : 'Apply selected')+'</button></div>';
+    h += rvLeaveHtml(m)+'<div class="actions"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn primary" data-act="rvApply">'+(state.scanTarget && state.scanTarget.newJob? 'Create job' : 'Apply selected')+'</button></div>';
   } else if(m.type==="addField"){
     h = '<h3>Add field</h3><div class="field"><label class="fl" for="nfLabel">Label</label><input class="inp" id="nfLabel" placeholder="e.g. Cushion, Clamp tonnage, Ejector stroke"></div>'+
       '<div class="hdr-grid"><div><label class="fl" for="nfVal">Value</label><input class="inp" id="nfVal" placeholder="optional"></div><div><label class="fl" for="nfUnit">Unit</label><input class="inp" id="nfUnit" list="unitList" placeholder="psi, °F, s…"></div></div>'+datalists()+
@@ -8123,7 +8188,7 @@ function msChooseProfile(t){
   if(brand) o.ms.profile=brand; else delete o.ms.profile;
   o.saveNow(); msRerenderKeep(); return true;
 }
-ACT.msSheetRows = function(){ var M=state.modal && state.modal.ms; if(!M) return; var c=msSheetRowsCheck(M); rvRerender(); if(c) showToast(c.on+' sheet row'+(c.on===1?'':'s')+' checked'); };   // v2.11.2
+ACT.msSheetRows = function(){ var M=state.modal && state.modal.ms; if(!M) return; var c=msSheetRowsCheck(M); rvRerender(); if(c) showToast(c.on+' row'+(c.on===1?'':'s')+' checked'); };   // v2.11.2
 ACT.msrSame = function(t){ var M=state.modal && state.modal.ms, r=M && M.rows[+t.getAttribute("data-i")]; if(!r) return;
   if(!r.same){ var v=r.vals.map(function(x){ return String(x||"").trim(); }).filter(Boolean)[0]||""; r.vals=[v,v,v]; r.same=true; } else r.same=false;
   r.edited=true; r.selected=true; rvRerender(); };
@@ -8401,7 +8466,17 @@ function pushRefreshSoon(){
 if("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", function(e){
   var m=e && e.data; if(m && m.type==="tjl-open" && typeof m.hash==="string" && /^#\/[A-Za-z0-9\/_-]*$/.test(m.hash)) location.hash=m.hash;   // a tapped alert asks the open app to go to its page
 });
-ACT.closeModal = closeModal;
+ACT.closeModal = function(){ if(rvAskLeave()) return; closeModal(); };
+// v2.25.0: numbers were read but nothing is checked → say so before they are lost
+function rvAskLeave(){ var m=state.modal; if(!m || m.type!=="review" || m.leaveOk || !m.ms || m.ms.rows.some(function(r){ return r.selected; }) || (m.items||[]).some(function(i){ return i.selected; }) || !msOpenRows(m.ms)) return false;
+  m.askLeave=true; rvRerender(); var b=$("rvLeave"); if(b) b.scrollIntoView({block:"center"}); return true; }
+function rvLeaveHtml(m){ if(!m.askLeave || !m.ms) return ""; var n=msOpenRows(m.ms), pre=msBrandPrefix(m.ms.brand);
+  return '<div class="card" id="rvLeave" style="border:2px solid var(--danger);padding:12px;margin:10px 0"><b>Nothing is checked, so nothing will be saved.</b><p style="margin:6px 0 10px">'+n+' row'+(n===1?' was':'s were')+' read from your photos.</p>'+
+    (pre? '<button class="btn primary block" data-act="rvLeaveCheck">✓ Check all matching</button>' : '')+'<button class="btn ghost block" style="margin-top:8px" data-act="rvLeaveStay">Keep looking</button><button class="btn ghost block" style="margin-top:8px;color:var(--danger)" data-act="rvLeaveGo">Leave without saving</button></div>'; }
+ACT.rvLeaveCheck=function(){ var m=state.modal; if(!m||!m.ms) return; m.askLeave=false; var c=msSheetRowsCheck(m.ms); rvRerender(); if(c) showToast(c.on+" row"+(c.on===1?"":"s")+" checked. Tap Apply selected to save."); };
+ACT.msCellOk=function(t){ var M=state.modal && state.modal.ms, r=M && M.rows[+t.getAttribute("data-i")], c=r && r.cells[+t.getAttribute("data-k")]; if(!c) return; c.fixed=true; if(!msBadCells(r) && !r.differs && !r.scanConflict) r.selected=true; rvRerender(); };
+ACT.rvLeaveStay=function(){ var m=state.modal; if(!m) return; m.askLeave=false; rvRerender(); };
+ACT.rvLeaveGo=function(){ var m=state.modal; if(m) m.leaveOk=true; closeModal(); };
 ACT.confirmOk = function(){ var m=state.modal; closeModal(); if(m && m.onOk) m.onOk(); };
 ACT.setStatus = function(t){ var j=curJob(); j.status=t.getAttribute("data-v"); touch(j); saveJobs(); render(); };
 ACT.setMType = function(t){ var j=curJob(), nv=machTypeOf(t.getAttribute("data-t")); if(!j || !nv || j.machineType===nv) return; if(j.machineType) recordChange(j,"Machine type",j.machineType,nv,""); j.machineType=nv; touch(j); saveJobs(); render(); };
@@ -10028,6 +10103,7 @@ ACT.rvApply = function(){
   var hasSelectedRow=m.ms && m.ms.rows.some(function(r){ return r.selected && r.vals.some(function(v){return String(v||"").trim();}); });
   var hasSelectedDoc=state.scanTarget && state.scanTarget.docs && ((m.items||[]).some(function(i){return i.selected;}) ||
     (m.ms && ((m.ms.corePull && m.ms.corePull.selected) || (m.ms.screenNotes && m.ms.screenNotes.selected))));
+  if(!isNew && !hasSelectedRow && rvAskLeave()) return;   // v2.25.0
   if(smart && !hasSelectedRow && !hasSelectedDoc){
     showToast("Check at least one row before applying.",{err:true}); return;
   }
@@ -13282,14 +13358,14 @@ ACT.ciRejChip = function(t){ var x=$("ciRejWhy"); if(x) x.value=t.textContent; }
 ACT.ciFbRetry = function(t){ var it=CI.items[+t.getAttribute("data-i")]; if(it && it.fbDec) ciFbWrite(it, it.fbDec); };
 
 document.addEventListener("click", function(e){
-  if(e.target.id==="scrim"){ closeModal(); return; }
+  if(e.target.id==="scrim"){ ACT.closeModal(); return; }
   var t = e.target.closest("[data-act]"); if(!t) return;
   var a = t.getAttribute("data-act"); if(!ACT[a]) return;
   if(t.tagName!=="INPUT") e.preventDefault();
   ACT[a](t, e);
 });
 document.addEventListener("keydown", function(e){
-  if(e.key==="Escape" && state.modal){ closeModal(); return; }
+  if(e.key==="Escape" && state.modal){ ACT.closeModal(); return; }
   if(e.key==="Escape" && CE){ ACT.ceCancel(); return; }
   var t=e.target;
   if(e.key==="Enter" && t.classList && t.classList.contains("inscard")){ ACT.insOpen(t); return; }
@@ -14944,7 +15020,7 @@ function crewInit(){
 
 window.__tessW=function(){ return tessWorker(); }; window.__yzPrep=function(i){ return yzPrep(i); };
 window.__tjlState=function(){ return state; };
-window.__tjl = {ds:function(){ return DS; }, dsx:{doc:dsDoc, find:dsFind, warp:dsWarp, clean:dsClean}, mm:{all:machAll, view:machView, pick:machPick, add:machNew, unchecked:machUnchecked, crew:machForCrew, plan:ciPlan, apply:ciApply, print:msPrintData, printJob:printJob, cur:curJob, thumbs:slThumbIds}, need:{of:needOf}, dx:{ready:dxReady, get:function(){ return DX; }, set:function(v){ DX=Object.assign({at:0,folders:[],files:[],labels:{},have:{}}, v); dxMemo={}; }, hash:dxHash, same:dxSame}, ins:{all:insAll, pdf:insPdfBuild, backup:function(){ return buildBackup(state.jobs, true); }, merge:mergeBackup, ref:photoReferenced, blobIds:abkBlobIds}, msTest:{reviewModel:msReviewModel, sheetCheck:msSheetRowsCheck, open:function(M){ openModal({type:"review", ms:M, items:[], docs:[], summary:""}); }}, crew:{st:function(){ return crew.st; }, state:function(){ return crew; }, sync:function(f){ return crewSync(f); }, payload:function(j){ return crewPayload(j); }, fb:function(){ return FB; }, readJob:crewReadJob, placeholder:crewPlaceholderJob}, state:state, normalizeJob:normalizeJob, newJob:newJob, pfield:function(j,k){ return pfield(j,k); }, secByRole:function(j,r){ return secByRole(j,r); }, saveJobs:function(){ saveJobs(); }, render:function(){ render(); }, googleClientId:GOOGLE_CLIENT_ID, ms:{screenRead:function(i,p){return mscrRead(i,p);}, reviewModel:function(r,j){ return msReviewModel(r,j); }, sectionItems:function(j,M,it){ return msSectionItems(j,M,it); }, newJob:function(o){ return newJob(o); }, bestField:function(j,k){ return bestField(j,k); }, reviewHtml:function(M){ return msReviewHtml(M); }, screenLooks:function(i){return mscrLooksLikeScreen(i);}, boxes:function(i){ var m=mscrMask(mscrLocate(i),MSCR_W); return {img:m.c.toDataURL('image/jpeg',0.85),W:m.W,H:m.H,yellow:m.yellow,dark:m.dark,boxes:mscrBoxes(m).map(function(b){return [Math.round(b.cx),Math.round(b.cy),Math.round(b.w),Math.round(b.h)];})}; }, yzRead:function(i,p){return yzRead(i,p);}, aiToResult:function(o){return aiToResult(o,null);}, aiSystem:function(){return aiSystem();}, aiSchema:function(){return aiSchema();}, aiReady:function(){return aiReady();}, yzReadPP:function(i,p){return yzReadPP(i,p);}, yzReadBest:function(i,p){return yzReadBest(i,p);}, yzMerge:function(a,b){return yzMerge(a,b);}, ppOcr:function(c){return ppOcr(c);}, yzLooks:function(i){return yzLooksLikeScreen(i);}, yzRectify:function(i){return yzRectify(i);}, yzPrep:function(i){return yzPrep(i);}, tess:function(){return tessWorker();}, yzDefs:YZ_DEFS, rbGeo:function(i){ return rbReadGeo(i); }, rbParse:function(l){ return rbParseLines(l); }, scan:msScanImage, extract:msExtract, orient:orientForOcr, normalize:msNormalize, defs:MS_DEFS, rowText:msRowText, isForm:msIsForm}, phone:{storeAlbumHandle:storeAlbumHandle, albumName:albumName, readPhoneSaved:readPhoneSaved},
+window.__tjl = {ds:function(){ return DS; }, scr:{read:mscrReadBest, old:mscrRead, tmc:tmcRead, load:tmcLoad, font:mscrFont}, dsx:{doc:dsDoc, find:dsFind, warp:dsWarp, clean:dsClean}, mm:{all:machAll, view:machView, pick:machPick, add:machNew, unchecked:machUnchecked, crew:machForCrew, plan:ciPlan, apply:ciApply, print:msPrintData, printJob:printJob, cur:curJob, thumbs:slThumbIds}, need:{of:needOf}, dx:{ready:dxReady, get:function(){ return DX; }, set:function(v){ DX=Object.assign({at:0,folders:[],files:[],labels:{},have:{}}, v); dxMemo={}; }, hash:dxHash, same:dxSame}, ins:{all:insAll, pdf:insPdfBuild, backup:function(){ return buildBackup(state.jobs, true); }, merge:mergeBackup, ref:photoReferenced, blobIds:abkBlobIds}, msTest:{reviewModel:msReviewModel, sheetCheck:msSheetRowsCheck, open:function(M){ openModal({type:"review", ms:M, items:[], docs:[], summary:""}); }}, crew:{st:function(){ return crew.st; }, state:function(){ return crew; }, sync:function(f){ return crewSync(f); }, payload:function(j){ return crewPayload(j); }, fb:function(){ return FB; }, readJob:crewReadJob, placeholder:crewPlaceholderJob}, state:state, normalizeJob:normalizeJob, newJob:newJob, pfield:function(j,k){ return pfield(j,k); }, secByRole:function(j,r){ return secByRole(j,r); }, saveJobs:function(){ saveJobs(); }, render:function(){ render(); }, googleClientId:GOOGLE_CLIENT_ID, ms:{screenRead:function(i,p){return mscrRead(i,p);}, reviewModel:function(r,j){ return msReviewModel(r,j); }, sectionItems:function(j,M,it){ return msSectionItems(j,M,it); }, newJob:function(o){ return newJob(o); }, bestField:function(j,k){ return bestField(j,k); }, reviewHtml:function(M){ return msReviewHtml(M); }, screenLooks:function(i){return mscrLooksLikeScreen(i);}, boxes:function(i){ var m=mscrMask(mscrLocate(i),MSCR_W); return {img:m.c.toDataURL('image/jpeg',0.85),W:m.W,H:m.H,yellow:m.yellow,dark:m.dark,boxes:mscrBoxes(m).map(function(b){return [Math.round(b.cx),Math.round(b.cy),Math.round(b.w),Math.round(b.h)];})}; }, yzRead:function(i,p){return yzRead(i,p);}, aiToResult:function(o){return aiToResult(o,null);}, aiSystem:function(){return aiSystem();}, aiSchema:function(){return aiSchema();}, aiReady:function(){return aiReady();}, yzReadPP:function(i,p){return yzReadPP(i,p);}, yzReadBest:function(i,p){return yzReadBest(i,p);}, yzMerge:function(a,b){return yzMerge(a,b);}, ppOcr:function(c){return ppOcr(c);}, yzLooks:function(i){return yzLooksLikeScreen(i);}, yzRectify:function(i){return yzRectify(i);}, yzPrep:function(i){return yzPrep(i);}, tess:function(){return tessWorker();}, yzDefs:YZ_DEFS, rbGeo:function(i){ return rbReadGeo(i); }, rbParse:function(l){ return rbParseLines(l); }, scan:msScanImage, extract:msExtract, orient:orientForOcr, normalize:msNormalize, defs:MS_DEFS, rowText:msRowText, isForm:msIsForm}, phone:{storeAlbumHandle:storeAlbumHandle, albumName:albumName, readPhoneSaved:readPhoneSaved},
   doc:{url:DOC_SCRIPT_URL, readQueue:readDocQueue, readUploaded:readDocUploaded, readSent:readDocSent, baseName:docBaseName, renameable:function(){ return renameableDocs().map(function(d){ return {sent:d.sentName, name:d.docName}; }); }, flush:flushDocQueue, docsForCtx:docsForCtx, buildDocPdf:buildDocPdf, buildDocParts:buildDocParts, exists:docExists, uploadAll:uploadAllDocs, limits:function(){ return {page:DOC_PAGE_MAX, part:DOC_PART_BYTES, asis:DOC_PDF_ASIS, side:DOC_MAX_SIDE}; }}, parseLines:parseLines, buildReview:buildReview, render:render, scan:{buildSynIndex:buildSynIndex, labelUnitHint:labelUnitHint, parseNumber:parseNumber, defForLabel:defForLabel, reconcileFields:reconcileFields},
   photo:{readQueue:readPhotoQueue, readUploaded:readPhotoUploaded, readOk:readPhotoOk, flush:flushPhotoQueue, name:photoDriveName, prep:photoUploadBlob, info:docServerInfo, items:function(){ return photoItemsFor(state.jobs, false).map(function(it){ return {job:it.job.id, id:it.photo.id, name:it.photo.driveName||""}; }); }, terms:jobSearchTerms, find:findDocs, missing:jobMissing},
   restore:{need:restoreNeed, run:runRestore, pick:restorePickFiles, stem:restoreStem, partOf:restorePartOf, fileId:driveFileId, getFile:getDriveFile, pages:restorePagesOf, last:function(){ return state.restoreLast||null; }},

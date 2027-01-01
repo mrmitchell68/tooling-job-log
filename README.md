@@ -20,6 +20,14 @@ tests/                 Playwright end-to-end tests (test.py, test_refsheet.py, t
 All URLs are relative, so it runs from any path: `https://<user>.github.io/<repo>/`, a subfolder, or localhost.
 
 
+## What's new in 2.25.0 — The TMC screen reader, rebuilt
+
+- The photo is laid over a stored map of each TMC screen (Machine Monitor, Clamp & Ejector, Screw & Carriage, Injection & Cushion, Corepull, Temperature) until the boxes and headings line up. Amber light alone is used to find the screen, so white reflections, the cover and the frame don't get in the way. Small, tilted and partly cut-off screens work.
+- Every number has a fixed place on the screen and is read by two separate small networks. If they don't agree, or are unsure, the number is red with its piece of the photo: **✓ It's right**, or type the right one. A number with an 8 always asks, because a blurry 0 can look like an 8.
+- **✓ Check all matching** checks the rows where both reads match; red rows, rows that differ from the job and photos that disagree stay unchecked. Two photos of the same screen: the settled number wins.
+- Closing or applying with nothing checked warns first. New from the screen: injection pressure, cold start time, heater cut-off, Corepull 1 pulse.
+- Everything runs on the phone: `vendor/tmcread.js` (reader), `vendor/tmc-screens.json` (maps, addresses, networks). A screen it can't place goes to the older reader.
+
 ## What's new in 2.24.0 — Darker, clearer scans and a shorter traveler
 - Scans: thin and grey print now comes out solid black on white paper (small decimal points included), and the dark edge of the table is removed. On phones that allow it, paper is taken as a full camera photo instead of a frame of the live picture.
 - Paper documents (Take photo of document, Guided scan → Paper sheet, new job from a photo) use the same screen as mold drawings: edges found, straightened, cleaned, corners by hand, several pages. The cleaned page is kept, goes to Drive, and is what the reader reads, so a wooden bench no longer confuses it.
