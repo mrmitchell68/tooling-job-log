@@ -611,6 +611,7 @@ pre.raw{white-space:pre-wrap;font-size:12px;background:var(--surface-2);padding:
 .tv-ms td.c,.tv-ms th.c{text-align:center;width:1.05in}
 .tv-ms td.sub{background:#d9d9d9;font-weight:700;font-size:10pt;text-transform:uppercase;letter-spacing:.06em;padding:3px 7px}
 .tv-ms td.pm{width:auto}
+.tv-page table.tv-req{table-layout:fixed}.tv-req td.sub{background:#d9d9d9;font-weight:700;font-size:10pt;text-transform:uppercase;letter-spacing:.06em;padding:3px 7px}
 .tv-ft{margin-top:4px;padding-top:4px;display:flex;justify-content:space-between;gap:10px;font-size:8.5pt;border-top:1px solid #000;flex-shrink:0}
 @media print{.tv-page{box-shadow:none!important;margin:0!important;height:10.3in}.tv-page+.tv-page{break-before:page;page-break-before:always}}
 @media print{
@@ -994,6 +995,11 @@ body:has(#mpGrid) .toast{bottom:auto;top:calc(12px + env(safe-area-inset-top,0px
 .ms-smartinputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,72px),1fr));gap:8px;width:100%}
 .ms-smartinputs label,.ms-smartinputs .msv{width:100%;min-width:0}
 .ms-smartinputs label>span{font-size:12px;font-weight:700}
+.ms-smartinputs .mscrop{display:block;width:100%;max-width:190px;height:auto;border-radius:6px;background:#000;margin:0 0 4px}
+.msr .ins:has(.msc){display:block} .ms-smartinputs:has(.msc){grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}
+.mscok{display:block;width:100%;min-height:44px;margin-top:5px;border:1px solid var(--danger);border-radius:8px;background:var(--surface,#fff);color:var(--text,inherit);font:700 13px/1.1 inherit;font-family:inherit}
+.msc.bad .msv{border:2px solid var(--danger);background:var(--danger-dim)} .msc.bad .mscrop{outline:3px solid var(--danger)} .msc em{display:none} .msc.bad em{display:block;font:700 12px/1.2 var(--f,inherit);color:var(--danger);margin:0 0 3px}
+.newtag.ok{color:var(--ok,#1a7f37)}
 .ms-smartinputs textarea{grid-column:1/-1;width:100%}
 .ms-legacy{margin:12px 0}.ms-legacy>summary{cursor:pointer}
 </style>
@@ -1021,7 +1027,7 @@ body:has(#mpGrid) .toast{bottom:auto;top:calc(12px + env(safe-area-inset-top,0px
 <script>
 (function(){
 "use strict";
-var APP_VERSION = "2.23.0";
+var APP_VERSION = "2.25.0";
 // v2.9.9: the same code also runs the crew viewer (./crew/), view-only. CREW is set by crew/index.html before this script runs.
 var CREW = window.TJL_CREW===true;
 var ASSET = (typeof window.__TJL_ASSET_BASE==="string")? window.__TJL_ASSET_BASE : "";   // "../" in the crew viewer
@@ -1801,7 +1807,7 @@ var MS_DEFS = [
   [["charge_delay","Delay time","dly"],["min_charge_press","Minimum pressure","minp"],["sb_press","Suck back pressure","sbP"],["sb_speed","Suck back speed","sbS"],["sb_pos","Suck back position","sbX"],["sb_timer","Suck back timer","sbTmr"]].forEach(([i,l,k])=>one(i,l,ch,k));
   group("tmc-temp","Temperature Settings");
   const zones=["H1","H2","H3","H4","H5","H6","Collar","Oil"];
-  one("temp_cold","Cold start protection time"); one("temp_cut","Heater cut-off temperature");
+  one("temp_cold","Cold start protection time","tmc-temp","tp:cold"); one("temp_cut","Heater cut-off temperature","tmc-temp","tp:cut");
   row("temp_set","Preset temperature",zones,"tmc-temp",zones.map(z=>"tp:"+z+".set"));
   row("temp_power","Power switch (Yes / No)",zones,null,null,true);
   row("temp_high","High alarm",zones,"tmc-temp",zones.map(z=>"tp:"+z+".high"));
@@ -1809,7 +1815,7 @@ var MS_DEFS = [
   group("tmc-inj","Injection and Cushion Monitor");
   series("inj_speed","Injection speed",7,ij,"spd",1,reversed(7));
   row("inj_pos","Injection position",["2 → 1","3 → 2","4 → 3","5 → 4","6 → 5","7 → 6"],ij,keys("pos",6,2),false,reversed(6));
-  row("inj_pressure","Injection pressure",["Left","Middle","Right"]);
+  row("inj_pressure","Injection pressure",["Left","Middle","Right"],ij,["ip3","ip2","ip1"]);
   row("cushion","Cushion",["Low limit","High limit",null],ij,["cushL","cushH","cushA"]);   // v2.11.2: the TMC sheet has Low / High only
   group("tmc-hold","Hold Pressure Stage"); one("hold_speed","Hold pressure speed",ij,"hspd");
   series("hold_press","Hold pressure",5,ij,"hP",1,reversed(5)); series("hold_timer","Hold timer",5,ij,"hT",1,reversed(5));
@@ -1819,7 +1825,7 @@ var MS_DEFS = [
   [1,2,3].forEach(n=>{
     group("tmc-core"+n,"Corepull "+n);
     [["Pressure","P"],["PT","X"],["Speed","S"],["Timer","T"]].forEach(([l,k])=>row("core"+n+k,l,["Out","In"],"tmc-core",["c"+n+"o"+k,"c"+n+"i"+k]));
-    if(n===1){ one("core1_pulse","Corepull 1 Pulse C"); one("core1_pressure","Core 1 Pressure"); }
+    if(n===1){ one("core1_pulse","Corepull 1 Pulse C","tmc-core","pulse"); one("core1_pressure","Core 1 Pressure"); }
   });
   group("tmc-clamp","Clamp & Ejector");
   [["Ejector pressure","ejP"],["Ejector speed","ejS"]].forEach(([l,k])=>row(k,l,["Left","1","2"],ej,keys(k,3)));
@@ -1896,6 +1902,9 @@ var MS_DEFS = [
         if(!text && !/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(v)) return null;
         return {v,c:q.c};
       });
+      // v2.25.0: numbers from the new TMC reader carry their own state and picture; a number it couldn't settle stays visible (red)
+      const info=keys.map((k,i)=>{ const q=k && names[i] && slots && slots[k]; if(!q || q.sure===undefined) return null; return {sure:q.sure||q.state==="blank",state:q.state,crop:q.crop||"",eight:!!q.eight}; });
+      if(info.some(x=>x && x.state!=="blank")){ const r={id,vals:cells.map(c=>c?c.v:""),conf:Math.min(1,...keys.map((k,i)=>info[i] && info[i].state!=="blank"? slots[k].c : 1)),state:"read",smart:true,cells:info}; return [r]; }
       if(!cells.some(Boolean)) return [];
       return [{id,vals:cells.map(c=>c?c.v:""),conf:Math.min(...cells.filter(Boolean).map(c=>c.c)),state:"read",smart:true}];
     });
@@ -2008,7 +2017,7 @@ function orientForOcr(src, onStep){
   var r=orientScore(src);
   if(r>=1.0) return Promise.resolve({canvas:null, rot:0, ratio:r});
   // sideways or unsure: try the turns on a small copy and keep the one that reads best
-  var cands = r<0.75 && !((src.naturalWidth||src.width) > 1.25*(src.naturalHeight||src.height)) ? [90,270] : [0,90,270]; // 0.75–1: unsure · v2.9.7: a landscape photo (machine / robot screen) also tries as is
+  var cands = r<0.75 && !((src.naturalWidth||src.width) > 1.25*(src.naturalHeight||src.height)) ? [90,270,0] : [0,90,270]; // v2.24.0: upright is always tried too, a wooden bench around the sheet can look like sideways text · 0.75–1: unsure · v2.9.7: a landscape photo (machine / robot screen) also tries as is
   var w=src.naturalWidth||src.width, h=src.naturalHeight||src.height, s=Math.min(1, 1400/Math.max(w,h));
   var small=document.createElement("canvas"); small.width=Math.round(w*s); small.height=Math.round(h*s); small.getContext("2d").drawImage(src,0,0,small.width,small.height);
   var scores={};
@@ -2561,6 +2570,10 @@ function msReviewModel(results, job){
       var act=function(x){ return /^actual temperature/.test(x.ocr||""); };   // v2.8.3: a set point (TEMP. SETTING) beats a monitor actual reading
       if(val && exVal && act(ex)!==act(r)){ if(act(ex)) rows[r.id]=r; return; }
       if(ex.smart && r.smart){
+        if(ex.cells && r.cells){ var cm=ex.cells.map(function(a,i){ var b=r.cells[i]; if(!a || !b) return [a||b, a? ex.vals[i] : r.vals[i]]; if(a.state==="blank" && b.state!=="blank") return [b, r.vals[i]]; if(b.sure && !a.sure) return [b, r.vals[i]]; if(a.sure && !b.sure) return [a, ex.vals[i]];
+            return [(a.sure && ex.vals[i]!==r.vals[i])? Object.assign({},a,{sure:false}) : a, ex.vals[i]===r.vals[i]? ex.vals[i] : a.sure? "" : ex.vals[i]]; });
+          ex.vals.forEach(function(v,i){ var a=ex.cells[i], b=r.cells[i]; if(a && b && a.sure && b.sure && v && r.vals[i] && v!==r.vals[i]) (conflicts[r.id]||(conflicts[r.id]={}))[i]=true; });
+          rows[r.id]=Object.assign({},ex,{cells:cm.map(function(x){ return x[0]; }),vals:cm.map(function(x){ return x[1]; }),conf:cm.every(function(x){ return !x[0] || x[0].sure; })? Math.max(0.86,Math.min(ex.conf,r.conf)) : Math.min(ex.conf,r.conf)}); return; }
         var vals=ex.vals.map(function(v,i){
           if(v && r.vals[i] && v!==r.vals[i]){ (conflicts[r.id]||(conflicts[r.id]={}))[i]=true; return ""; }
           return conflicts[r.id] && conflicts[r.id][i]? "" : (v||r.vals[i]||"");
@@ -2581,7 +2594,7 @@ function msReviewModel(results, job){
     var prev = msRowText(cur.rows[p[0]], MS_P[p[0]]);
     list.push({id:p[0], label:MS_P[p[0]].label, sec:sec.title, staged:sec.staged, check:MS_P[p[0]].check, vals:r.vals.slice(), extra:r.extra||"", same:!!r.same, arrow:!!r.arrow,
       conf:has? r.conf : (r.state==="unread"? 0.2 : r.conf), state:r.state, crop:r.crop||"", typed:r.typed, prev:prev, ocr:r.ocr||"", mean:r.mean||"", sid:r.sid||"", stitle:r.stitle||"",
-      smart:!!r.smart, columns:MS_P[p[0]].columns, order:MS_P[p[0]].order, text:MS_P[p[0]].text, scanConflict:!!conflicts[p[0]],
+      smart:!!r.smart, cells:r.cells||null, columns:MS_P[p[0]].columns, order:MS_P[p[0]].order, text:MS_P[p[0]].text, scanConflict:!!conflicts[p[0]],
       selected: !r.smart && has && r.conf>=0.6});
     // the job already has a different value here: never pre-check — Allen decides
     var it=list[list.length-1], nowT=msRowText({vals:it.vals, extra:it.extra, same:it.same}, MS_P[p[0]]);
@@ -2603,13 +2616,14 @@ function msReviewModel(results, job){
 function msBrandPrefix(brand){ return brand==="TMC"? "tmc_" : brand==="Yizumi"? "yz_" : ""; }
 function msHasVal(r){ return (r.state==="read"||r.state==="text"||r.state==="check") && (r.vals||[]).some(function(v){ return String(v==null? "" : v).trim()!==""; }); }
 function msSheetRowsCheck(M){
-  var pre=msBrandPrefix(M && M.brand), c={on:0, differs:0, conflict:0, notes:false};
+  var pre=msBrandPrefix(M && M.brand), c={on:0, differs:0, conflict:0, red:0, notes:false};
   if(!pre) return null;
   M.rows.forEach(function(r){
     if(!r.smart || r.id.indexOf(pre)!==0) return;
     if(!msHasVal(r)){ r.selected=false; return; }
     if(r.differs){ r.selected=false; c.differs++; return; }
     if(r.scanConflict){ r.selected=false; c.conflict++; return; }
+    if(msBadCells(r)){ r.selected=false; c.red++; return; }   // v2.25.0
     r.selected=true; c.on++;
   });
   if(M.screenNotes && M.screenNotes.selected){ M.screenNotes.selected=false; c.notes=true; }   // values with no box on the sheet
@@ -2618,14 +2632,16 @@ function msSheetRowsCheck(M){
 }
 function msSheetRowsHtml(M){
   var pre=msBrandPrefix(M.brand);
-  if(!pre || !M.rows.some(function(r){ return r.smart && r.id.indexOf(pre)===0 && msHasVal(r); })) return "";
-  var c=M.sheetChecked, h='<div class="card" id="msSheetBox" style="margin:8px 0;padding:10px 12px">';
-  h+='<button class="btn primary block" data-act="msSheetRows" id="msSheetBtn">✓ Check sheet rows</button>';
-  if(!c) h+='<p class="faint" style="margin:6px 0 0">Checks every field from the '+esc(M.brand)+' sample information sheet that was read. Look the values over, then tap Apply.</p>';
+  if(!pre || !M.rows.some(function(r){ return r.smart && r.id.indexOf(pre)===0 && (msHasVal(r) || msBadCells(r)); })) return "";
+  var c=M.sheetChecked, rr=M.rows.filter(function(r){ return r.smart && r.id.indexOf(pre)===0 && (msHasVal(r) || msBadCells(r)); }), dbl=rr.some(function(r){ return r.cells; }), nBad=rr.filter(msBadCells).length, nOk=rr.length-nBad, h='<div class="card" id="msSheetBox" style="margin:8px 0;padding:10px 12px">';
+  h+='<button class="btn primary block" data-act="msSheetRows" id="msSheetBtn">'+(dbl? '✓ Check all matching ('+nOk+')' : '✓ Check sheet rows')+'</button>';
+  if(!c && dbl) h+='<p class="faint" style="margin:6px 0 0">Every number was read twice. <b>'+nOk+' row'+(nOk===1?'':'s')+' match</b>.'+(nBad? ' <b style="color:var(--danger)">'+nBad+' row'+(nBad===1?' has':'s have')+' a red number</b>: look at the small picture, then tap “It’s right” or type the right number.' : '')+'</p>';
+  else if(!c) h+='<p class="faint" style="margin:6px 0 0">Checks every field from the '+esc(M.brand)+' sample information sheet that was read. Look the values over, then tap Apply.</p>';
   else {
-    var bits=['<b>'+c.on+' sheet row'+(c.on===1?'':'s')+' checked.</b>'];
+    var bits=['<b>'+c.on+(dbl? ' matching' : ' sheet')+' row'+(c.on===1?'':'s')+' checked.</b>'];
     if(c.notes) bits.push('“Other screen values → Notes” unchecked.');
     if(c.differs) bits.push('<span style="color:var(--danger)">'+c.differs+' row'+(c.differs===1?'':'s')+' left for you: the job already has a different value.</span>');
+    if(c.red) bits.push('<span style="color:var(--danger)">'+c.red+' red row'+(c.red===1?'':'s')+' left for you: tap “It’s right” or fix the number, and the row checks itself.</span>');
     if(c.conflict) bits.push('<span style="color:var(--danger)">'+c.conflict+' row'+(c.conflict===1?'':'s')+' left for you: the photos disagree.</span>');
     h+='<p id="msSheetResult" style="margin:6px 0 0">'+bits.join(' ')+'</p>';
   }
@@ -2637,9 +2653,9 @@ function msReviewHtml(M){
   var lo=val.filter(function(i){ return !rows[i].selected; }).length;
   var h='<div class="rv-grp" id="msRvHd">'+(M.screen? 'Machine screen — '+esc(M.screen) : 'Machine settings sheet')+'</div>';
   if(M.reviewPhotos && M.reviewPhotos.length) h+='<details class="ms-legacy"><summary>Compare with the original screen photos</summary>'+M.reviewPhotos.map(function(p){return '<figure><img style="max-width:100%" src="'+p.src+'" alt="'+esc(p.title)+'"><figcaption>'+esc(p.title+" · "+p.label)+'</figcaption></figure>';}).join("")+'</details>';
-  if(M.kind==="screen") h+='<p class="faint" style="margin:6px 0" id="msRvScreen">'+M.found+' of '+M.total+' value boxes found on the screen photo · '+val.length+' setting'+(val.length===1?'':'s')+' read. Each row shows the boxes from your photo — fix any misread number, then check the row. Boxes hidden by glare or the cursor are red. <b>Unchecked rows are not saved.</b></p>';
+  if(M.kind==="screen") h+='<p class="faint" style="margin:6px 0" id="msRvScreen">'+M.found+' of '+M.total+' value boxes found on the screen photo · '+val.length+' setting'+(val.length===1?'':'s')+' read. Each number shows its piece of your photo. Red means the app isn’t sure (glare, blur or cut off). <b>Unchecked rows are not saved.</b></p>';
   else h+='<p class="faint" style="margin:6px 0">'+M.found+' of '+M.total+' printed rows found'+(M.rot? ' · photo was turned '+M.rot+'°' : '')+' · '+val.length+' row'+(val.length===1?'':'s')+' with handwriting. Each row shows the picture of that cell — fix any misread number, then check the row. <b>Unchecked rows are not saved.</b></p>';
-  if(rows.some(function(r){return r.smart;})) h+='<p class="rv-warn">Compare with the original photo and check each row you want to save. A blank scan value never clears an existing setting.</p>';
+  if(rows.some(function(r){return r.smart;})) h+='<p class="rv-warn">Only checked rows are saved. A blank scan value never clears an existing setting.</p>';
   else if(lo) h+='<p class="rv-warn" id="msRvWarn">⚠ '+lo+' row'+(lo>1?'s are':' is')+' unchecked and won’t be saved — hard to read (red) or different from what the job has. Type the right value'+(lo>1?'s':'')+' or check '+(lo>1?'them':'it')+' if correct.</p>';
   h+=msSheetRowsHtml(M);   // v2.11.2
   var last="";
@@ -2663,13 +2679,17 @@ function msReviewHtml(M){
   }
   return h;
 }
+// v2.25.0: numbers in a row that the two readers did not agree on (and nobody has corrected yet)
+function msBadCells(r){ return (r.cells||[]).filter(function(c){ return c && !c.sure && !c.fixed; }).length; }
+function msOpenRows(M){ return (M.rows||[]).filter(function(r){ return !r.selected && msHasVal(r); }).length; }
 function msReviewRowHtml(r, i){
-  var cls=msConfCls(r.conf), tag = r.state==="na"? '<span class="newtag">n/a (crossed out)</span>' : r.state==="blank"? '<span class="newtag">blank</span>' : r.state==="unread"? '<span class="newtag">couldn’t read</span>' : '';
+  var cls=r.cells? (msBadCells(r)? "lo" : "hi") : msConfCls(r.conf), tag = r.state==="na"? '<span class="newtag">n/a (crossed out)</span>' : r.state==="blank"? '<span class="newtag">blank</span>' : r.state==="unread"? '<span class="newtag">couldn’t read</span>' : '';
   if(r.same) tag+=' <span class="newtag">same for all (arrow)</span>'; else if(r.arrow) tag+=' <span class="newtag">arrow</span>';
   if(r.differs) tag+=' <span class="newtag">differs from the job</span>';
   if(r.scanConflict) tag+=' <span class="newtag">photos disagree: verify and enter the missing value</span>';
+  if(r.cells) tag+= msBadCells(r)? '' : ' <span class="newtag ok">both reads match</span>';
   var h='<div class="msr '+cls+(r.selected?'':' off')+'" data-msrrow="'+i+'" data-p="'+esc(r.id)+'"><input type="checkbox" data-msrchk="'+i+'"'+(r.selected?' checked':'')+' aria-label="Save '+esc(r.label)+'"><div class="b">';
-  h+='<div class="k">'+esc(r.label)+' '+((r.state==="read"||r.state==="text"||r.state==="check")? '<span class="conf '+cls+'">'+Math.round(r.conf*100)+'%</span>' : '')+tag+'</div>';
+  h+='<div class="k">'+esc(r.label)+' '+((r.state==="read"||r.state==="text"||r.state==="check")&& !r.cells? '<span class="conf '+cls+'">'+Math.round(r.conf*100)+'%</span>' : '')+tag+'</div>';
   if(r.mean) h+='<div class="faint" style="margin:2px 0 4px">'+esc(r.mean)+'</div>';   // v2.8.7: where this box is on the machine screen and what it means
   if(r.crop) h+='<img class="crop" src="'+r.crop+'" alt="'+esc(r.label)+' on the sheet">';
   h+='<div class="ins">';
@@ -2678,7 +2698,8 @@ function msReviewRowHtml(r, i){
     h+='<div class="ms-smartinputs">';
     msColumnIndices(r).forEach(function(k){
       var label=r.columns[k];
-      h+='<label>'+(r.columns.length>1?'<span>'+esc(label)+'</span>':'')+'<input class="msv" data-msrv="'+i+'" data-msri="'+k+'" value="'+esc(r.vals[k]||"")+'" inputmode="'+(r.text?'text':'decimal')+'" placeholder="—" aria-label="'+esc(r.label+' '+label)+'"></label>';
+      var cl=r.cells && r.cells[k], bad=cl && !cl.sure && !cl.fixed;   // v2.25.0
+      h+='<label'+(cl? ' class="msc'+(bad?' bad':'')+'"' : '')+'>'+(r.columns.length>1?'<span>'+esc(label)+'</span>':'')+(cl && cl.crop? '<img class="mscrop" src="'+cl.crop+'" alt="'+esc(r.label+' '+label)+' on the screen">' : '')+(bad? '<em>'+(cl.state==="cut"? 'off the edge' : cl.eight? '8 or 0?' : 'check this')+'</em>' : '')+'<input class="msv" data-msrv="'+i+'" data-msri="'+k+'" value="'+esc(r.vals[k]||"")+'" inputmode="'+(r.text?'text':'decimal')+'" placeholder="—" aria-label="'+esc(r.label+' '+label)+'">'+(bad && String(r.vals[k]||"").trim()? '<button type="button" class="mscok" data-act="msCellOk" data-i="'+i+'" data-k="'+k+'" aria-label="'+esc(r.label+' '+label+' '+r.vals[k])+' is right">✓ It’s right</button>' : '')+'</label>';
     });
     h+='</div>';
   }
@@ -2696,7 +2717,9 @@ function msReviewInput(t){
   if(t.hasAttribute("data-msrv")){
     var r=M.rows[+t.getAttribute("data-msrv")], k=t.getAttribute("data-msri"); if(!r) return true;
     if(k==="x") r.extra=t.value; else { k=+k; r.vals[k]=t.value; if(r.same && k===0){ r.vals[1]=r.vals[2]=t.value; var el=t.closest(".msr"); if(el) el.querySelectorAll('input[data-msri="1"],input[data-msri="2"]').forEach(function(x){ x.value=t.value; }); } else if(r.same && k>0 && t.value!==r.vals[0]) r.same=false; }
-    r.edited=true; if(!r.smart) msReviewSel(r, t, true); return true;
+    r.edited=true; if(r.cells && k!=="x" && r.cells[+k]){ r.cells[+k].fixed=!!String(t.value).trim(); var lb=t.closest("label"), left=msBadCells(r); if(lb) lb.classList.toggle("bad", !r.cells[+k].fixed && !r.cells[+k].sure);
+      if(!left){ var re=t.closest(".msr"); if(re) re.classList.remove("lo"); msReviewSel(r, t, true); } return true; }
+    if(!r.smart) msReviewSel(r, t, true); return true;
   }
   if(t.hasAttribute("data-msrnotesv")){ M.screenNotes.value=t.value; M.screenNotes.selected=!!t.value.trim(); var nb=document.querySelector('[data-msrnotes]'); if(nb) nb.checked=M.screenNotes.selected; var ne=$("msrNotes"); if(ne) ne.classList.toggle("off", !M.screenNotes.selected); return true; }
   if(t.hasAttribute("data-msrcorev")){ M.corePull.value=t.value; M.corePull.edited=true; M.corePull.selected=!!t.value.trim(); var cb=document.querySelector('[data-msrcore]'); if(cb) cb.checked=M.corePull.selected; var ce=$("msrCore"); if(ce) ce.classList.toggle("off", !M.corePull.selected); return true; }
@@ -3662,6 +3685,49 @@ function mscrRead(src, onProg){
     return out;
   });
 }
+/* ---- v2.25.0: TMC reader that lays the photo over a map of each screen (vendor/tmcread.js) ----
+   Same result shape as mscrRead; every slot also carries sure (both readers agree) and a small picture of the number. */
+var tmcP=null;
+function tmcLoad(){ if(tmcP) return tmcP;
+  tmcP=Promise.all([new Promise(function(res, rej){ if(window.TMCRead) return res(); var sc=document.createElement("script"); sc.src=ASSET+"vendor/tmcread.js?v="+APP_VERSION; sc.onload=function(){ window.TMCRead? res() : rej(new Error("screen reader didn't load")); }; sc.onerror=function(){ rej(new Error("screen reader didn't load")); }; document.head.appendChild(sc); }),
+    fetch(ASSET+"vendor/tmc-screens.json?v="+APP_VERSION).then(function(r){ if(!r.ok) throw new Error("screen maps "+r.status); return r.json(); })]).then(function(a){ return window.TMCRead.unpack(a[1]); });
+  tmcP.catch(function(){ tmcP=null; }); return tmcP; }
+var TMC_TITLE={"tmc-monitor":"TMC 250E · Machine monitor screen","tmc-temp":"TMC 250E · Temperature setting screen"}, TMC_Z=["H1","H2","H3","H4","H5","H6","Collar","Oil"], TMC_ZID=["nozzle","zone1","zone2","zone3","zone4","zone5","collar","oil_temp"];
+var TMC_SURE=0.6;   // below this either network was unsure. A number with an 8 always asks for a look: a blurry 0 can pass for an 8
+function tmcPause(){ return new Promise(function(r){ setTimeout(r, 0); }); }
+function tmcRead(src, onProg){
+  var T, K, w0=src.naturalWidth||src.width, h0=src.naturalHeight||src.height, f=Math.min(1, 1800/Math.min(w0,h0), 2400/Math.max(w0,h0)), w=Math.round(w0*f), h=Math.round(h0*f), c=mkCanvas(w,h), g=c.getContext("2d",{willReadFrequently:true});
+  g.drawImage(src,0,0,w,h);
+  if(onProg) onProg("Finding the press screen in the photo…", 5);
+  return tmcLoad().then(function(k){ K=k; T=window.TMCRead; return tmcPause(); }).then(function(){
+    var px=g.getImageData(0,0,w,h).data, b=T.find(px, w, h, K), out={kind:"screen", rows:[], header:{}, notesList:[], tmc:true};
+    if(!b || !b.id || b.fit<0.6){ out.unknown=true; out.fit=b? b.fit : 0; c.width=c.height=0; return out; }
+    if(onProg) onProg("Reading every number twice…", 45);
+    return tmcPause().then(function(){
+      var S=T.slots(K, b.id, T.flatten(b.raw, w, h, b.H)), at=K.screens[b.id].at, id=b.id, def=MSCR_DEFS.filter(function(d){ return d.id===id; })[0], title=def? def.title : TMC_TITLE[id];
+      out.fit=+b.fit.toFixed(3); out.slots={}; var n=0, tot=0, sure=0;
+      function pic(k){ var a=at[k], z=2.2, x0=a[1]*16-14, y0=a[0]*32-9, W=Math.round((a[2]*16+32)*z), H=Math.round(44*z), o=mkCanvas(W,H), q=o.getContext("2d"), D=q.createImageData(W,H), d=D.data;
+        for(var y=0;y<H;y++) for(var x=0;x<W;x++){ var p=T.at(b.H, x0+x/z, y0+y/z), i=(y*W+x)*4, X=Math.floor(p[0]), Y=Math.floor(p[1]); d[i+3]=255; if(X<0||Y<0||X>=w-1||Y>=h-1) continue; var u=p[0]-X, v=p[1]-Y, j=(Y*w+X)*4; for(var e=0;e<3;e++) d[i+e]=(px[j+e]*(1-u)+px[j+4+e]*u)*(1-v)+(px[j+w*4+e]*(1-u)+px[j+w*4+4+e]*u)*v; }
+        q.putImageData(D,0,0); return o.toDataURL("image/jpeg",0.8); }
+      Object.keys(S).forEach(function(k){ var s=S[k], ok=s.same && !s.cut && !s.gap && !s.blank && s.v && s.c>=TMC_SURE && s.v.indexOf("8")<0;
+        out.slots[k]={v:s.v, c:ok? Math.max(0.86, s.c) : Math.min(0.45, Math.max(0.2, s.c)), sure:!!ok, eight:s.v.indexOf("8")>=0 && s.same && s.c>=TMC_SURE, state:s.cut? "cut" : s.blank? "blank" : s.v? "read" : "unread", found:true, raw:s.a+"|"+s.b}; });
+      var hid={cycle:1,shots:1};
+      Object.keys(out.slots).forEach(function(k){ var s=out.slots[k]; if(hid[k] || /^act:|\.act$|^ht|^st|^psi$|^spd$/.test(k)) return; tot++; if(s.state==="read") n++; if(s.sure) sure++; if(s.state!=="blank") s.crop=pic(k); });
+      out.screen={id:id, title:title, kw:1, found:n, total:tot, fit:out.fit}; out.found=n; out.total=tot; out.sureN=sure;
+      function row(rid, ks){ var P=MS_P[rid]; if(!P) return; var ss=ks.map(function(k){ return out.slots[k]; }); if(!ss.some(Boolean)) return; var vals=ss.map(function(s){ return s && s.state==="read"? s.v : ""; }), any=vals.some(Boolean);
+        out.rows.push({id:rid, vals:P.staged? vals.concat(["","",""]).slice(0,3) : [vals[0]], extra:"", same:false, crop:(ss.filter(function(s){ return s && s.crop; })[0]||{}).crop||"", typed:true, ocr:vals.join(" | "), state:any? "read" : ss.every(function(s){ return s && s.state==="blank"; })? "blank" : "unread",
+          conf:+Math.min.apply(null, ss.map(function(s){ return s? (s.state==="blank"? 0.7 : s.c) : 0.2; })).toFixed(2), screen:true, mean:mscrMeanOf(id, rid)}); }
+      function note(label, ks){ var ss=ks.map(function(k){ return out.slots[k]; }); if(ss.some(function(s){ return s && s.v; })) out.notesList.push({label:label, text:ss.map(function(s){ return s && s.v? s.v : "?"; }).join(" / "), conf:Math.min.apply(null, ss.map(function(s){ return s? s.c : 0.2; }))}); }
+      if(def){ Object.keys(def.fields).forEach(function(rid){ row(rid, def.fields[rid]); }); (def.notes||[]).forEach(function(q){ note(q[0], q[1].filter(function(k){ return out.slots[k]; })); });
+        (def.texts||[]).forEach(function(t){ if(t[1]) row(t[1], [t[0]]); note(t[2], [t[0]]); }); }
+      else if(id==="tmc-monitor") MSCR_MON.forEach(function(d){ var k="mon:"+d[2]; if(!out.slots[k]) return; if(d[1]) row(d[1], [k]); note(d[2], [k]); });
+      else if(id==="tmc-temp"){ TMC_Z.forEach(function(z, i){ row(TMC_ZID[i], ["tp:"+z+".set"]); }); [["Preset temp","set"],["Status temp (actual)","act"],["High alarm (+)","high"],["Low alarm (−)","low"]].forEach(function(q){ note(q[0]+" H1–H6, collar, oil", TMC_Z.map(function(z){ return "tp:"+z+"."+q[1]; })); }); }
+      out.status={}; ["cycle","shots"].forEach(function(k){ var s=out.slots[k]; if(s){ out.status[k]={v:s.v, c:s.c}; delete out.slots[k]; if(s.sure) out.notesList.push({label:k==="cycle"? "Cycle time (screen)" : "Shot count", text:s.v, conf:s.c}); } });
+      out.notes=out.notesList.length? title+": "+out.notesList.map(function(q){ return q.label+" "+q.text; }).join("; ") : ""; out.noteConf=out.notesList.length? Math.min.apply(null, out.notesList.map(function(q){ return q.conf; })) : 0;
+      out.lines=[{text:title, conf:0.6}]; c.width=c.height=0; return out; }); });
+}
+// the new reader first; a screen it can't place (or a file that didn't load) goes to the older box reader
+function mscrReadBest(src, onProg){ return tmcRead(src, onProg).catch(function(e){ console.warn("tmc reader", e); return {unknown:true}; }).then(function(r){ return r.unknown? mscrRead(src, onProg) : r; }); }
 /* ---------- v2.6.0: Yizumi-HPM screen reader (light-grey Windows-style HMI, dark text in white boxes) ---------- */
 // Allen's Machine 3, Yizumi-HPM UN540 A5-N. One Tesseract pass over the whole photo gives words + positions; the screen is
 // picked by the highlighted (green) tab and the panel titles; values are read by panel → column header × row (grids) or
@@ -4839,7 +4905,7 @@ function msScanImage(src, label, prog, smart, localOnly){
       if(prog) prog("Machine screen photo (Yizumi) — reading it…");
       return yzReadBest(yim, function(t, pc){ if(prog) prog(t, pc); }).then(function(res){ if(!res.unknown) screenRes=res; return im; }, function(e){ console.warn("yizumi read failed", e); return im; }); }
     if(prog) prog("Machine screen photo — finding the value boxes…");
-    return mscrRead(im, function(t, pc){ if(prog) prog(t, pc); }).then(function(res){ if(!res.unknown){ screenRes=res; } return im; }, function(e){ console.warn("screen read failed", e); return im; });
+    return mscrReadBest(im, function(t, pc){ if(prog) prog(t, pc); }).then(function(res){ if(!res.unknown){ screenRes=res; } return im; }, function(e){ console.warn("screen read failed", e); return im; });
   }).then(function(im){
     if(screenRes || smart) return null;
     if(prog) prog("Checking which way up the page is…");
@@ -6183,6 +6249,25 @@ function tvMsRows(groups, side){
   });
   return rows;
 }
+var TV_MAT={grade:1, colorant:1, ldr:1, regrind:1, dryer:1};
+// Required for the job: material on top, the list in two columns (read down, then over), carton / packing below
+function tvReqTable(mat, rows, carton){
+  var q=rows.some(function(r){ return printText(r.qty); }), half=Math.ceil(rows.length/2), w=q? 3 : 2, out=[];
+  var cell=function(i){ var r=rows[i]; if(!r) return '<td colspan="'+w+'"></td>'; var d=printText(r.desc), n=printText(r.qty);
+    return '<td class="n">'+(i+1)+'</td>'+(d && n? '<td>'+esc(d)+'</td><td class="q">'+esc(n)+'</td>' : '<td'+(q?' colspan="2"':'')+'>'+esc(d||"Qty: "+n)+'</td>'); };
+  mat.forEach(function(m){ out.push('<tr><td colspan="'+w*2+'"><b>'+esc(m[0])+':</b> '+esc(m[1])+'</td></tr>'); });
+  if(rows.length){ var hd='<th class="n">No.</th><th>Description</th>'+(q?'<th class="q">Qty.</th>':''); out.push('<tr class="keep">'+hd+hd+'</tr>'); for(var i=0;i<half;i++) out.push('<tr>'+cell(i)+cell(i+half)+'</tr>'); }
+  if(carton.length){ out.push('<tr class="keep"><td class="sub" colspan="'+w*2+'">Carton / packing</td></tr>');
+    for(var k=0;k<carton.length;k+=2) out.push('<tr>'+[carton[k],carton[k+1]].map(function(f){ return f? '<td colspan="'+w+'"><b>'+esc(f.label)+':</b> '+esc(rsVal(f))+'</td>' : '<td colspan="'+w+'"></td>'; }).join("")+'</tr>'); }
+  var col='<col style="width:.38in"><col>'+(q?'<col style="width:.78in">':'');
+  return tvTbl("tv-req","",out,'<colgroup>'+col+col+'</colgroup>');
+}
+// Mold settings as one table: clamp tonnage and other process values, then the saved sheet of the chosen machine, then its notes
+function tvMoldRows(ms, proc){
+  var row=function(p){ return '<tr><td>'+esc(p[0])+'</td><td class="pre">'+esc(p[1])+'</td></tr>'; }, out=proc.concat(ms? ms.header : []).map(row);
+  if(ms) out=out.concat(tvMsRows(ms.groups,"L"), tvMsRows(ms.groups,"R"), ms.notes.map(row));
+  return out;
+}
 var TV_MSHEAD='<tr><th>Parameter</th><th>Value(s)</th></tr>';
 var TV_CTX={};
 function travelerSheetHtml(j){
@@ -6200,22 +6285,15 @@ function travelerSheetHtml(j){
       (y?'<td class="lb w">'+esc(y[0])+'</td><td>'+esc(y[1])+'</td>':'')+'</tr>');
   }
   if(idRows.length) h+=tvBlk((bn++)+'. PART / MOLD IDENTIFICATION',tvTbl("tv-id","",idRows,'<colgroup><col style="width:1.12in"><col><col style="width:1.12in"><col></colgroup>'),{np:1,full:1,sub:"",nosplit:1});
-  var mp=[]; MP_KEYS.forEach(function(k){ var hh=pfield(j,k); if(hh && printText(hh.f.value) && !printed[hh.f.id]){ printed[hh.f.id]=1; mp.push([hh.f.label||(DEF_BY_KEY[k]||{}).label||k,rsVal(hh.f)]); } });
-  var car=secByRole(j,"carton"), cf=printFields(car);
-  cf.forEach(function(f){ printed[f.id]=1; });
-  var other=[]; (j.sections||[]).forEach(function(s){ if(s.type!=="fields") return; printFields(s).forEach(function(f){
-    if(printed[f.id]) return; printed[f.id]=1; other.push([f.label||"Spec",rsVal(f)]);
-  }); });
-  var kvT=function(list){ return tvTbl("",'',list.map(function(r){ return '<tr><td class="lb w2">'+esc(r[0])+'</td><td class="pre">'+esc(r[1])+'</td></tr>'; })); };
-  if(mp.length) h+=tvBlk((bn++)+'. MATERIAL &amp; PROCESS',kvT(mp));
-  if(other.length) h+=tvBlk((bn++)+'. OTHER SPECS',kvT(other));
-  var sup=secByRole(j,"supplies"), srows=printRows(sup);
-  if(srows.length) h+=tvBlk((bn++)+'. '+esc(sup.title.toUpperCase()),printListTable(srows));
+  // v2.24.0 (Allen): no Material & process / Other specs boxes. Material goes with what the job needs, clamp tonnage and other process values with the mold settings.
+  var mat=[], proc=[]; MP_KEYS.forEach(function(k){ var hh=pfield(j,k); if(hh && printText(hh.f.value) && !printed[hh.f.id]){ printed[hh.f.id]=1; (TV_MAT[k]? mat : proc).push([hh.f.label||(DEF_BY_KEY[k]||{}).label||k,rsVal(hh.f)]); } });
+  var car=secByRole(j,"carton"), cf=printFields(car), sup=secByRole(j,"supplies"), srows=printRows(sup);
+  if(mat.length || srows.length || cf.length) h+=tvBlk((bn++)+'. '+esc(((sup && sup.title)||"Required for the job").replace(/\s*\(supplies\)\s*$/i,"").toUpperCase()), tvReqTable(mat, srows, cf));
   var ins=secByRole(j,"instructions"), insI=printSteps(ins);
   if(insI.length) h+=tvBlk((bn++)+'. '+esc(ins.title.toUpperCase()),tvTbl("",'<tr><th class="n">#</th><th>Step</th></tr>',insI.map(function(it,i){
     return '<tr><td class="n">'+(i+1)+'</td><td>'+esc(it.text)+'</td></tr>';
   })));
-  if(cf.length) h+=tvBlk((bn++)+'. '+esc(car.title.toUpperCase()),kvT(cf.map(function(f){ return [f.label,rsVal(f)]; })),{nosplit:1});
+  var msRows=tvMoldRows(msData, proc); if(msRows.length) h+=tvBlk((bn++)+'. MOLD SETTINGS',tvTbl("tv-ms",TV_MSHEAD,msRows,'<colgroup><col style="width:43%"><col></colgroup>'));
   j.sections.forEach(function(s){
     if(s.role) return;
     var title=esc(String(s.title||"Notes").toUpperCase());
@@ -6224,22 +6302,6 @@ function travelerSheetHtml(j){
     else if(s.type==="steps"){ var it=printSteps(s); if(it.length && !isStockSteps(s)) h+=tvBlk((bn++)+'. '+title,tvTbl("","",it.map(function(x,i){ return '<tr><td class="n">'+(i+1)+'</td><td>'+esc(x.text)+'</td></tr>'; }))); }
   });
   if(dwHas(j)) h+=dwTvBlocks(j);   // v2.9.8 mold drawings, one page each
-  if(msData){
-    var msFirst={np:1,full:1,sub:"MACHINE SETTINGS"};
-    function addMs(bar, table){
-      h+=tvBlk(bar,table,msFirst);
-      msFirst={};
-    }
-    if(msData.header.length) addMs('MACHINE SETTINGS',kvT(msData.header));
-    ["L","R"].forEach(function(side){
-      var rows=tvMsRows(msData.groups,side);
-      if(rows.length) addMs((msFirst.np?"MACHINE SETTINGS":""),
-        tvTbl("tv-ms",TV_MSHEAD,rows,'<colgroup><col style="width:43%"><col></colgroup>'));
-    });
-    msData.notes.forEach(function(p){
-      addMs(esc(p[0].toUpperCase()),tvTbl("","",['<tr><td class="pre">'+esc(p[1])+'</td></tr>']));
-    });
-  }
   if(slHas(j)){ var slb=slTvBlocks(j, bn); h+=slb.html; bn=slb.bn; }   // v2.9.7 settings report
   return '<div class="rs-pages tv-pages"><div class="tv-src">'+h+'</div></div>';
 }
@@ -6458,7 +6520,7 @@ function refSheetHtml(j){
   var chd = function(t, gallery){ return '<div class="rs-hd small">'+rsBrandHtml(B, true)+'<div class="rs-title"><div class="rs-t1">'+ (gallery?'':'MOLD / JOB REFERENCE SHEET — ')+t+ex+'</div><div class="rs-t2" style="font-size:'+Math.min(tsize,20)+'px">'+esc(title)+'</div></div><div class="rs-slogan">'+esc(B.slogan||"")+'</div></div>'; };
   if(dwN) out += dwRsPages(j, chd, B, 2, pages);   // v2.9.8 mold drawings right after the reference page
   photoPages.forEach(function(page, i){ out+=pgRsPage(page,chd(esc(page.title.toUpperCase()),true),B,j,i+2+dwN,pages); });
-  if(msData) out += '<div class="rs-page msp">'+chd("MACHINE SETTINGS")+msSheetBlock(msData)+rsFooter(B, j, pages-slPagesN(j), pages)+'</div>';
+  if(msData) out += '<div class="rs-page msp">'+chd("MOLD SETTINGS")+msSheetBlock(msData)+rsFooter(B, j, pages-slPagesN(j), pages)+'</div>';
   if(slOn) out += '<div class="rs-page slp">'+chd("SETTINGS REPORT")+slSheetBlock(j)+rsFooter(B, j, pages-(rbOn?1:0), pages)+'</div>';
   if(rbOn) out += '<div class="rs-page slp rbp">'+chd("ROBOT SETTINGS")+rbSheetBlock(j)+rsFooter(B, j, pages, pages)+'</div>';
   if(proc || more) out += '<template class="rs-more-tpl"><div class="rs-page more">'+chd("CONT.")+'<div class="rs-cont">Material, process &amp; other specs (continued from page 1)</div><div class="rs-morebody"></div>'+rsFooter(B, j, 2, pages+1)+'</div></template>';
@@ -6536,7 +6598,7 @@ function processSheetHtml(j){
     (printText(j.toolNumber)? '<div class="tn">'+esc(j.toolNumber)+'</div>':'')+(printText(j.partName)? '<div class="pn">'+esc(j.partName)+'</div>':'')+'</div>'+
     '<div class="ps-id"><div class="k">JOB ID</div><div class="v">'+esc(shortId(j))+'</div></div>'+
     (info.length? '<div class="ps-info">'+info.map(function(p){ return '<div><div class="k">'+esc(p[0])+'</div><div class="v">'+esc(p[1])+'</div></div>'; }).join("")+'</div>' : '')+
-    (secs? '<div class="ps-body">'+secs+'</div>' : '')+(msData? '<div class="ps-sec ps-ms"><h4>Machine settings</h4>'+msSheetBlock(msData)+'</div>' : '')+(slHas(j)? '<div class="ps-sec ps-sl"><h4>Settings report</h4>'+slSheetBlock(j)+rbSheetBlock(j, true)+'</div>' : '')+
+    (secs? '<div class="ps-body">'+secs+'</div>' : '')+(msData? '<div class="ps-sec ps-ms"><h4>Mold settings</h4>'+msSheetBlock(msData)+'</div>' : '')+(slHas(j)? '<div class="ps-sec ps-sl"><h4>Settings report</h4>'+slSheetBlock(j)+rbSheetBlock(j, true)+'</div>' : '')+
     (runs.length? '<div class="ps-log"><div class="ps-sec"><h4>Recent runs</h4></div><table><tbody>'+runs.map(function(pairs){ return '<tr><td>'+pairs.map(function(p){ return '<b>'+esc(p[0])+':</b> '+esc(p[1]); }).join(" · ")+'</td></tr>'; }).join("")+'</tbody></table></div>' : '')+
     '<div class="ps-ft"><span>Tooling Job Log · '+esc(shortId(j))+'</span><span>Printed '+esc(fmtDate(nowIso()))+' — verify against the current process before running</span></div></div>'+dwPsHtml(j)+pgProcessPages(j);
 }
@@ -6547,8 +6609,9 @@ function viewPrint(){
   if(CREW) h += crewTabs(j, "print");
   h += '<div class="seg no-print" style="grid-template-columns:1fr 1fr 1fr;margin-top:12px" role="tablist" aria-label="Sheet layout"><button class="active'+(lay==="traveler"?' sel':'')+'" data-act="setLayout" data-v="traveler" role="tab" aria-selected="'+(lay==="traveler")+'">🧾 Traveler</button><button class="active'+(lay==="reference"?' sel':'')+'" data-act="setLayout" data-v="reference" role="tab" aria-selected="'+(lay==="reference")+'">📋 Reference sheet</button><button class="active'+(lay==="process"?' sel':'')+'" data-act="setLayout" data-v="process" role="tab" aria-selected="'+(lay==="process")+'">⚙️ Process sheet</button></div>';
   if(n) h += '<div class="no-print" style="margin-top:10px"><div class="faint" style="font-weight:700;margin:0 2px 4px">Mold &amp; part photo layout</div><div class="seg" style="grid-template-columns:repeat(2,1fr)" role="tablist" aria-label="Mold and part photo layout">'+PHOTO_LAYOUTS.map(function(o){ var on=photoLayout()===o[0]; return '<button class="active'+(on?' sel':'')+'" data-act="setPhotoLayout" data-v="'+o[0]+'" role="tab" aria-selected="'+on+'">'+o[1]+'</button>'; }).join("")+'</div></div>';
-  if(lay==="traveler") h += '<p class="faint no-print" style="margin:6px 2px 0">Part info, material &amp; process, supplies, instructions, carton, machine settings, and separate mold, part &amp; setup photo galleries · Letter · '+'<span id="tvPageCount">…</span>. Branding: ⚙️ Settings.</p>'; else
+  if(lay==="traveler") h += '<p class="faint no-print" style="margin:6px 2px 0">Part info, what the job needs, instructions, mold settings, drawings, and separate mold, part &amp; setup photo galleries · Letter · '+'<span id="tvPageCount">…</span>. Branding: ⚙️ Settings.</p>'; else
   h += '<p class="faint no-print" style="margin:6px 2px 0">'+(lay==="reference"? 'Photos ('+n+'), part info, material &amp; process, supplies, carton, instructions &amp; any other specs · Letter · <span id="rsPageCount">'+pages+' page'+(pages>1?'s':'')+'</span>. Branding: ⚙️ Settings.' : 'Specs, temperatures, pressures, setup steps and recent runs.')+'</p>';
+  if(lay==="traveler" && !CREW && !msPrintData(printJob(j))) h += '<div class="card no-print" id="msNone"><div class="card-bd"><b>No mold settings saved'+(machMulti(j)? " for "+esc(machName(j)) : "")+'</b><p class="faint" style="margin:4px 0 8px">Scan or type them on the job sheet and they print here as the Mold settings section.</p><button class="btn ghost block" data-act="msGo">⚙️ Add mold settings</button></div></div>';
   if(machMulti(j)) h += '<div class="no-print" style="margin-top:10px"><div class="faint" style="font-weight:700;margin:0 2px 4px">Settings for</div>'+machBarHtml(j, false)+'</div>';
   h += pdfNameBoxHtml(j, lay);
   h += '<div class="btnrow no-print" style="margin-top:12px"><button class="btn primary tall" data-act="sharePdf" id="sharePdfBtn">📤 Share PDF</button><button class="btn ghost tall" data-act="print">🖨️ Print / Save PDF</button></div>';
@@ -6805,7 +6868,7 @@ function renderModal(){
     var items=m.items||[], main=[], loose=[];
     items.forEach(function(r, i){ (r.loose? loose : main).push(i); });
     h = '<h3>Review scanned values</h3><p class="sub">'+esc(m.summary||"")+'</p>';
-    if((m.unknownScreens||[]).length) h += '<div class="rv-warn" id="rvUnknownScreen" style="font-size:15px">⚠ <b>Machine screen not recognized yet</b> ('+m.unknownScreens.map(esc).join(", ")+'). The app can read these screens so far: TMC 250E Clamp &amp; Ejector, Carriage / Screw charge, Injection &amp; cushion, Corepull, and the Yizumi screens. Nothing from '+(m.unknownScreens.length>1? 'these photos' : 'this photo')+' was filled in. Send the photo to Spec. Bot so it can learn this screen.</div>';
+    if((m.unknownScreens||[]).length) h += '<div class="rv-warn" id="rvUnknownScreen" style="font-size:15px">⚠ <b>Couldn’t read '+(m.unknownScreens.length>1? 'these photos' : 'this photo')+'</b> ('+m.unknownScreens.map(esc).join(", ")+'). Nothing from '+(m.unknownScreens.length>1? 'them' : 'it')+' was filled in. Take it again: whole screen in the picture, close up, phone held still, and step to the side if you see your reflection.<br><span style="font-size:13px">Screens it reads: TMC Machine Monitor, Clamp &amp; Ejector, Screw &amp; Carriage, Injection &amp; Cushion, Corepull, Temperature, and the Yizumi screens.</span></div>';
     if(rvNothing(m)) h += '<div class="rv-warn" id="rvNothing" style="font-size:15px">⚠ <b>No values were found</b> on '+(((m.docs||[]).length>1)? 'these photos' : 'this photo')+', so nothing will be saved. Try a straight-on photo with the whole screen or sheet in the frame, no glare, or use Paste text.</div>';
     if(m.ms && ((m.ms.rows||[]).length || !m.ms.robot)) h += msReviewHtml(m.ms);
     h += rbReviewHtml(m);
@@ -6830,7 +6893,7 @@ function renderModal(){
     if(m.raw) h += '<details><summary class="linkbtn" style="display:flex;align-items:center">Show scanned text</summary><pre class="raw">'+esc(m.raw)+'</pre></details>';
     h += datalists();
     if((m.scanFiles||[]).length) h += phoneBoxHtml(m.scanFiles) + driveBoxHtml();
-    h += '<div class="actions"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn primary" data-act="rvApply">'+(state.scanTarget && state.scanTarget.newJob? 'Create job' : 'Apply selected')+'</button></div>';
+    h += rvLeaveHtml(m)+'<div class="actions"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn primary" data-act="rvApply">'+(state.scanTarget && state.scanTarget.newJob? 'Create job' : 'Apply selected')+'</button></div>';
   } else if(m.type==="addField"){
     h = '<h3>Add field</h3><div class="field"><label class="fl" for="nfLabel">Label</label><input class="inp" id="nfLabel" placeholder="e.g. Cushion, Clamp tonnage, Ejector stroke"></div>'+
       '<div class="hdr-grid"><div><label class="fl" for="nfVal">Value</label><input class="inp" id="nfVal" placeholder="optional"></div><div><label class="fl" for="nfUnit">Unit</label><input class="inp" id="nfUnit" list="unitList" placeholder="psi, °F, s…"></div></div>'+datalists()+
@@ -7347,19 +7410,19 @@ function dsErr(e){ showToast((e && e.message)||"That didn’t work. Try again.",
 function dsCam(){
   var D=DS; if(!D) return; dsHide();
   loadProScan().then(function(){ if(DS!==D) return; var j=getJob(D.job);
-    window.TJLProScan.open({defaultType:"drawing", lockType:true, startCamera:true, singleCapture:true, context:j? jobTitle(j) : "",
-      onDone:function(files){ if(DS===D) dsAdd(files); }, onCancel:function(){ if(DS!==D) return; D.replace=null; if(D.pages.length) dsOpen(D.cur); else dsClose(); } });
-  }).catch(function(){ if(DS!==D) return; showToast("The camera isn’t available here. Use Add PDF or photo.", {err:true, ms:6500}); if(D.pages.length) dsOpen(D.cur); else dsClose(); });
+    window.TJLProScan.open({defaultType:D.doc? "sheet" : "drawing", lockType:true, startCamera:true, singleCapture:true, context:j? jobTitle(j) : "",
+      onDone:function(files){ if(DS===D) dsAdd(files); }, onCancel:function(){ if(DS!==D) return; D.replace=null; if(D.pages.length) dsOpen(D.cur); else dsQuit(); } });
+  }).catch(function(){ if(DS!==D) return; showToast(D.doc? "The camera isn’t available here. Choose a picture from Gallery or Files." : "The camera isn’t available here. Use Add PDF or photo.", {err:true, ms:6500}); if(D.pages.length) dsOpen(D.cur); else dsQuit(); });
 }
 function dsAdd(files){   // one shot, or several pictures from the gallery
   var D=DS, L=Array.prototype.slice.call(files||[]), room=DW.maxPages-D.pages.length+(D.replace!=null?1:0), over=L.length>room, bad=0, first=-1; L=L.slice(0, room);
-  setBusy("Finding the drawing…");
+  setBusy(D.doc? "Finding the page…" : "Finding the drawing…");
   L.reduce(function(p, f){ return p.then(function(){ return loadImage(f).then(function(im){
     var w=im.naturalWidth, h=im.naturalHeight, s=Math.min(1, DW.side/Math.max(w,h), Math.sqrt(DW.maxPx/(w*h))), c=mkCanvas(w*s, h*s); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
-    var q=dsFind(c); return canvasJpeg(c, 0.95).then(function(b){ c.width=c.height=1; var pg={blob:b, q:q||dsWhole(), found:!!q, look:"clean"}; if(D.replace!=null){ D.pages[D.replace]=pg; if(first<0) first=D.replace; D.replace=null; } else { D.pages.push(pg); if(first<0) first=D.pages.length-1; } }); }).catch(function(){ bad++; }); }); }, Promise.resolve())
-  .then(function(){ setBusy(null); if(DS!==D) return; D.replace=null; if(over || bad) showToast(over? "One drawing can have "+DW.maxPages+" pages." : "Couldn’t open "+bad+" picture"+(bad>1?"s":"")+".", {err:true}); if(D.pages.length) dsOpen(first<0? D.cur : first); else dsClose(); });
+    var q=dsFind(c); return canvasJpeg(c, 0.95).then(function(b){ c.width=c.height=1; var pg={blob:b, name:f.name||"", q:q||dsWhole(), found:!!q, look:"clean"}; if(D.replace!=null){ D.pages[D.replace]=pg; if(first<0) first=D.replace; D.replace=null; } else { D.pages.push(pg); if(first<0) first=D.pages.length-1; } }); }).catch(function(){ bad++; }); }); }, Promise.resolve())
+  .then(function(){ setBusy(null); if(DS!==D) return; D.replace=null; if(over || bad) showToast(over? (D.doc? "One scan" : "One drawing")+" can have "+DW.maxPages+" pages." : "Couldn’t open "+bad+" picture"+(bad>1?"s":"")+".", {err:true}); if(D.pages.length) dsOpen(first<0? D.cur : first); else dsQuit(); });
 }
-function dsWhole(){ return [{x:.04,y:.04},{x:.96,y:.04},{x:.96,y:.96},{x:.04,y:.96}]; }
+function dsWhole(){ return [{x:.02,y:.02},{x:.98,y:.02},{x:.98,y:.98},{x:.02,y:.98}]; }
 // The sheet is the biggest bright area; its corners are the points furthest out along the two diagonals
 function dsFind(src){
   var s=300/Math.max(src.width, src.height), w=Math.round(src.width*s), h=Math.round(src.height*s), c=mkCanvas(w, h), g=c.getContext("2d", {willReadFrequently:true}); g.imageSmoothingQuality="high"; g.filter="blur(2px)"; g.drawImage(src, 0, 0, w, h);
@@ -7386,8 +7449,9 @@ function dsBlob(L, w, h, th){
 function dsEdges(src){
   var s=Math.min(1, 1000/Math.max(src.width, src.height)), w=Math.round(src.width*s), h=Math.round(src.height*s), c=mkCanvas(w, h), g=c.getContext("2d", {willReadFrequently:true}); g.imageSmoothingQuality="high"; g.filter="blur(1px)"; g.drawImage(src, 0, 0, w, h);
   var d=g.getImageData(0,0,w,h).data, at=function(x, y){ x=Math.round(x); y=Math.round(y); if(x<0||y<0||x>=w||y>=h) return -1; var i=(y*w+x)*4; return d[i]*0.3+d[i+1]*0.4+d[i+2]*0.3; }, R=Math.round(Math.max(w,h)*0.028);
-  return function(q){ if(!q){ d=null; return null; } var sup=1, P=q.map(function(p){ return {x:p.x*w, y:p.y*h}; }), lines=[];
-  for(var e=0;e<4;e++){ var a=P[e], b=P[(e+1)%4], L=Math.hypot(b.x-a.x, b.y-a.y), tx=(b.x-a.x)/L, ty=(b.y-a.y)/L, nx=ty, ny=-tx, pts=[];   // n points away from the sheet
+  return function(q){ if(!q){ d=null; return null; } var sup=1, cut=0, P=q.map(function(p){ return {x:p.x*w, y:p.y*h}; }), lines=[];
+  for(var e=0;e<4;e++){ var a=P[e], b=P[(e+1)%4], L=Math.hypot(b.x-a.x, b.y-a.y), rim=[a.y+b.y<h*.02, a.x+b.x>w*1.98, a.y+b.y>h*1.98, a.x+b.x<w*.02][e]; if(rim){ lines.push([[0,0,w,0],[w,0,0,h],[w,h,-w,0],[0,h,0,-h]][e]); cut++; if(cut>1) return null; continue; }   // the sheet runs off this side of the picture
+    var tx=(b.x-a.x)/L, ty=(b.y-a.y)/L, nx=ty, ny=-tx, pts=[];   // n points away from the sheet
     for(var k=0;k<60;k++){ var t=L*(0.06+0.88*k/59), bx=a.x+tx*t, by=a.y+ty*t, best=9, off=null, V=[]; for(var o=-R;o<=R;o++){ var i1=at(bx+nx*(o-2), by+ny*(o-2)), i2=at(bx+nx*(o-5), by+ny*(o-5)), o1=at(bx+nx*(o+2), by+ny*(o+2)), o2=at(bx+nx*(o+5), by+ny*(o+5)); if(i1<0||i2<0||o1<0||o2<0) continue; var v=Math.min(i1,i2)-Math.max(o1,o2); V.push([o,v]); if(v>best) best=v; } for(var z=V.length-1;z>=0;z--) if(best>9 && V[z][1]>best*0.4){ var pk=z; while(pk>0 && V[pk-1][1]>=V[pk][1]) pk--; off=V[pk][0]; break; } if(off!=null) pts.push({t:t, o:off}); }   // both sides must hold for a few pixels, and the outermost change wins, so a drawn line is not taken for the edge
     var m=0, c0=0; for(var r=0;r<4;r++){ var n=pts.length, st=0, so=0, tt=0, to=0; pts.forEach(function(p){ st+=p.t; so+=p.o; tt+=p.t*p.t; to+=p.t*p.o; }); m=(n*to-st*so)/((n*tt-st*st)||1); c0=(so-m*st)/n; var res=pts.map(function(p){ return Math.abs(p.o-m*p.t-c0); }).sort(function(x,y){ return x-y; }), lim=Math.max(1.5, res[res.length>>1]*2.2), keep=pts.filter(function(p){ return Math.abs(p.o-m*p.t-c0)<=lim; }); if(keep.length<15 || keep.length===n) break; pts=keep; }
     sup=Math.min(sup, pts.length/60); if(sup<0.45) return null;
@@ -7395,6 +7459,7 @@ function dsEdges(src){
   var out=[0,1,2,3].map(function(i){ var u=lines[(i+3)%4], v=lines[i], D=u[2]*v[3]-u[3]*v[2]; if(Math.abs(D)<1e-6) return q[i]; var t=((v[0]-u[0])*v[3]-(v[1]-u[1])*v[2])/D; return {x:Math.max(0, Math.min(1, (u[0]+u[2]*t)/w)), y:Math.max(0, Math.min(1, (u[1]+u[3]*t)/h))}; });
   return dsConvex(out) && out.every(function(p, i){ return Math.hypot(p.x-q[i].x, p.y-q[i].y)<0.06; })? {q:out, score:sup} : null; };
 }
+function dsLook(D, p){ return D.doc && p.look==="clean"? "doc" : p.look; }
 function dsConvex(q){ return q.every(function(p, i){ var a=q[(i+1)%4], b=q[(i+2)%4]; return (a.x-p.x)*(b.y-a.y)-(a.y-p.y)*(b.x-a.x)>0.002; }); }
 // Straightens the four-cornered part of src. max = longest side of the result
 function dsWarp(src, q, look, max){
@@ -7405,36 +7470,73 @@ function dsWarp(src, q, look, max){
   var a=P[1].x-P[0].x+g*P[1].x, b=P[3].x-P[0].x+h*P[3].x, d=P[1].y-P[0].y+g*P[1].y, e=P[3].y-P[0].y+h*P[3].y, S=src.getContext("2d", {willReadFrequently:true}).getImageData(0,0,sw,sh).data, c=mkCanvas(W, H), cg=c.getContext("2d"), O=cg.createImageData(W, H), o=O.data, i=0;
   for(var y=0;y<H;y++){ var v=(y+.5)/H; for(var x=0;x<W;x++, i+=4){ var u=(x+.5)/W, z=g*u+h*v+1, X=(a*u+b*v+P[0].x)/z-.5, Y=(d*u+e*v+P[0].y)/z-.5; if(X<0) X=0; else if(X>sw-1.001) X=sw-1.001; if(Y<0) Y=0; else if(Y>sh-1.001) Y=sh-1.001;
     var x0=X|0, y0=Y|0, fx=X-x0, fy=Y-y0, n=(y0*sw+x0)*4, m=n+sw*4, A=(1-fx)*(1-fy), B=fx*(1-fy), C=(1-fx)*fy, D=fx*fy; o[i]=S[n]*A+S[n+4]*B+S[m]*C+S[m+4]*D; o[i+1]=S[n+1]*A+S[n+5]*B+S[m+1]*C+S[m+5]*D; o[i+2]=S[n+2]*A+S[n+6]*B+S[m+2]*C+S[m+6]*D; o[i+3]=255; } }
-  if(look==="clean") dsClean(o, W, H); cg.putImageData(O, 0, 0); return c;
+  if(look==="clean" || look==="doc") dsClean(o, W, H, look==="doc"); cg.putImageData(O, 0, 0); return c;
 }
-// White paper, dark lines: every spot is measured against the paper around it, so shadows and yellow light go away
-function dsClean(o, W, H){
-  var cell=Math.max(8, Math.round(Math.max(W,H)/36)), cw=Math.ceil(W/cell)+1, ch=Math.ceil(H/cell)+1, bg=new Float32Array(cw*ch*3), hist=new Uint32Array(256), x, y, k, cx, cy;
+// White paper, dark lines (v2.24.0). Three steps: 1. even out the light (every spot is measured against the paper around it), 2. sharpen,
+// 3. ink: each thin line or letter is measured against what is right behind it and brought up to full black, so faint and grey print comes out dark.
+// Grey and colored areas stay as they are. o = RGBA of a W x H sheet, changed in place.
+function dsClean(o, W, H, doc){
+  var cell=Math.max(8, Math.round(Math.max(W,H)/36)), cw=Math.ceil(W/cell)+1, ch=Math.ceil(H/cell)+1, bg=new Float32Array(cw*ch*3), hist=new Uint32Array(256), N=W*H, x, y, k, cx, cy, i;
   for(cy=0;cy<ch;cy++) for(cx=0;cx<cw;cx++) for(k=0;k<3;k++){ hist.fill(0); var n=0, x0=Math.max(0, cx*cell-cell), x1=Math.min(W, cx*cell+cell), y0=Math.max(0, cy*cell-cell), y1=Math.min(H, cy*cell+cell), st=Math.max(1, cell>>4);
     for(y=y0;y<y1;y+=st) for(x=x0;x<x1;x+=st){ hist[o[(y*W+x)*4+k]]++; n++; } var need=n*0.15, v=255; while(v>0 && (need-=hist[v])>0) v--; bg[(cy*cw+cx)*3+k]=v; }
   var all=Array.prototype.slice.call(bg).sort(function(a,b){ return a-b; }), floor=Math.max(40, all[all.length>>1]*0.45); for(x=0;x<bg.length;x++) if(bg[x]<floor) bg[x]=floor;   // a big dark block stays dark
-  for(y=0;y<H;y++){ cy=(y/cell)|0; var fy=y/cell-cy; for(x=0;x<W;x++){ cx=(x/cell)|0; var fx=x/cell-cx, p=(cy*cw+cx)*3, q=p+cw*3, i=(y*W+x)*4; for(k=0;k<3;k++){ var b=(bg[p+k]*(1-fx)+bg[p+3+k]*fx)*(1-fy)+(bg[q+k]*(1-fx)+bg[q+3+k]*fx)*fy, t=(o[i+k]/b-0.30)/0.60; o[i+k]=t<=0? 0 : t>=1? 255 : 255*t; } } }
+  var L=new Uint8Array(N);
+  for(y=0;y<H;y++){ cy=(y/cell)|0; var fy=y/cell-cy; for(x=0;x<W;x++){ cx=(x/cell)|0; var fx=x/cell-cx, p=(cy*cw+cx)*3, q=p+cw*3, t=y*W+x; i=t*4; for(k=0;k<3;k++){ var b=(bg[p+k]*(1-fx)+bg[p+3+k]*fx)*(1-fy)+(bg[q+k]*(1-fx)+bg[q+3+k]*fx)*fy; o[i+k]=Math.min(255, o[i+k]/b*246); } L[t]=(o[i]*77+o[i+1]*150+o[i+2]*29)>>8; } }
+  var R=Math.max(4, Math.round(Math.max(W,H)/260)), S=dsBox(L, W, H, 1), back=dsBox(dsRank(dsRank(S, W, H, R, 1), W, H, R, -1), W, H, 2), ink=new Uint8Array(N), soft=new Uint8Array(N);   // back = the picture with everything thinner than 2R taken out
+  for(t=0;t<N;t++){ var B=Math.max(back[t], 30), D=255*(1-(L[t]+(L[t]-S[t])*1.2)/B), M=255*(1-S[t]/B); ink[t]=D<0? 0 : D>255? 255 : D; soft[t]=M<0? 0 : M; }   // ink = sharpened, soft = average of 3 x 3: both 0..255 of what is behind
+  var deep=dsBox(dsRank(dsBox(ink, W, H, 1), W, H, R, 1), W, H, R), LUT=[], e, d, nh=new Uint32Array(256), nn=0, lo=0;   // deep = how dark the darkest ink close by is
+  for(t=0;t<N;t+=7) if(deep[t]<60){ nh[soft[t]]++; nn++; } for(d=nn*0.9;lo<255 && (d-=nh[lo])>0;) lo++; lo=Math.max(DS_INK.lo[0], Math.min(DS_INK.lo[1], lo*1.25));   // paper grain in this picture
+  var low=new Float32Array(cw*ch), h2=new Uint32Array(256);   // a shaded bar (what is behind the ink is not white there) is grainy all over: on document scans (never on drawings, where the smallest print counts), only there the limit goes up with the usual value around that spot
+  for(cy=0;cy<ch;cy++) for(cx=0;cx<cw;cx++){ low[cy*cw+cx]=lo; if(!doc) continue; h2.fill(0); var m=0, hx0=Math.max(0, cx*cell-(cell>>1)), hx1=Math.min(W, cx*cell+(cell>>1)), hy0=Math.max(0, cy*cell-(cell>>2)), hy1=Math.min(H, cy*cell+(cell>>2)+1); for(y=hy0;y<hy1;y+=2) for(x=hx0;x<hx1;x+=2)if(back[y*W+x]<234){ h2[soft[y*W+x]]++; m++; } var u=0; m*=0.5; while(u<255 && (m-=h2[u])>0) u++; low[cy*cw+cx]=u>3? Math.max(lo, Math.min(34, u*DS_INK.dots)) : lo; }
+  for(e=0;e<256;e++){ LUT[e]=new Uint8ClampedArray(256); var top=Math.max(DS_INK.faint, Math.min(e*0.62, DS_INK.full)); for(d=0;d<256;d++){ var z=Math.min(1, d/top); LUT[e][d]=Math.round(255*z*(2-z)); } }
+  for(t=0;t<N;t++){ i=t*4; x=t%W; y=(t/W)|0; cx=(x/cell)|0; cy=(y/cell)|0; var ax=x/cell-cx, ay=y/cell-cy, ci=cy*cw+cx, lim=(low[ci]*(1-ax)+low[ci+1]*ax)*(1-ay)+(low[ci+cw]*(1-ax)+low[ci+cw+1]*ax)*ay, sh=doc? (236-back[t])/8 : 0, gate=(soft[t]-(sh<=0? lo : sh<1? lo+(lim-lo)*sh : lim))/DS_INK.ramp, g=gate<=0? 0 : LUT[deep[t]][ink[t]]*(gate<1? gate : 1), B2=back[t], w=B2>=212? 255 : 255*Math.pow(B2/212, 1.15), f=w/Math.max(1, B2), mx=Math.max(o[i],o[i+1],o[i+2]), mn=Math.min(o[i],o[i+1],o[i+2]), col=mx-mn>55? Math.min(1, (mx-mn-55)/60) : 0;
+    for(k=0;k<3;k++){ var paper=col? Math.min(255, o[i+k]*f) : w, inkc=col? (o[i+k]-mn)*0.9*col : 0, pv=col? paper*col+w*(1-col) : w; o[i+k]=pv+(Math.min(inkc, pv)-pv)*g/255; } }
+  dsTrim(o, W, H);
+}
+// The edge of the sheet is never perfectly straight: whatever is dark right at the border (table, shadow) is made white, inward until real paper
+function dsTrim(o, W, H){
+  var deepest=Math.round(Math.max(W,H)*0.014), go=function(i, step){ for(var n=0, clear=0;n<deepest && clear<3;n++, i+=step){ var v=Math.min(o[i*4],o[i*4+1],o[i*4+2]); if(v>235) clear++; else clear=0; o[i*4]=o[i*4+1]=o[i*4+2]=255; } }, x, y;
+  for(x=0;x<W;x++){ go(x, W); go((H-1)*W+x, -W); } for(y=0;y<H;y++){ go(y*W, 1); go(y*W+W-1, -1); }
+}
+var DS_INK={lo:[9,15], ramp:8, dots:3, faint:50, full:120};   // a mark must be darker than lo (of 255) over 3 x 3 dots to count as ink, so grain and print showing through from the back stay out while a pale decimal point is kept; faint..full = where ink becomes fully black
+function dsBox(A, W, H, r){   // average over (2r+1) x (2r+1)
+  var T=new Uint8Array(W*H), O=new Uint8Array(W*H), n=2*r+1, x, y, s, k;
+  for(y=0;y<H;y++){ k=y*W; s=A[k]*(r+1); for(x=1;x<=r;x++) s+=A[k+Math.min(x,W-1)]; for(x=0;x<W;x++){ T[k+x]=s/n+.5; s+=A[k+Math.min(W-1,x+r+1)]-A[k+Math.max(0,x-r)]; } }
+  var C=new Int32Array(W); for(x=0;x<W;x++){ s=T[x]*(r+1); for(y=1;y<=r;y++) s+=T[Math.min(y,H-1)*W+x]; C[x]=s; }
+  for(y=0;y<H;y++){ var a=Math.min(H-1,y+r+1)*W, b=Math.max(0,y-r)*W; k=y*W; for(x=0;x<W;x++){ O[k+x]=C[x]/n+.5; C[x]+=T[a+x]-T[b+x]; } }
+  return O;
+}
+function dsRank(A, W, H, r, sign){   // brightest (sign 1) or darkest (-1) value within r, both directions
+  var run=function(src, out, n, m, step, next){ var w=2*r+1, pre=new Uint8Array(n+2*r), suf=new Uint8Array(n+2*r), len=n+2*r, j, i;
+    for(j=0;j<m;j++){ var o=j*next, at=function(i){ i-=r; return src[o+(i<0?0:i>=n?n-1:i)*step]; };
+      for(i=0;i<len;i++){ var v=at(i); pre[i]= i%w===0? v : sign>0? (pre[i-1]>v? pre[i-1] : v) : (pre[i-1]<v? pre[i-1] : v); }
+      for(i=len-1;i>=0;i--){ var v2=at(i); suf[i]= (i===len-1 || (i+1)%w===0)? v2 : sign>0? (suf[i+1]>v2? suf[i+1] : v2) : (suf[i+1]<v2? suf[i+1] : v2); }
+      for(i=0;i<n;i++){ var a=suf[i], b=pre[i+2*r]; out[o+i*step]= sign>0? (a>b? a : b) : (a<b? a : b); } } return out; };
+  return run(run(A, new Uint8Array(W*H), W, H, 1, W), new Uint8Array(W*H), H, W, W, 1);
 }
 /* the screen */
 function dsHide(){ var r=$("dsRoot"); if(r) r.remove(); document.body.style.overflow=""; }
+// A paper document (v2.24.0): same screen, but the pages go to the reader instead of Mold drawings
+function dsDoc(files, done, cancel){ DS={doc:{done:done, cancel:cancel}, pages:[], cur:0, view:"result", replace:null}; dsAdd(files); }
+function dsQuit(){ var d=DS && DS.doc; dsClose(); if(d && d.cancel) d.cancel(); }   // nothing was scanned
 function dsClose(){ dsHide(); if(DS && DS.src) DS.src.width=DS.src.height=1; DS=null; }
-function dsOpen(i){ var D=DS; D.cur=Math.max(0, Math.min(i, D.pages.length-1)); D.view="adjust"; return loadImage(D.pages[D.cur].blob).then(function(im){ if(DS!==D) return; if(D.src) D.src.width=D.src.height=1; var c=mkCanvas(im.naturalWidth, im.naturalHeight); c.getContext("2d").drawImage(im,0,0); D.src=c; dsDraw(); }).catch(dsErr); }
+function dsOpen(i){ var D=DS; D.cur=Math.max(0, Math.min(i, D.pages.length-1)); D.res=null; D.view=D.doc && D.pages[D.cur].found? "result" : "adjust"; return loadImage(D.pages[D.cur].blob).then(function(im){ if(DS!==D) return; if(D.src) D.src.width=D.src.height=1; var c=mkCanvas(im.naturalWidth, im.naturalHeight); c.getContext("2d").drawImage(im,0,0); D.src=c; dsDraw(); }).catch(dsErr); }
 function dsTurn(){ var D=DS, p=D.pages[D.cur], s=D.src, c=mkCanvas(s.height, s.width), g=c.getContext("2d"); g.translate(c.width, 0); g.rotate(Math.PI/2); g.drawImage(s, 0, 0); var q=p.q.map(function(a){ return {x:1-a.y, y:a.x}; }); p.q=[q[3],q[0],q[1],q[2]]; s.width=s.height=1; D.src=c; return canvasJpeg(c, 0.95).then(function(b){ p.blob=b; }).then(dsDraw); }
 function dsDraw(){
-  var D=DS; if(!D) return; dsHide(); document.body.style.overflow="hidden"; var p=D.pages[D.cur], n=D.pages.length, res=D.view==="result", r=document.createElement("div"); r.id="dsRoot"; r.className="ds"; r.setAttribute("role","dialog"); r.setAttribute("aria-label","Scan drawing");
+  var D=DS; if(!D) return; dsHide(); document.body.style.overflow="hidden"; var p=D.pages[D.cur], n=D.pages.length, res=D.view==="result", r=document.createElement("div"); r.id="dsRoot"; r.className="ds"; r.setAttribute("role","dialog"); r.setAttribute("aria-label",D.doc? "Scan document" : "Scan drawing");
   var b=function(act, t, cls, x){ return '<button class="btn '+(cls||"ghost")+'" data-ds="'+act+'"'+(x||"")+'>'+t+'</button>'; };
-  r.innerHTML='<div class="ds-hd"><button class="iconbtn" data-ds="close" aria-label="Close">✕</button><b>Scan drawing'+(n>1? ' · page '+(D.cur+1)+' of '+n : '')+'</b><button class="iconbtn" data-ds="turn" aria-label="Turn a quarter">↻</button></div>'+
+  r.innerHTML='<div class="ds-hd"><button class="iconbtn" data-ds="close" aria-label="Close">✕</button><b>'+(D.doc? 'Scan document' : 'Scan drawing')+(n>1? ' · page '+(D.cur+1)+' of '+n : '')+'</b><button class="iconbtn" data-ds="turn" aria-label="Turn a quarter">↻</button></div>'+
     '<div class="ds-stage" id="dsStage"><canvas id="dsC"></canvas>'+(res? '' : '<canvas id="dsLoupe" width="220" height="220" hidden></canvas>')+'</div>'+
-    '<div class="ds-ft"><p class="ds-tip" role="status">'+(res? 'This is how it will print.' : p.found? 'Edges found. Drag a corner if one is off.' : 'Drag the four corners to the edges of the drawing.')+'</p>'+
+    '<div class="ds-ft"><p class="ds-tip" role="status">'+(res? (D.doc? 'This is how it will be saved.' : 'This is how it will print.') : p.found? 'Edges found. Drag a corner if one is off.' : 'Drag the four corners to the edges of the '+(D.doc? 'page' : 'drawing')+'.')+'</p>'+
     '<div class="seg2"><button data-ds="adjust" class="'+(res?'':'on')+'" aria-pressed="'+!res+'">Corners</button><button data-ds="result" class="'+(res?'on':'')+'" aria-pressed="'+res+'">Result</button></div>'+
     (res? '<div class="seg2 ds-look"><button data-ds="clean" class="'+(p.look==="clean"?'on':'')+'" aria-pressed="'+(p.look==="clean")+'">Clean white</button><button data-ds="photo" class="'+(p.look==="photo"?'on':'')+'" aria-pressed="'+(p.look==="photo")+'">As photographed</button></div>' : '')+
     (n>1? '<div class="ds-pages">'+D.pages.map(function(_, i){ return '<button data-ds="page" data-i="'+i+'" class="chip'+(i===D.cur?' sel':'')+'">'+(i+1)+'</button>'; }).join("")+b("del","Remove page","ghost ds-del")+'</div>' : '')+
-    '<div class="btnrow">'+b("retake","Retake")+(n<DW.maxPages? b("more","＋ Add page") : "")+'</div>'+b("save", "Save drawing"+(n>1? " ("+n+" pages)" : ""), "primary block tall")+'</div>';
+    '<div class="btnrow">'+b("retake","Retake")+(n<DW.maxPages? b("more","＋ Add page") : "")+'</div>'+b("save", (D.doc? "Use scan" : "Save drawing")+(n>1? " ("+n+" pages)" : ""), "primary block tall")+'</div>';
   document.body.appendChild(r); r.addEventListener("click", dsClick); dsPaint(); if(!res) dsDrag();
 }
 function dsPaint(){
   var D=DS, p=D.pages[D.cur], c=$("dsC"), st=$("dsStage"); if(!c) return; var dpr=Math.min(2, window.devicePixelRatio||1), mw=st.clientWidth-28, mh=st.clientHeight-28, res=D.view==="result";
-  var img=res? (D.res || (D.res=dsWarp(D.src, p.q, p.look, 1400))) : D.src, s=Math.min(mw/img.width, mh/img.height); D.w=img.width*s; D.h=img.height*s; c.style.width=D.w+"px"; c.style.height=D.h+"px"; c.width=D.w*dpr; c.height=D.h*dpr;
+  var img=res? (D.res || (D.res=dsWarp(D.src, p.q, dsLook(D, p), 1400))) : D.src, s=Math.min(mw/img.width, mh/img.height); D.w=img.width*s; D.h=img.height*s; c.style.width=D.w+"px"; c.style.height=D.h+"px"; c.width=D.w*dpr; c.height=D.h*dpr;
   var g=c.getContext("2d"); g.imageSmoothingQuality="high"; g.drawImage(img, 0, 0, c.width, c.height); if(res) return;
   var Q=p.q.map(function(a){ return {x:a.x*c.width, y:a.y*c.height}; }); g.fillStyle="rgba(8,14,22,.45)"; g.beginPath(); g.rect(0,0,c.width,c.height); Q.slice().reverse().forEach(function(a,i){ i? g.lineTo(a.x,a.y) : g.moveTo(a.x,a.y); }); g.closePath(); g.fill("evenodd");
   g.lineWidth=3*dpr; g.strokeStyle=dsConvex(p.q)? "#2fb463" : "#e24b4a"; g.beginPath(); Q.forEach(function(a,i){ i? g.lineTo(a.x,a.y) : g.moveTo(a.x,a.y); }); g.closePath(); g.stroke(); Q.forEach(function(a){ g.beginPath(); g.arc(a.x,a.y,11*dpr,0,7); g.fillStyle="#fff"; g.fill(); g.stroke(); });
@@ -7443,7 +7545,7 @@ function dsDrag(){
   var D=DS, p=D.pages[D.cur], st=$("dsStage"), c=$("dsC"), lp=$("dsLoupe"), at=-1, off=null;
   var pos=function(e){ var r=c.getBoundingClientRect(); return {x:(e.clientX-r.left)/r.width, y:(e.clientY-r.top)/r.height}; };
   st.onpointerdown=function(e){ var m=pos(e), best=1e9; p.q.forEach(function(a, i){ var d=Math.hypot((a.x-m.x)*D.w, (a.y-m.y)*D.h); if(d<best){ best=d; at=i; } }); if(best>70){ at=-1; return; } off={x:p.q[at].x-m.x, y:p.q[at].y-m.y}; st.setPointerCapture(e.pointerId); loupe(); e.preventDefault(); };
-  st.onpointermove=function(e){ if(at<0) return; var m=pos(e); p.q[at]={x:Math.max(0, Math.min(1, m.x+off.x)), y:Math.max(0, Math.min(1, m.y+off.y))}; D.res=null; dsPaint(); loupe(); };
+  st.onpointermove=function(e){ if(at<0) return; var m=pos(e); p.q[at]={x:Math.max(0, Math.min(1, m.x+off.x)), y:Math.max(0, Math.min(1, m.y+off.y))}; p.moved=true; D.res=null; dsPaint(); loupe(); };
   st.onpointerup=st.onpointercancel=function(){ at=-1; lp.hidden=true; };
   function loupe(){ var a=p.q[at], g=lp.getContext("2d"), z=D.src.width/D.w*55/2.2; lp.hidden=false; lp.style.left=a.x<.5? "auto" : "8px"; lp.style.right=a.x<.5? "8px" : "auto"; g.fillStyle="#111"; g.fillRect(0,0,220,220); g.drawImage(D.src, a.x*D.src.width-z, a.y*D.src.height-z, z*2, z*2, 0, 0, 220, 220); g.strokeStyle="#2fb463"; g.lineWidth=3; g.beginPath(); g.moveTo(110,80); g.lineTo(110,140); g.moveTo(80,110); g.lineTo(140,110); g.stroke(); }   // the finger hides the corner, so show it large on the other side
 }
@@ -7456,18 +7558,23 @@ function dsClick(e){
   else if(a==="del"){ D.res=null; D.pages.splice(D.cur,1); dsOpen(D.cur); }
   else if(a==="more"){ D.res=null; D.replace=null; dsCam(); }
   else if(a==="retake"){ D.res=null; D.replace=D.cur; dsCam(); }
-  else if(a==="close"){ if(D.sure || !D.pages.length){ dsClose(); return; } D.sure=true; t.textContent="Discard?"; t.classList.add("ds-sure"); setTimeout(function(){ if(DS===D){ D.sure=false; if(t.isConnected){ t.textContent="✕"; t.classList.remove("ds-sure"); } } }, 4000); }
+  else if(a==="close"){ if(D.sure || !D.pages.length){ dsQuit(); return; } D.sure=true; t.textContent="Discard?"; t.classList.add("ds-sure"); setTimeout(function(){ if(DS===D){ D.sure=false; if(t.isConnected){ t.textContent="✕"; t.classList.remove("ds-sure"); } } }, 4000); }
   else if(a==="save") dsSave();
 }
 function dsSave(){
   var D=DS, stored=[], pages=[], thumb="", bad=D.pages.findIndex(function(p){ return !dsConvex(p.q); }); if(bad>=0){ showToast("Fix the corners on page "+(bad+1)+" first."); dsOpen(bad); return; }
-  D.saving=true;
-  D.pages.reduce(function(P, p, i){ return P.then(function(){ setBusy("Saving page "+(i+1)+" of "+D.pages.length+"…", {pct:Math.round(i*100/D.pages.length)}); return loadImage(p.blob); }).then(function(im){ var c=mkCanvas(im.naturalWidth, im.naturalHeight); c.getContext("2d").drawImage(im,0,0); var o=dsWarp(c, p.q, p.look, DW.side); c.width=c.height=1; return dwStoreCanvas(o, i===0, stored); }).then(function(r){ pages.push(r.page); if(r.thumb) thumb=r.thumb; }); }, Promise.resolve())
+  D.saving=true; if(D.doc){ dsDocDone(D); return; }
+  D.pages.reduce(function(P, p, i){ return P.then(function(){ setBusy("Saving page "+(i+1)+" of "+D.pages.length+"…", {pct:Math.round(i*100/D.pages.length)}); return loadImage(p.blob); }).then(function(im){ var c=mkCanvas(im.naturalWidth, im.naturalHeight); c.getContext("2d").drawImage(im,0,0); var o=dsWarp(c, p.q, dsLook(D, p), DW.side); c.width=c.height=1; return dwStoreCanvas(o, i===0, stored); }).then(function(r){ pages.push(r.page); if(r.thumb) thumb=r.thumb; }); }, Promise.resolve())
   .then(function(){ var j=getJob(D.job); setBusy(null); if(!j){ stored.forEach(delPhoto); dsClose(); return; }
     var L=dwList(j), base="Mold drawing", nm=base, k=2; while(L.some(function(d){ return d.name===nm; })) nm=base+" "+(k++);
     var d={id:uid(), name:nm, kind:"image", scan:true, pages:pages, thumb:thumb, addedAt:nowIso()}; j.drawings=L.concat([d]); touch(j); saveJobs(); askPersist(); dsClose();
     var hash="#/job/"+j.id+"/drawings"; if(location.hash!==hash) go(hash); else render(); showToast("Drawing scanned"+(pages.length>1? " · "+pages.length+" pages" : "")+". Tap Rename to give it a name.", {ms:6000});
   }).catch(function(e){ setBusy(null); D.saving=false; stored.forEach(delPhoto); dsErr({message:"Couldn’t save the drawing. "+((e && e.message)||"Check the space on this phone.")}); });
+}
+// The cleaned, straightened page is kept, sent to Drive and read (no bench around it to confuse the reader). Corners never set: the reader gets the whole photo.
+function dsDocDone(D){
+  var out=[]; D.pages.reduce(function(P, p, i){ return P.then(function(){ setBusy("Cleaning page "+(i+1)+" of "+D.pages.length+"…", {pct:Math.round(i*100/D.pages.length)}); return loadImage(p.blob); }).then(function(im){ var c=mkCanvas(im.naturalWidth, im.naturalHeight); c.getContext("2d").drawImage(im,0,0); var o=dsWarp(c, p.q, dsLook(D, p), DW.side); c.width=c.height=1; return canvasJpeg(o, 0.88).then(function(b){ o.width=o.height=1; var f=new File([b], (p.name||"scan-sheet").replace(/\.[a-z0-9]{2,5}$/i,"")+".jpg", {type:"image/jpeg"}); if(!p.found && !p.moved) f._read=p.blob; out.push(f); }); }); }, Promise.resolve())
+  .then(function(){ setBusy(null); if(DS!==D) return; dsClose(); D.doc.done(out); }).catch(function(e){ setBusy(null); D.saving=false; dsErr({message:"Couldn’t clean the scan. "+((e && e.message)||"Try again.")}); });
 }
 window.addEventListener("hashchange", function(){ if(DS && !DS.saving){ if(window.TJLProScan && document.querySelector(".tps")) return; dsClose(); } });
 ACT.dwScan = function(){ var j=curJob(); if(!j || CREW || dwBusy) return; DS={job:j.id, pages:[], cur:0, view:"adjust", replace:null}; dsCam(); };
@@ -8081,7 +8188,7 @@ function msChooseProfile(t){
   if(brand) o.ms.profile=brand; else delete o.ms.profile;
   o.saveNow(); msRerenderKeep(); return true;
 }
-ACT.msSheetRows = function(){ var M=state.modal && state.modal.ms; if(!M) return; var c=msSheetRowsCheck(M); rvRerender(); if(c) showToast(c.on+' sheet row'+(c.on===1?'':'s')+' checked'); };   // v2.11.2
+ACT.msSheetRows = function(){ var M=state.modal && state.modal.ms; if(!M) return; var c=msSheetRowsCheck(M); rvRerender(); if(c) showToast(c.on+' row'+(c.on===1?'':'s')+' checked'); };   // v2.11.2
 ACT.msrSame = function(t){ var M=state.modal && state.modal.ms, r=M && M.rows[+t.getAttribute("data-i")]; if(!r) return;
   if(!r.same){ var v=r.vals.map(function(x){ return String(x||"").trim(); }).filter(Boolean)[0]||""; r.vals=[v,v,v]; r.same=true; } else r.same=false;
   r.edited=true; r.selected=true; rvRerender(); };
@@ -8359,7 +8466,17 @@ function pushRefreshSoon(){
 if("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", function(e){
   var m=e && e.data; if(m && m.type==="tjl-open" && typeof m.hash==="string" && /^#\/[A-Za-z0-9\/_-]*$/.test(m.hash)) location.hash=m.hash;   // a tapped alert asks the open app to go to its page
 });
-ACT.closeModal = closeModal;
+ACT.closeModal = function(){ if(rvAskLeave()) return; closeModal(); };
+// v2.25.0: numbers were read but nothing is checked → say so before they are lost
+function rvAskLeave(){ var m=state.modal; if(!m || m.type!=="review" || m.leaveOk || !m.ms || m.ms.rows.some(function(r){ return r.selected; }) || (m.items||[]).some(function(i){ return i.selected; }) || !msOpenRows(m.ms)) return false;
+  m.askLeave=true; rvRerender(); var b=$("rvLeave"); if(b) b.scrollIntoView({block:"center"}); return true; }
+function rvLeaveHtml(m){ if(!m.askLeave || !m.ms) return ""; var n=msOpenRows(m.ms), pre=msBrandPrefix(m.ms.brand);
+  return '<div class="card" id="rvLeave" style="border:2px solid var(--danger);padding:12px;margin:10px 0"><b>Nothing is checked, so nothing will be saved.</b><p style="margin:6px 0 10px">'+n+' row'+(n===1?' was':'s were')+' read from your photos.</p>'+
+    (pre? '<button class="btn primary block" data-act="rvLeaveCheck">✓ Check all matching</button>' : '')+'<button class="btn ghost block" style="margin-top:8px" data-act="rvLeaveStay">Keep looking</button><button class="btn ghost block" style="margin-top:8px;color:var(--danger)" data-act="rvLeaveGo">Leave without saving</button></div>'; }
+ACT.rvLeaveCheck=function(){ var m=state.modal; if(!m||!m.ms) return; m.askLeave=false; var c=msSheetRowsCheck(m.ms); rvRerender(); if(c) showToast(c.on+" row"+(c.on===1?"":"s")+" checked. Tap Apply selected to save."); };
+ACT.msCellOk=function(t){ var M=state.modal && state.modal.ms, r=M && M.rows[+t.getAttribute("data-i")], c=r && r.cells[+t.getAttribute("data-k")]; if(!c) return; c.fixed=true; if(!msBadCells(r) && !r.differs && !r.scanConflict) r.selected=true; rvRerender(); };
+ACT.rvLeaveStay=function(){ var m=state.modal; if(!m) return; m.askLeave=false; rvRerender(); };
+ACT.rvLeaveGo=function(){ var m=state.modal; if(m) m.leaveOk=true; closeModal(); };
 ACT.confirmOk = function(){ var m=state.modal; closeModal(); if(m && m.onOk) m.onOk(); };
 ACT.setStatus = function(t){ var j=curJob(); j.status=t.getAttribute("data-v"); touch(j); saveJobs(); render(); };
 ACT.setMType = function(t){ var j=curJob(), nv=machTypeOf(t.getAttribute("data-t")); if(!j || !nv || j.machineType===nv) return; if(j.machineType) recordChange(j,"Machine type",j.machineType,nv,""); j.machineType=nv; touch(j); saveJobs(); render(); };
@@ -8826,6 +8943,7 @@ ACT.needTog = function(t){ var g=t.getAttribute("data-g"); state.needOpen=state.
 ACT.needEdit = function(){ openModal({type:"needList"}); };
 function needOpenSheet(m){ state.toast=null; openModal(m); renderToast(); }   // an old message must not cover the buttons
 ACT.needMore = function(t){ needOpenSheet({type:"need", id:t.getAttribute("data-id"), more:true}); };
+ACT.msGo = function(){ var j=curJob(); if(!j) return; go("#/job/"+j.id); setTimeout(function(){ needShow(j.machineType? $("msCard") : $("machBox")); }, 120); };
 ACT.needGo = function(t){
   var j=curJob(), n=needById(t.getAttribute("data-id")); if(!j || !n) return;
   if(needIsPhoto(n) && !needHere(j, n)){ var lk=needMach(j, n); if(lk.length){ machPick(j, lk[0].id); machRerender(); } }
@@ -9806,11 +9924,12 @@ function inAppScanCamera(target){
   var job=scanJob(), brand=job && job.machineType;
   loadProScan().then(function(){
     if(state.scanTarget!==target) return;
-    if(window.TJLProScan.version!=="2.9.39") throw new Error("The scan camera update has not loaded yet");
+    if(window.TJLProScan.version!=="2.24.0") throw new Error("The scan camera update has not loaded yet");
     window.TJLProScan.open({startCamera:true,singleCapture:true,
       defaultType:target.smart && brand==="TMC" ? "tmc" : target.smart && brand==="Yizumi" ? "yizumi" : "sheet",
       context:job? [job.toolNumber,machText(job)].filter(Boolean).join(" · ") : "New job",
-      onDone:function(files){ if(state.scanTarget===target) runScanFiles(files); },
+      onDone:function(files, type){ if(state.scanTarget!==target) return; if(type!=="sheet"){ runScanFiles(files); return; }
+        dsDoc(files, function(out){ if(state.scanTarget===target) runScanFiles(out); }, function(){ if(state.scanTarget===target){ state.scanTarget=null; openModal({type:target.newJob?"newJob":target.smart?"smartScanMenu":"scanMenu"}); } }); },
       onCancel:function(){ if(state.scanTarget===target){ state.scanTarget=null; openModal({type:target.newJob?"newJob":target.smart?"smartScanMenu":"scanMenu"}); } }
     });
   }).catch(function(){
@@ -9837,7 +9956,8 @@ ACT.proScan = function(t){
     window.TJLProScan.open({ defaultType: j && j.machineType==="TMC"? "tmc" : j && j.machineType==="Yizumi"? "yizumi" : "sheet",
       context: j? [j.toolNumber, machText(j)].filter(Boolean).join(" · ") : "New job",
       onCancel:function(){ openModal({type:isNew?"newJob":"scanMenu"}); },
-      onDone:function(files){ state.scanTarget = isNew? {newJob:newJob({status:"setup"})} : {jobId:jobId}; runScanFiles(files); } });
+      onDone:function(files, type){ var run=function(L){ state.scanTarget = isNew? {newJob:newJob({status:"setup"})} : {jobId:jobId}; runScanFiles(L); };
+        if(type==="sheet") dsDoc(files, run, function(){ openModal({type:isNew?"newJob":"scanMenu"}); }); else run(files); } });
   }, function(){ showToast("Guided scan unavailable. Choose an existing photo or PDF from Gallery or Files.", {err:true,ms:6500}); openModal({type:isNew?"newJob":"scanMenu"}); });
 };
 ACT.scanNew = function(t){ startScan(t.getAttribute("data-kind"), {newJob:newJob({status:"setup"})}); };
@@ -9903,7 +10023,7 @@ function runScanFiles(files){
       }
       total++;
       if(state.busy){ state.busy.page=(state.busy.page||0)+1; state.busy.pages=list.length; }
-      return msScanImage(file, file.name, scanProg, smart && !docs, smart).then(function(r){ checkCancel(); pages.push(r); });
+      return msScanImage(file._read||file, file.name, scanProg, smart && !docs, smart).then(function(r){ checkCancel(); pages.push(r); });
     });
     });
     return chain;
@@ -9983,6 +10103,7 @@ ACT.rvApply = function(){
   var hasSelectedRow=m.ms && m.ms.rows.some(function(r){ return r.selected && r.vals.some(function(v){return String(v||"").trim();}); });
   var hasSelectedDoc=state.scanTarget && state.scanTarget.docs && ((m.items||[]).some(function(i){return i.selected;}) ||
     (m.ms && ((m.ms.corePull && m.ms.corePull.selected) || (m.ms.screenNotes && m.ms.screenNotes.selected))));
+  if(!isNew && !hasSelectedRow && rvAskLeave()) return;   // v2.25.0
   if(smart && !hasSelectedRow && !hasSelectedDoc){
     showToast("Check at least one row before applying.",{err:true}); return;
   }
@@ -10735,7 +10856,7 @@ function canvasJpeg(c, q){
 }
 // draw a picture/canvas at most DOC_MAX_SIDE px on the long side and JPEG it; shrink again if one page is still big
 function sourceToPage(src, w, h){
-  var tries=[[DOC_MAX_SIDE, DOC_JPEG_Q], [1500, 0.62], [1200, 0.55]], k=0;
+  var tries=[[2400, 0.8], [DOC_MAX_SIDE, DOC_JPEG_Q], [1500, 0.62], [1200, 0.55]], k=0;   // v2.24.0: sharper first try
   function attempt(){
     var side=tries[k][0], q=tries[k][1], s=Math.min(1, side/Math.max(w,h)), c=mkCanvas(w*s, h*s), g=c.getContext("2d");
     g.fillStyle="#ffffff"; g.fillRect(0,0,c.width,c.height); g.imageSmoothingQuality="high"; g.drawImage(src,0,0,c.width,c.height);
@@ -13237,14 +13358,14 @@ ACT.ciRejChip = function(t){ var x=$("ciRejWhy"); if(x) x.value=t.textContent; }
 ACT.ciFbRetry = function(t){ var it=CI.items[+t.getAttribute("data-i")]; if(it && it.fbDec) ciFbWrite(it, it.fbDec); };
 
 document.addEventListener("click", function(e){
-  if(e.target.id==="scrim"){ closeModal(); return; }
+  if(e.target.id==="scrim"){ ACT.closeModal(); return; }
   var t = e.target.closest("[data-act]"); if(!t) return;
   var a = t.getAttribute("data-act"); if(!ACT[a]) return;
   if(t.tagName!=="INPUT") e.preventDefault();
   ACT[a](t, e);
 });
 document.addEventListener("keydown", function(e){
-  if(e.key==="Escape" && state.modal){ closeModal(); return; }
+  if(e.key==="Escape" && state.modal){ ACT.closeModal(); return; }
   if(e.key==="Escape" && CE){ ACT.ceCancel(); return; }
   var t=e.target;
   if(e.key==="Enter" && t.classList && t.classList.contains("inscard")){ ACT.insOpen(t); return; }
@@ -14899,7 +15020,7 @@ function crewInit(){
 
 window.__tessW=function(){ return tessWorker(); }; window.__yzPrep=function(i){ return yzPrep(i); };
 window.__tjlState=function(){ return state; };
-window.__tjl = {ds:function(){ return DS; }, mm:{all:machAll, view:machView, pick:machPick, add:machNew, unchecked:machUnchecked, crew:machForCrew, plan:ciPlan, apply:ciApply, print:msPrintData, printJob:printJob, cur:curJob, thumbs:slThumbIds}, need:{of:needOf}, dx:{ready:dxReady, get:function(){ return DX; }, set:function(v){ DX=Object.assign({at:0,folders:[],files:[],labels:{},have:{}}, v); dxMemo={}; }, hash:dxHash, same:dxSame}, ins:{all:insAll, pdf:insPdfBuild, backup:function(){ return buildBackup(state.jobs, true); }, merge:mergeBackup, ref:photoReferenced, blobIds:abkBlobIds}, msTest:{reviewModel:msReviewModel, sheetCheck:msSheetRowsCheck, open:function(M){ openModal({type:"review", ms:M, items:[], docs:[], summary:""}); }}, crew:{st:function(){ return crew.st; }, state:function(){ return crew; }, sync:function(f){ return crewSync(f); }, payload:function(j){ return crewPayload(j); }, fb:function(){ return FB; }, readJob:crewReadJob, placeholder:crewPlaceholderJob}, state:state, normalizeJob:normalizeJob, newJob:newJob, pfield:function(j,k){ return pfield(j,k); }, secByRole:function(j,r){ return secByRole(j,r); }, saveJobs:function(){ saveJobs(); }, render:function(){ render(); }, googleClientId:GOOGLE_CLIENT_ID, ms:{screenRead:function(i,p){return mscrRead(i,p);}, reviewModel:function(r,j){ return msReviewModel(r,j); }, sectionItems:function(j,M,it){ return msSectionItems(j,M,it); }, newJob:function(o){ return newJob(o); }, bestField:function(j,k){ return bestField(j,k); }, reviewHtml:function(M){ return msReviewHtml(M); }, screenLooks:function(i){return mscrLooksLikeScreen(i);}, boxes:function(i){ var m=mscrMask(mscrLocate(i),MSCR_W); return {img:m.c.toDataURL('image/jpeg',0.85),W:m.W,H:m.H,yellow:m.yellow,dark:m.dark,boxes:mscrBoxes(m).map(function(b){return [Math.round(b.cx),Math.round(b.cy),Math.round(b.w),Math.round(b.h)];})}; }, yzRead:function(i,p){return yzRead(i,p);}, aiToResult:function(o){return aiToResult(o,null);}, aiSystem:function(){return aiSystem();}, aiSchema:function(){return aiSchema();}, aiReady:function(){return aiReady();}, yzReadPP:function(i,p){return yzReadPP(i,p);}, yzReadBest:function(i,p){return yzReadBest(i,p);}, yzMerge:function(a,b){return yzMerge(a,b);}, ppOcr:function(c){return ppOcr(c);}, yzLooks:function(i){return yzLooksLikeScreen(i);}, yzRectify:function(i){return yzRectify(i);}, yzPrep:function(i){return yzPrep(i);}, tess:function(){return tessWorker();}, yzDefs:YZ_DEFS, rbGeo:function(i){ return rbReadGeo(i); }, rbParse:function(l){ return rbParseLines(l); }, scan:msScanImage, extract:msExtract, orient:orientForOcr, normalize:msNormalize, defs:MS_DEFS, rowText:msRowText, isForm:msIsForm}, phone:{storeAlbumHandle:storeAlbumHandle, albumName:albumName, readPhoneSaved:readPhoneSaved},
+window.__tjl = {ds:function(){ return DS; }, scr:{read:mscrReadBest, old:mscrRead, tmc:tmcRead, load:tmcLoad, font:mscrFont}, dsx:{doc:dsDoc, find:dsFind, warp:dsWarp, clean:dsClean}, mm:{all:machAll, view:machView, pick:machPick, add:machNew, unchecked:machUnchecked, crew:machForCrew, plan:ciPlan, apply:ciApply, print:msPrintData, printJob:printJob, cur:curJob, thumbs:slThumbIds}, need:{of:needOf}, dx:{ready:dxReady, get:function(){ return DX; }, set:function(v){ DX=Object.assign({at:0,folders:[],files:[],labels:{},have:{}}, v); dxMemo={}; }, hash:dxHash, same:dxSame}, ins:{all:insAll, pdf:insPdfBuild, backup:function(){ return buildBackup(state.jobs, true); }, merge:mergeBackup, ref:photoReferenced, blobIds:abkBlobIds}, msTest:{reviewModel:msReviewModel, sheetCheck:msSheetRowsCheck, open:function(M){ openModal({type:"review", ms:M, items:[], docs:[], summary:""}); }}, crew:{st:function(){ return crew.st; }, state:function(){ return crew; }, sync:function(f){ return crewSync(f); }, payload:function(j){ return crewPayload(j); }, fb:function(){ return FB; }, readJob:crewReadJob, placeholder:crewPlaceholderJob}, state:state, normalizeJob:normalizeJob, newJob:newJob, pfield:function(j,k){ return pfield(j,k); }, secByRole:function(j,r){ return secByRole(j,r); }, saveJobs:function(){ saveJobs(); }, render:function(){ render(); }, googleClientId:GOOGLE_CLIENT_ID, ms:{screenRead:function(i,p){return mscrRead(i,p);}, reviewModel:function(r,j){ return msReviewModel(r,j); }, sectionItems:function(j,M,it){ return msSectionItems(j,M,it); }, newJob:function(o){ return newJob(o); }, bestField:function(j,k){ return bestField(j,k); }, reviewHtml:function(M){ return msReviewHtml(M); }, screenLooks:function(i){return mscrLooksLikeScreen(i);}, boxes:function(i){ var m=mscrMask(mscrLocate(i),MSCR_W); return {img:m.c.toDataURL('image/jpeg',0.85),W:m.W,H:m.H,yellow:m.yellow,dark:m.dark,boxes:mscrBoxes(m).map(function(b){return [Math.round(b.cx),Math.round(b.cy),Math.round(b.w),Math.round(b.h)];})}; }, yzRead:function(i,p){return yzRead(i,p);}, aiToResult:function(o){return aiToResult(o,null);}, aiSystem:function(){return aiSystem();}, aiSchema:function(){return aiSchema();}, aiReady:function(){return aiReady();}, yzReadPP:function(i,p){return yzReadPP(i,p);}, yzReadBest:function(i,p){return yzReadBest(i,p);}, yzMerge:function(a,b){return yzMerge(a,b);}, ppOcr:function(c){return ppOcr(c);}, yzLooks:function(i){return yzLooksLikeScreen(i);}, yzRectify:function(i){return yzRectify(i);}, yzPrep:function(i){return yzPrep(i);}, tess:function(){return tessWorker();}, yzDefs:YZ_DEFS, rbGeo:function(i){ return rbReadGeo(i); }, rbParse:function(l){ return rbParseLines(l); }, scan:msScanImage, extract:msExtract, orient:orientForOcr, normalize:msNormalize, defs:MS_DEFS, rowText:msRowText, isForm:msIsForm}, phone:{storeAlbumHandle:storeAlbumHandle, albumName:albumName, readPhoneSaved:readPhoneSaved},
   doc:{url:DOC_SCRIPT_URL, readQueue:readDocQueue, readUploaded:readDocUploaded, readSent:readDocSent, baseName:docBaseName, renameable:function(){ return renameableDocs().map(function(d){ return {sent:d.sentName, name:d.docName}; }); }, flush:flushDocQueue, docsForCtx:docsForCtx, buildDocPdf:buildDocPdf, buildDocParts:buildDocParts, exists:docExists, uploadAll:uploadAllDocs, limits:function(){ return {page:DOC_PAGE_MAX, part:DOC_PART_BYTES, asis:DOC_PDF_ASIS, side:DOC_MAX_SIDE}; }}, parseLines:parseLines, buildReview:buildReview, render:render, scan:{buildSynIndex:buildSynIndex, labelUnitHint:labelUnitHint, parseNumber:parseNumber, defForLabel:defForLabel, reconcileFields:reconcileFields},
   photo:{readQueue:readPhotoQueue, readUploaded:readPhotoUploaded, readOk:readPhotoOk, flush:flushPhotoQueue, name:photoDriveName, prep:photoUploadBlob, info:docServerInfo, items:function(){ return photoItemsFor(state.jobs, false).map(function(it){ return {job:it.job.id, id:it.photo.id, name:it.photo.driveName||""}; }); }, terms:jobSearchTerms, find:findDocs, missing:jobMissing},
   restore:{need:restoreNeed, run:runRestore, pick:restorePickFiles, stem:restoreStem, partOf:restorePartOf, fileId:driveFileId, getFile:getDriveFile, pages:restorePagesOf, last:function(){ return state.restoreLast||null; }},

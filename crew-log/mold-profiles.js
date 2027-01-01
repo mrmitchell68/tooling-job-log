@@ -61,7 +61,7 @@
   [["charge_delay","Delay time","dly"],["min_charge_press","Minimum pressure","minp"],["sb_press","Suck back pressure","sbP"],["sb_speed","Suck back speed","sbS"],["sb_pos","Suck back position","sbX"],["sb_timer","Suck back timer","sbTmr"]].forEach(([i,l,k])=>one(i,l,ch,k));
   group("tmc-temp","Temperature Settings");
   const zones=["H1","H2","H3","H4","H5","H6","Collar","Oil"];
-  one("temp_cold","Cold start protection time"); one("temp_cut","Heater cut-off temperature");
+  one("temp_cold","Cold start protection time","tmc-temp","tp:cold"); one("temp_cut","Heater cut-off temperature","tmc-temp","tp:cut");
   row("temp_set","Preset temperature",zones,"tmc-temp",zones.map(z=>"tp:"+z+".set"));
   row("temp_power","Power switch (Yes / No)",zones,null,null,true);
   row("temp_high","High alarm",zones,"tmc-temp",zones.map(z=>"tp:"+z+".high"));
@@ -69,7 +69,7 @@
   group("tmc-inj","Injection and Cushion Monitor");
   series("inj_speed","Injection speed",7,ij,"spd",1,reversed(7));
   row("inj_pos","Injection position",["2 → 1","3 → 2","4 → 3","5 → 4","6 → 5","7 → 6"],ij,keys("pos",6,2),false,reversed(6));
-  row("inj_pressure","Injection pressure",["Left","Middle","Right"]);
+  row("inj_pressure","Injection pressure",["Left","Middle","Right"],ij,["ip3","ip2","ip1"]);
   row("cushion","Cushion",["Low limit","High limit",null],ij,["cushL","cushH","cushA"]);   // v2.11.2: the TMC sheet has Low / High only
   group("tmc-hold","Hold Pressure Stage"); one("hold_speed","Hold pressure speed",ij,"hspd");
   series("hold_press","Hold pressure",5,ij,"hP",1,reversed(5)); series("hold_timer","Hold timer",5,ij,"hT",1,reversed(5));
@@ -79,7 +79,7 @@
   [1,2,3].forEach(n=>{
     group("tmc-core"+n,"Corepull "+n);
     [["Pressure","P"],["PT","X"],["Speed","S"],["Timer","T"]].forEach(([l,k])=>row("core"+n+k,l,["Out","In"],"tmc-core",["c"+n+"o"+k,"c"+n+"i"+k]));
-    if(n===1){ one("core1_pulse","Corepull 1 Pulse C"); one("core1_pressure","Core 1 Pressure"); }
+    if(n===1){ one("core1_pulse","Corepull 1 Pulse C","tmc-core","pulse"); one("core1_pressure","Core 1 Pressure"); }
   });
   group("tmc-clamp","Clamp & Ejector");
   [["Ejector pressure","ejP"],["Ejector speed","ejS"]].forEach(([l,k])=>row(k,l,["Left","1","2"],ej,keys(k,3)));
@@ -156,6 +156,9 @@
         if(!text && !/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(v)) return null;
         return {v,c:q.c};
       });
+      // v2.25.0: numbers from the new TMC reader carry their own state and picture; a number it couldn't settle stays visible (red)
+      const info=keys.map((k,i)=>{ const q=k && names[i] && slots && slots[k]; if(!q || q.sure===undefined) return null; return {sure:q.sure||q.state==="blank",state:q.state,crop:q.crop||"",eight:!!q.eight}; });
+      if(info.some(x=>x && x.state!=="blank")){ const r={id,vals:cells.map(c=>c?c.v:""),conf:Math.min(1,...keys.map((k,i)=>info[i] && info[i].state!=="blank"? slots[k].c : 1)),state:"read",smart:true,cells:info}; return [r]; }
       if(!cells.some(Boolean)) return [];
       return [{id,vals:cells.map(c=>c?c.v:""),conf:Math.min(...cells.filter(Boolean).map(c=>c.c)),state:"read",smart:true}];
     });

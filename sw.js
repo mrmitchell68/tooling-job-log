@@ -1,5 +1,5 @@
 /* Tooling Job Log v2 service worker — offline app shell + CDN libraries. */
-const VERSION = "tjl-v2.23.0";
+const VERSION = "tjl-v2.25.0";
 // v2.9.1: the screen reader (onnxruntime-web + PaddleOCR models, ~27 MB from cdn.jsdelivr.net) is cached in LIB_CACHE on first scan.
 const SHELL_CACHE = VERSION + "-shell";
 const LIB_CACHE = "tjl-libs-v1";           // CDN libs are version-pinned, so this cache survives app updates
@@ -28,6 +28,8 @@ const SHELL = [
   "./vendor/html2canvas.min.js",
   "./vendor/digits.json",
   "./vendor/proscan.js",
+  "./vendor/tmcread.js",
+  "./vendor/tmc-screens.json",
   "./fonts/BarlowSemiCondensed-Regular.ttf",
   "./fonts/BarlowSemiCondensed-Bold.ttf"
 ];
