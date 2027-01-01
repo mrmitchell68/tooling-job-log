@@ -78,7 +78,7 @@ try{
   let asked=0;await page.route(/api\.anthropic\.com/,r=>{asked++;return r.fulfill({status:401,body:'{}',headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*'}});});
   const pic=Buffer.from((await page.evaluate(async a=>(await shoot(...a)).toDataURL('image/jpeg',.95),['tmc-inject',V.inject,close,{}])).split(',')[1],'base64');
   const nid=await page.evaluate(()=>{localStorage.setItem('tjl.aiKey','old');localStorage.setItem('tjl.aiReader','1');const t=window.__tjl,j=t.newJob({toolNumber:'T-2',partName:'No machine type'});t.state.jobs.unshift(j);t.saveJobs();location.hash='#/job/'+j.id;return j.id;});
-  await page.waitForFunction(()=>/No machine type/.test(document.body.innerText)&&!!document.querySelector('#msCard [data-act="msScan"]'));await page.locator('#msCard [data-act="msScan"]').click();
+  await page.waitForFunction(()=>/no machine type/i.test(document.body.innerText)&&!!document.querySelector('#msCard [data-act="msScan"]'));await page.locator('#msCard [data-act="msScan"]').click();
   const [fc]=await Promise.all([page.waitForEvent('filechooser'),page.locator('#modalRoot [data-act="scanHere"][data-kind="img"]').click()]);await fc.setFiles([{name:'a.jpg',mimeType:'image/jpeg',buffer:pic},{name:'b.jpg',mimeType:'image/jpeg',buffer:Buffer.concat([pic,Buffer.from([0])])}]);
   await page.locator('#msBrandSet').waitFor({timeout:120000});assert.match(await page.locator('#msBrandSet').innerText(),/TMC/);assert.equal(asked,1,'a refused key is tried once, not for every photo');assert.equal(await page.evaluate(()=>localStorage.getItem('tjl.aiReader')),null);
   await page.locator('#msSheetBtn').click();await page.locator('[data-act="rvApply"]').click();await page.waitForFunction(()=>!window.__tjl.state.modal);
