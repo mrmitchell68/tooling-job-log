@@ -20,6 +20,11 @@ tests/                 Playwright end-to-end tests (test.py, test_refsheet.py, t
 All URLs are relative, so it runs from any path: `https://<user>.github.io/<repo>/`, a subfolder, or localhost.
 
 
+## What's new in 2.25.1
+
+- A saved AI key that is refused switches the AI reader off and says so once. It no longer tries again for every photo.
+- Press screens scanned into a job with no machine type use the right machine's sheet (TMC or Yizumi), and saving sets the machine type.
+
 ## What's new in 2.25.0 — The TMC screen reader, rebuilt
 
 - The photo is laid over a stored map of each TMC screen (Machine Monitor, Clamp & Ejector, Screw & Carriage, Injection & Cushion, Corepull, Temperature) until the boxes and headings line up. Amber light alone is used to find the screen, so white reflections, the cover and the frame don't get in the way. Small, tilted and partly cut-off screens work.

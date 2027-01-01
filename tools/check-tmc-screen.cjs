@@ -74,6 +74,15 @@ try{
   const mg=await page.evaluate(()=>{const t=window.__tjl,j=t.newJob({machineType:'TMC'}),S=(v,sure)=>({kind:'screen',screen:{id:'tmc-inject',title:'x'},slots:{hspd:{v,c:sure?.9:.4,sure,state:'read'}}}),f=(a,b)=>{const r=t.msTest.reviewModel([a,b],j).rows.find(r=>r.id==='tmc_hold_speed');return [r.vals[0],r.cells[0].sure,!!r.scanConflict];};
     return [f(S('80',false),S('20',true)),f(S('20',true),S('80',false)),f(S('20',true),S('30',true))];});
   assert.deepEqual(mg,[['20',true,false],['20',true,false],['',false,true]]);
+  // v2.25.1: a refused AI key is tried once, and a job with no machine type gets the sheet of the press in the photos
+  let asked=0;await page.route(/api\.anthropic\.com/,r=>{asked++;return r.fulfill({status:401,body:'{}',headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*'}});});
+  const pic=Buffer.from((await page.evaluate(async a=>(await shoot(...a)).toDataURL('image/jpeg',.95),['tmc-inject',V.inject,close,{}])).split(',')[1],'base64');
+  const nid=await page.evaluate(()=>{localStorage.setItem('tjl.aiKey','old');localStorage.setItem('tjl.aiReader','1');const t=window.__tjl,j=t.newJob({toolNumber:'T-2',partName:'No machine type'});t.state.jobs.unshift(j);t.saveJobs();location.hash='#/job/'+j.id;return j.id;});
+  await page.waitForFunction(()=>/No machine type/.test(document.body.innerText)&&!!document.querySelector('#msCard [data-act="msScan"]'));await page.locator('#msCard [data-act="msScan"]').click();
+  const [fc]=await Promise.all([page.waitForEvent('filechooser'),page.locator('#modalRoot [data-act="scanHere"][data-kind="img"]').click()]);await fc.setFiles([{name:'a.jpg',mimeType:'image/jpeg',buffer:pic},{name:'b.jpg',mimeType:'image/jpeg',buffer:Buffer.concat([pic,Buffer.from([0])])}]);
+  await page.locator('#msBrandSet').waitFor({timeout:120000});assert.match(await page.locator('#msBrandSet').innerText(),/TMC/);assert.equal(asked,1,'a refused key is tried once, not for every photo');assert.equal(await page.evaluate(()=>localStorage.getItem('tjl.aiReader')),null);
+  await page.locator('#msSheetBtn').click();await page.locator('[data-act="rvApply"]').click();await page.waitForFunction(()=>!window.__tjl.state.modal);
+  const nj=await page.evaluate(id=>{const j=window.__tjl.state.jobs.find(j=>j.id===id);return {t:j.machineType,v:j.machineSettings.rows.tmc_inj_speed&&j.machineSettings.rows.tmc_inj_speed.vals};},nid);assert.equal(nj.t,'TMC');assert.deepEqual(nj.v,['75','60','50','40','35','25','25']);
   assert.deepEqual(errors,[]);console.log('TMC press screens OK');
 }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exit(1);});
